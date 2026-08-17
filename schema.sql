@@ -78,7 +78,7 @@ $$ LANGUAGE plpgsql;
 -- 3.1 TABELA: PROFILES (Dados dos Colaboradores vinculados ao auth.users do Supabase)
 ---------------------------------------------------------------------------------
 CREATE TABLE public.profiles (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY,
     full_name VARCHAR(255) NOT NULL,
     cpf VARCHAR(14) UNIQUE,
     email VARCHAR(255) NOT NULL UNIQUE,

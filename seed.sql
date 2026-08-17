@@ -1,11 +1,11 @@
 -- ==============================================================================
 -- SCRIPT DE SEED (DADOS DEMONSTRATIVOS FICTÍCIOS FOR HR SYSTEM / SUPABASE)
 -- Autor: Engenheiro de Dados Sênior
--- Descrição: Insere usuários no auth.users e public.profiles, gera 7 dias de 
+-- Descrição: Insere perfis em public.profiles, gera 7 dias de 
 --            registros de ponto imutáveis e solicitações de ajuste.
 -- ==============================================================================
 
-SET search_path = public, auth, extensions;
+SET search_path = public;
 
 -- 1. LIMPEZA PREVENTIVA DE DADOS ANTERIORES (OPCIONAL PARA POPULAÇÃO LIMPA)
 TRUNCATE TABLE public.time_adjustments CASCADE;
@@ -15,11 +15,10 @@ TRUNCATE TABLE public.time_logs CASCADE;
 ALTER TABLE public.time_logs ENABLE TRIGGER trg_time_logs_prevent_mutation;
 
 DELETE FROM public.profiles WHERE email LIKE '%@rh.com';
-DELETE FROM auth.users WHERE email LIKE '%@rh.com';
 
 
 -- ==============================================================================
--- 2. CRIAÇÃO DOS USUÁRIOS NO SUPABASE AUTH & PROFILES
+-- 2. CRIAÇÃO DOS PROFILES DOS COLABORADORES (public.profiles)
 -- ==============================================================================
 
 -- UUIDs Fixos Determinísticos para Testes
@@ -29,26 +28,6 @@ DELETE FROM auth.users WHERE email LIKE '%@rh.com';
 -- Colaborador 2: c4444444-4444-4444-4444-444444444444
 -- Colaborador 3: c5555555-5555-5555-5555-555555555555
 
--- 2.1 INSERÇÃO EM auth.users (Supabase Auth Schema)
-INSERT INTO auth.users (
-    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at
-) VALUES 
--- 1 Admin RH
-('a1111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@rh.com', extensions.crypt('123456', extensions.gen_salt('bf')), NOW(), '{"full_name":"Mariana Oliveira","role":"RH_ADMIN","cargo":"Diretora de RH","departamento":"Recursos Humanos"}', NOW(), NOW()),
-
--- 1 Gestor
-('b2222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'gestor@rh.com', extensions.crypt('123456', extensions.gen_salt('bf')), NOW(), '{"full_name":"Carlos Eduardo Silva","role":"GESTOR","cargo":"Gerente de Engenharia","departamento":"Tecnologia da Informação"}', NOW(), NOW()),
-
--- 3 Colaboradores
-('c3333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'colaborador1@rh.com', extensions.crypt('123456', extensions.gen_salt('bf')), NOW(), '{"full_name":"Eduardo Souza","role":"COLABORADOR","cargo":"Engenheiro de Software Sênior","departamento":"Tecnologia da Informação"}', NOW(), NOW()),
-
-('c4444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'colaborador2@rh.com', extensions.crypt('123456', extensions.gen_salt('bf')), NOW(), '{"full_name":"Beatriz Lima","role":"COLABORADOR","cargo":"UX/UI Designer","departamento":"Produto & Design"}', NOW(), NOW()),
-
-('c5555555-5555-5555-5555-555555555555', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'colaborador3@rh.com', extensions.crypt('123456', extensions.gen_salt('bf')), NOW(), '{"full_name":"Lucas Mendes","role":"COLABORADOR","cargo":"Analista Financeiro","departamento":"Financeiro"}', NOW(), NOW())
-ON CONFLICT (id) DO NOTHING;
-
-
--- 2.2 INSERÇÃO / ATUALIZAÇÃO EM public.profiles
 INSERT INTO public.profiles (
     id, full_name, cpf, email, role, cargo, departamento, gestor_id, data_admissao, is_active
 ) VALUES 
