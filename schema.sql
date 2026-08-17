@@ -18,7 +18,6 @@ DROP TRIGGER IF EXISTS trg_time_logs_prevent_mutation ON public.time_logs;
 DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 DROP TRIGGER IF EXISTS trg_documents_updated_at ON public.documents;
 DROP TRIGGER IF EXISTS trg_time_adjustments_updated_at ON public.time_adjustments;
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 
 DROP TABLE IF EXISTS public.climate_surveys CASCADE;
 DROP TABLE IF EXISTS public.pdi_goals CASCADE;
@@ -231,31 +230,7 @@ CREATE INDEX idx_time_adjustments_pending ON public.time_adjustments(user_id, cr
 -- 5. SEGURANÇA E AUTOMAÇÃO INTEGRADA AO SUPABASE (RLS e Auth Trigger)
 -- ==============================================================================
 
--- 5.1 Trigger para auto-criação de perfil ao cadastrar usuário no Supabase Auth
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-    INSERT INTO public.profiles (id, full_name, email, role, cargo, departamento)
-    VALUES (
-        NEW.id,
-        COALESCE(NEW.raw_user_meta_data->>'full_name', 'Novo Colaborador'),
-        NEW.email,
-        COALESCE((NEW.raw_user_meta_data->>'role')::user_role_enum, 'COLABORADOR'),
-        COALESCE(NEW.raw_user_meta_data->>'cargo', 'A Definir'),
-        COALESCE(NEW.raw_user_meta_data->>'departamento', 'Geral')
-    );
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Dispara a criação automática do profile após inserção em auth.users
-CREATE OR REPLACE TRIGGER on_auth_user_created
-    AFTER INSERT ON auth.users
-    FOR EACH ROW
-    EXECUTE FUNCTION public.handle_new_user();
-
-
--- 5.2 HABILITAR ROW LEVEL SECURITY (RLS)
+-- 5.1 HABILITAR ROW LEVEL SECURITY (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.time_logs ENABLE ROW LEVEL SECURITY;
