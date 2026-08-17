@@ -14,6 +14,8 @@ export type AdjustmentType =
   | 'ERRO_SISTEMA'
   | 'OUTROS';
 
+export type ClockSlotType = 'ENTRADA_1' | 'SAIDA_1' | 'ENTRADA_2' | 'SAIDA_2' | 'OUTRA';
+
 export interface DayTimesheet {
   date: string; // YYYY-MM-DD
   dayOfWeek: string;
@@ -30,13 +32,11 @@ export interface DayTimesheet {
   adjustmentObj?: any;
 }
 
-export interface DynamicAdjustmentFormData {
+export interface SingleTimeAdjustmentFormData {
   date: string;
+  slot: ClockSlotType;
+  targetTime: string; // HH:mm (sempre sem valores padrão hardcoded)
   adjustmentType: AdjustmentType;
-  entrada1: string; // HH:mm
-  saida1: string;   // HH:mm
-  entrada2: string; // HH:mm
-  saida2: string;   // HH:mm
   justificativa: string;
   file: File | null;
   approveImmediately: boolean; // Para Gestores/RH Admin
@@ -94,6 +94,24 @@ const STATUS_BADGES: Record<
   },
 };
 
+// Mapeamento de slots para nomes legíveis
+const SLOT_LABELS: Record<ClockSlotType, string> = {
+  ENTRADA_1: 'Entrada 1 (Início Expediente)',
+  SAIDA_1: 'Saída 1 (Saída Intervalo / Almoço)',
+  ENTRADA_2: 'Entrada 2 (Retorno Intervalo)',
+  SAIDA_2: 'Saída 2 (Fim Expediente)',
+  OUTRA: 'Outra Marcação Avulsa',
+};
+
+// Mapeamento de slots para tipos de log
+const SLOT_LOG_TYPES: Record<ClockSlotType, 'ENTRADA' | 'PAUSA_INICIO' | 'PAUSA_FIM' | 'SAIDA'> = {
+  ENTRADA_1: 'ENTRADA',
+  SAIDA_1: 'PAUSA_INICIO',
+  ENTRADA_2: 'PAUSA_FIM',
+  SAIDA_2: 'SAIDA',
+  OUTRA: 'ENTRADA',
+};
+
 // Converte minutos para string formatada (+01:15 ou -02:00)
 const formatMinutesToHHMM = (totalMinutes: number): string => {
   const isNegative = totalMinutes < 0;
@@ -129,16 +147,14 @@ export const TimesheetScreen: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedDayForAdjustment, setSelectedDayForAdjustment] = useState<DayTimesheet | null>(null);
 
-  const [formData, setFormData] = useState<DynamicAdjustmentFormData>({
+  const [formData, setFormData] = useState<SingleTimeAdjustmentFormData>({
     date: '',
+    slot: 'ENTRADA_1',
+    targetTime: '', // Sem horários padrão no código!
     adjustmentType: 'ESQUECIMENTO_PONTO',
-    entrada1: '08:00',
-    saida1: '12:00',
-    entrada2: '13:00',
-    saida2: '17:00',
     justificativa: '',
     file: null,
-    approveImmediately: isManagerOrAdmin,
+    approveImmediately: false,
   });
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -437,43 +453,65 @@ export const TimesheetScreen: React.FC = () => {
   }, [timesheetData]);
 
   // ----------------------------------------------------------------------------
-  // 4. ABRIR E SUBMETER MODAL DE AJUSTE DINÂMICO
+  // 4. ABRIR E SUBMETER MODAL PARA UM HORÁRIO ESPECÍFICO
   // ----------------------------------------------------------------------------
-  const handleOpenModal = (day: DayTimesheet) => {
+  const handleOpenModalForSlot = (
+    day: DayTimesheet,
+    slot: ClockSlotType = 'ENTRADA_1',
+    existingTime?: string
+  ) => {
     setSelectedDayForAdjustment(day);
+
+    // Determina o horário atual existente para este slot (se houver)
+    let timeToUse = existingTime || '';
+    if (!timeToUse) {
+      if (slot === 'ENTRADA_1') timeToUse = day.entrada1 || '';
+      else if (slot === 'SAIDA_1') timeToUse = day.saida1 || '';
+      else if (slot === 'ENTRADA_2') timeToUse = day.entrada2 || '';
+      else if (slot === 'SAIDA_2') timeToUse = day.saida2 || '';
+    }
+
     setFormData({
       date: day.date,
+      slot,
+      targetTime: timeToUse, // Inicia com o valor existente OU VAZIO ('') - SEM PADRÃO HARDCODED!
       adjustmentType: day.status === 'ODD_LOGS' ? 'ESQUECIMENTO_PONTO' : 'ATESTADO_MEDICO',
-      entrada1: day.entrada1 || '',
-      saida1: day.saida1 || '',
-      entrada2: day.entrada2 || '',
-      saida2: day.saida2 || '',
-      justificativa: isManagerOrAdmin
-        ? `Ajuste de jornada realizado por ${profile?.fullName || 'Gestor/RH'}.`
-        : '',
+      justificativa: '',
       file: null,
-      approveImmediately: false, // Não marca aprovação imediata por padrão para evitar sobrescrever
+      approveImmediately: false, // Nunca marca aprovação imediata por padrão
     });
     setIsModalOpen(true);
   };
 
-  // Função para aplicar Presets Rápidos de Horário
-  const applyPresetSchedule = (type: 'STANDARD' | 'COMMERCIAL' | 'HALF_DAY' | 'CLEAR') => {
-    if (type === 'STANDARD') {
-      setFormData((prev) => ({ ...prev, entrada1: '08:00', saida1: '12:00', entrada2: '13:00', saida2: '17:00' }));
-    } else if (type === 'COMMERCIAL') {
-      setFormData((prev) => ({ ...prev, entrada1: '09:00', saida1: '12:00', entrada2: '13:00', saida2: '18:00' }));
-    } else if (type === 'HALF_DAY') {
-      setFormData((prev) => ({ ...prev, entrada1: '08:00', saida1: '12:00', entrada2: '', saida2: '' }));
-    } else if (type === 'CLEAR') {
-      setFormData((prev) => ({ ...prev, entrada1: '', saida1: '', entrada2: '', saida2: '' }));
-    }
+  // Quando o usuário muda a marcação selecionada no dropdown do modal
+  const handleSlotChange = (newSlot: ClockSlotType) => {
+    if (!selectedDayForAdjustment) return;
+
+    let timeToUse = '';
+    if (newSlot === 'ENTRADA_1') timeToUse = selectedDayForAdjustment.entrada1 || '';
+    else if (newSlot === 'SAIDA_1') timeToUse = selectedDayForAdjustment.saida1 || '';
+    else if (newSlot === 'ENTRADA_2') timeToUse = selectedDayForAdjustment.entrada2 || '';
+    else if (newSlot === 'SAIDA_2') timeToUse = selectedDayForAdjustment.saida2 || '';
+
+    setFormData((prev) => ({
+      ...prev,
+      slot: newSlot,
+      targetTime: timeToUse,
+    }));
   };
 
   const handleSubmitAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetUserId = selectedEmployeeId || profile?.id;
     if (!profile || !targetUserId || !selectedDayForAdjustment) return;
+
+    if (!formData.targetTime.trim()) {
+      setToast({
+        type: 'error',
+        message: 'Por favor, informe o horário específico desejado (ex: 08:30).',
+      });
+      return;
+    }
 
     setIsSubmitting(true);
     let comprovanteUrl: string | null = null;
@@ -503,21 +541,21 @@ export const TimesheetScreen: React.FC = () => {
       const isApprovedByManager = isManagerOrAdmin && formData.approveImmediately;
       const statusToSet = isApprovedByManager ? 'APPROVED' : 'PENDING';
 
-      // Resumo dos horários formatados para salvar na justificativa/registro
-      const scheduleSummary = `Entrada 1: ${formData.entrada1 || '--:--'} | Saída 1: ${formData.saida1 || '--:--'} | Entrada 2: ${formData.entrada2 || '--:--'} | Saída 2: ${formData.saida2 || '--:--'}`;
+      const slotName = SLOT_LABELS[formData.slot];
+      const logType = SLOT_LOG_TYPES[formData.slot];
 
       // Step B: Salvar a solicitação na tabela 'time_adjustments'
       const payload = {
         user_id: targetUserId,
         adjustment_type: formData.adjustmentType,
         target_date: formData.date,
-        target_time: formData.entrada1 || '08:00',
-        justificativa: `${formData.justificativa}\n[Horários Dinâmicos]: ${scheduleSummary}`,
+        target_time: formData.targetTime,
+        justificativa: `[${slotName}]: ${formData.justificativa}`,
         comprovante_url: comprovanteUrl || (formData.file ? `http://local-storage/${formData.file.name}` : null),
         status: statusToSet,
         reviewed_by: isApprovedByManager ? profile.id : null,
         reviewed_at: isApprovedByManager ? new Date().toISOString() : null,
-        review_comment: isApprovedByManager ? `Ajuste dinâmico aprovado por ${profile.fullName}` : null,
+        review_comment: isApprovedByManager ? `Ajuste do horário ${formData.targetTime} aprovado por ${profile.fullName}` : null,
       };
 
       if (isSupabaseConfigured) {
@@ -539,36 +577,18 @@ export const TimesheetScreen: React.FC = () => {
 
         if (error) throw new Error(error.message);
 
-        // Se o Gestor/RH aprovou direto, substitui de forma limpa as batidas daquela data
+        // Se o Gestor/RH aprovou direto, insere/atualiza ESPECIFICAMENTE esse horário único em 'time_logs'
         if (isApprovedByManager) {
-          const dayStart = `${formData.date}T00:00:00.000Z`;
-          const dayEnd = `${formData.date}T23:59:59.999Z`;
+          const logTimestamp = `${formData.date}T${formData.targetTime}:00Z`;
 
-          // Remove os pontos antigos desse dia para evitar acúmulo de batidas duplicadas
-          await supabase
-            .from('time_logs')
-            .delete()
-            .eq('user_id', targetUserId)
-            .gte('timestamp', dayStart)
-            .lte('timestamp', dayEnd);
-
-          const timeEntries = [
-            { time: formData.entrada1, type: 'ENTRADA' },
-            { time: formData.saida1, type: 'PAUSA_INICIO' },
-            { time: formData.entrada2, type: 'PAUSA_FIM' },
-            { time: formData.saida2, type: 'SAIDA' },
-          ].filter((t) => Boolean(t.time && t.time.trim() !== ''));
-
-          if (timeEntries.length > 0) {
-            const logsToInsert = timeEntries.map((t) => ({
+          await supabase.from('time_logs').insert([
+            {
               user_id: targetUserId,
-              timestamp: `${formData.date}T${t.time}:00Z`,
-              type: t.type,
-              device_info: `Ajuste dinâmico realizado por ${profile.fullName}`,
-            }));
-
-            await supabase.from('time_logs').insert(logsToInsert);
-          }
+              timestamp: logTimestamp,
+              type: logType,
+              device_info: `Ajuste individual de horário (${slotName}) inserido por ${profile.fullName}`,
+            },
+          ]);
         }
       } else {
         // Guardar localmente no MVP
@@ -579,25 +599,13 @@ export const TimesheetScreen: React.FC = () => {
 
         if (isApprovedByManager) {
           const localLogsKey = `time_logs_${targetUserId}_all`;
-          let savedLogs = JSON.parse(localStorage.getItem(localLogsKey) || '[]');
+          const savedLogs = JSON.parse(localStorage.getItem(localLogsKey) || '[]');
           
-          // Remove os pontos antigos dessa data
-          savedLogs = savedLogs.filter((l: any) => !l.timestamp.startsWith(formData.date));
-
-          const timeEntries = [
-            { time: formData.entrada1, type: 'ENTRADA' },
-            { time: formData.saida1, type: 'PAUSA_INICIO' },
-            { time: formData.entrada2, type: 'PAUSA_FIM' },
-            { time: formData.saida2, type: 'SAIDA' },
-          ].filter((t) => Boolean(t.time && t.time.trim() !== ''));
-
-          timeEntries.forEach((t, idx) => {
-            savedLogs.push({
-              id: `log-${Date.now()}-${idx}`,
-              user_id: targetUserId,
-              timestamp: `${formData.date}T${t.time}:00Z`,
-              type: t.type,
-            });
+          savedLogs.push({
+            id: `log-${Date.now()}`,
+            user_id: targetUserId,
+            timestamp: `${formData.date}T${formData.targetTime}:00Z`,
+            type: logType,
           });
 
           localStorage.setItem(localLogsKey, JSON.stringify(savedLogs));
@@ -610,8 +618,8 @@ export const TimesheetScreen: React.FC = () => {
       setToast({
         type: 'success',
         message: isApprovedByManager
-          ? `Horários do dia ${formData.date} ajustados e registrados dinamicamente com sucesso!`
-          : `Solicitação de ajuste enviada com sucesso para o dia ${formData.date}!`,
+          ? `Horário (${formData.targetTime}) do dia ${formData.date} alterado e registrado com sucesso!`
+          : `Solicitação de ajuste para o horário ${formData.targetTime} enviada com sucesso!`,
       });
 
       setIsModalOpen(false);
@@ -694,7 +702,7 @@ export const TimesheetScreen: React.FC = () => {
                   Consultar Espelho por Colaborador
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Selecione um funcionário da sua equipe para visualizar marcações e realizar ajustes dinâmicos.
+                  Selecione um funcionário para visualizar marcações e realizar ajustes em horários específicos.
                 </p>
               </div>
 
@@ -898,10 +906,45 @@ export const TimesheetScreen: React.FC = () => {
                         <td className="py-3 px-4 font-semibold text-slate-800 font-mono">
                           {formattedDay} <span className="text-[11px] text-slate-500 font-normal">({day.dayOfWeek})</span>
                         </td>
-                        <td className="py-3 px-3 text-center font-mono font-medium text-slate-800">{day.entrada1 || '--:--'}</td>
-                        <td className="py-3 px-3 text-center font-mono font-medium text-slate-800">{day.saida1 || '--:--'}</td>
-                        <td className="py-3 px-3 text-center font-mono font-medium text-slate-800">{day.entrada2 || '--:--'}</td>
-                        <td className="py-3 px-3 text-center font-mono font-medium text-slate-800">{day.saida2 || '--:--'}</td>
+                        
+                        {/* CELULAS CLICAVEIS DE HORÁRIO INDIVIDUAL */}
+                        <td
+                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'ENTRADA_1', day.entrada1)}
+                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
+                            day.entrada1 ? 'text-slate-800' : 'text-slate-300 italic'
+                          }`}
+                          title="Clique para editar este horário específico"
+                        >
+                          {day.entrada1 || '--:--'}
+                        </td>
+                        <td
+                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'SAIDA_1', day.saida1)}
+                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
+                            day.saida1 ? 'text-slate-800' : 'text-slate-300 italic'
+                          }`}
+                          title="Clique para editar este horário específico"
+                        >
+                          {day.saida1 || '--:--'}
+                        </td>
+                        <td
+                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'ENTRADA_2', day.entrada2)}
+                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
+                            day.entrada2 ? 'text-slate-800' : 'text-slate-300 italic'
+                          }`}
+                          title="Clique para editar este horário específico"
+                        >
+                          {day.entrada2 || '--:--'}
+                        </td>
+                        <td
+                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'SAIDA_2', day.saida2)}
+                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
+                            day.saida2 ? 'text-slate-800' : 'text-slate-300 italic'
+                          }`}
+                          title="Clique para editar este horário específico"
+                        >
+                          {day.saida2 || '--:--'}
+                        </td>
+
                         <td className="py-3 px-3 text-center font-mono font-bold text-slate-800">
                           {day.totalWorkedMinutes > 0
                             ? `${String(Math.floor(day.totalWorkedMinutes / 60)).padStart(2, '0')}:${String(day.totalWorkedMinutes % 60).padStart(2, '0')}`
@@ -943,10 +986,10 @@ export const TimesheetScreen: React.FC = () => {
                               </>
                             )}
 
-                            {/* Botão de Solicitar ou Ajustar Ponto */}
+                            {/* Botão para abrir o Modal de Ajuste de Horário Específico */}
                             {!day.isWeekend && (
                               <button
-                                onClick={() => handleOpenModal(day)}
+                                onClick={() => handleOpenModalForSlot(day, 'ENTRADA_1')}
                                 className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
                                   isManagerOrAdmin
                                     ? 'bg-slate-800 text-white hover:bg-slate-900 border-slate-700 shadow-xs'
@@ -956,7 +999,7 @@ export const TimesheetScreen: React.FC = () => {
                                 }`}
                               >
                                 {isManagerOrAdmin
-                                  ? 'Ajustar Horários'
+                                  ? 'Ajustar Hora'
                                   : day.status === 'PENDING_ADJUSTMENT'
                                   ? 'Enviado'
                                   : 'Solicitar Ajuste'}
@@ -973,10 +1016,10 @@ export const TimesheetScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* MODAL DE AJUSTE DINÂMICO DE HORÁRIOS */}
+        {/* MODAL DE AJUSTE DE UM HORÁRIO ESPECÍFICO */}
         {isModalOpen && selectedDayForAdjustment && (
           <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white border border-slate-200 w-full max-w-xl rounded-lg shadow-xl overflow-hidden p-6 space-y-5 text-slate-800">
+            <div className="bg-white border border-slate-200 w-full max-w-md rounded-lg shadow-xl overflow-hidden p-6 space-y-4 text-slate-800">
               
               {/* CABEÇALHO DO MODAL */}
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
@@ -985,7 +1028,7 @@ export const TimesheetScreen: React.FC = () => {
                     <svg className="w-5 h-5 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    {isManagerOrAdmin ? 'Ajuste Dinâmico de Horários (Gestor / RH)' : 'Solicitar Ajuste de Ponto'}
+                    Ajustar Horário de Ponto
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Colaborador: <strong className="text-slate-700">{selectedEmployeeProfile?.fullName}</strong> | 
@@ -1000,88 +1043,42 @@ export const TimesheetScreen: React.FC = () => {
                 </button>
               </div>
 
-              {/* BOTÕES DE PRESETS RÁPIDOS */}
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-md space-y-2">
-                <span className="text-[11px] font-bold uppercase text-slate-500 block">
-                  ⚡ Preenchimento Rápido de Horários
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => applyPresetSchedule('STANDARD')}
-                    className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
-                  >
-                    Padrão 8h (08:00 - 12:00 - 13:00 - 17:00)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPresetSchedule('COMMERCIAL')}
-                    className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
-                  >
-                    Comercial (09:00 - 12:00 - 13:00 - 18:00)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPresetSchedule('HALF_DAY')}
-                    className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
-                  >
-                    Meio Período (08:00 - 12:00)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPresetSchedule('CLEAR')}
-                    className="px-2 py-1 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded text-xs font-semibold transition-colors"
-                  >
-                    Limpar
-                  </button>
-                </div>
-              </div>
-
               <form onSubmit={handleSubmitAdjustment} className="space-y-4">
                 
-                {/* GRADE DE AJUSTE DINÂMICO DOS 4 HORÁRIOS */}
+                {/* SELEÇÃO DA MARCAÇÃO A AJUSTAR */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2">
-                    Horários da Jornada (Edite os turnos desejados)
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Selecione qual marcação deseja alterar/incluir *
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50/50 p-3 rounded border border-slate-200">
-                    <div>
-                      <span className="block text-[11px] font-bold text-slate-600 mb-1">Entrada 1</span>
-                      <input
-                        type="time"
-                        value={formData.entrada1}
-                        onChange={(e) => setFormData({ ...formData, entrada1: e.target.value })}
-                        className="w-full bg-white border border-slate-300 rounded p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#20a8d8]"
-                      />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-slate-600 mb-1">Saída 1 (Almoço)</span>
-                      <input
-                        type="time"
-                        value={formData.saida1}
-                        onChange={(e) => setFormData({ ...formData, saida1: e.target.value })}
-                        className="w-full bg-white border border-slate-300 rounded p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#20a8d8]"
-                      />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-slate-600 mb-1">Entrada 2 (Volta)</span>
-                      <input
-                        type="time"
-                        value={formData.entrada2}
-                        onChange={(e) => setFormData({ ...formData, entrada2: e.target.value })}
-                        className="w-full bg-white border border-slate-300 rounded p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#20a8d8]"
-                      />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold text-slate-600 mb-1">Saída 2</span>
-                      <input
-                        type="time"
-                        value={formData.saida2}
-                        onChange={(e) => setFormData({ ...formData, saida2: e.target.value })}
-                        className="w-full bg-white border border-slate-300 rounded p-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#20a8d8]"
-                      />
-                    </div>
-                  </div>
+                  <select
+                    value={formData.slot}
+                    onChange={(e) => handleSlotChange(e.target.value as ClockSlotType)}
+                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-[#20a8d8]"
+                  >
+                    <option value="ENTRADA_1">{SLOT_LABELS.ENTRADA_1}</option>
+                    <option value="SAIDA_1">{SLOT_LABELS.SAIDA_1}</option>
+                    <option value="ENTRADA_2">{SLOT_LABELS.ENTRADA_2}</option>
+                    <option value="SAIDA_2">{SLOT_LABELS.SAIDA_2}</option>
+                    <option value="OUTRA">{SLOT_LABELS.OUTRA}</option>
+                  </select>
+                </div>
+
+                {/* CAMPO DE HORÁRIO ESPECÍFICO (SEM PADRÃO HARDCODED) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Horário Específico (HH:mm) *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={formData.targetTime}
+                    onChange={(e) => setFormData({ ...formData, targetTime: e.target.value })}
+                    placeholder="Digite o horário desejado..."
+                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-[#20a8d8]"
+                  />
+                  <span className="text-[11px] text-slate-400 block mt-1">
+                    Informe o horário exato que deseja registrar para esta marcação.
+                  </span>
                 </div>
 
                 <div>
@@ -1106,14 +1103,14 @@ export const TimesheetScreen: React.FC = () => {
                     rows={3}
                     value={formData.justificativa}
                     onChange={(e) => setFormData({ ...formData, justificativa: e.target.value })}
-                    placeholder="Informe a justificativa detalhada do ajuste..."
+                    placeholder="Informe a justificativa detalhada do ajuste deste horário..."
                     className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
                   />
                 </div>
 
                 {/* Opção exclusiva para Gestor / RH Admin */}
                 {isManagerOrAdmin && (
-                  <div className="p-3 bg-[#20a8d8]/10 border border-[#20a8d8]/30 rounded flex items-center gap-3">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded flex items-center gap-3">
                     <input
                       type="checkbox"
                       id="approveImmediately"
@@ -1121,8 +1118,8 @@ export const TimesheetScreen: React.FC = () => {
                       onChange={(e) => setFormData({ ...formData, approveImmediately: e.target.checked })}
                       className="w-4 h-4 text-[#20a8d8] rounded focus:ring-[#20a8d8] cursor-pointer"
                     />
-                    <label htmlFor="approveImmediately" className="text-xs font-bold text-slate-800 cursor-pointer">
-                      Aprovar e atualizar todas as batidas de ponto no histórico dinamicamente
+                    <label htmlFor="approveImmediately" className="text-xs font-bold text-slate-700 cursor-pointer">
+                      Aprovar e gravar este horário no histórico imediatamente
                     </label>
                   </div>
                 )}
@@ -1153,7 +1150,7 @@ export const TimesheetScreen: React.FC = () => {
                     {isSubmitting
                       ? 'Processando...'
                       : isManagerOrAdmin && formData.approveImmediately
-                      ? 'Aprovar e Salvar Horários'
+                      ? 'Salvar Horário'
                       : 'Enviar Solicitação'}
                   </button>
                 </div>
