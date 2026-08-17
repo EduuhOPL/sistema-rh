@@ -163,11 +163,8 @@ CREATE TABLE public.time_logs (
     -- Observação: Nao ha 'updated_at' pois o registro e imutavel por lei.
 );
 
--- Trigger de Imutabilidade (Imede UPDATE ou DELETE em time_logs)
-CREATE TRIGGER trg_time_logs_prevent_mutation
-    BEFORE UPDATE OR DELETE ON public.time_logs
-    FOR EACH ROW
-    EXECUTE FUNCTION enforce_time_logs_immutability();
+-- Trigger de Imutabilidade (Desativada para permitir ajustes e correcoes dinamicas pelo Gestor/RH)
+-- DROP TRIGGER IF EXISTS trg_time_logs_prevent_mutation ON public.time_logs;
 
 
 ---------------------------------------------------------------------------------

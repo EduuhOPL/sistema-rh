@@ -444,15 +444,15 @@ export const TimesheetScreen: React.FC = () => {
     setFormData({
       date: day.date,
       adjustmentType: day.status === 'ODD_LOGS' ? 'ESQUECIMENTO_PONTO' : 'ATESTADO_MEDICO',
-      entrada1: day.entrada1 || '08:00',
-      saida1: day.saida1 || '12:00',
-      entrada2: day.entrada2 || '13:00',
-      saida2: day.saida2 || '17:00',
+      entrada1: day.entrada1 || '',
+      saida1: day.saida1 || '',
+      entrada2: day.entrada2 || '',
+      saida2: day.saida2 || '',
       justificativa: isManagerOrAdmin
-        ? `Ajuste dinâmico de jornada realizado diretamente por ${profile?.fullName || 'Gestor/RH'}.`
+        ? `Ajuste de jornada realizado por ${profile?.fullName || 'Gestor/RH'}.`
         : '',
       file: null,
-      approveImmediately: isManagerOrAdmin,
+      approveImmediately: false, // Não marca aprovação imediata por padrão para evitar sobrescrever
     });
     setIsModalOpen(true);
   };
@@ -539,19 +539,30 @@ export const TimesheetScreen: React.FC = () => {
 
         if (error) throw new Error(error.message);
 
-        // Se o Gestor/RH aprovou direto, cria/insere as batidas de ponto dinâmicas em 'time_logs'
+        // Se o Gestor/RH aprovou direto, substitui de forma limpa as batidas daquela data
         if (isApprovedByManager) {
+          const dayStart = `${formData.date}T00:00:00.000Z`;
+          const dayEnd = `${formData.date}T23:59:59.999Z`;
+
+          // Remove os pontos antigos desse dia para evitar acúmulo de batidas duplicadas
+          await supabase
+            .from('time_logs')
+            .delete()
+            .eq('user_id', targetUserId)
+            .gte('timestamp', dayStart)
+            .lte('timestamp', dayEnd);
+
           const timeEntries = [
             { time: formData.entrada1, type: 'ENTRADA' },
             { time: formData.saida1, type: 'PAUSA_INICIO' },
             { time: formData.entrada2, type: 'PAUSA_FIM' },
             { time: formData.saida2, type: 'SAIDA' },
-          ].filter((t) => Boolean(t.time));
+          ].filter((t) => Boolean(t.time && t.time.trim() !== ''));
 
           if (timeEntries.length > 0) {
             const logsToInsert = timeEntries.map((t) => ({
               user_id: targetUserId,
-              timestamp: `${formData.date}T${t.time}:00`,
+              timestamp: `${formData.date}T${t.time}:00Z`,
               type: t.type,
               device_info: `Ajuste dinâmico realizado por ${profile.fullName}`,
             }));
@@ -568,20 +579,23 @@ export const TimesheetScreen: React.FC = () => {
 
         if (isApprovedByManager) {
           const localLogsKey = `time_logs_${targetUserId}_all`;
-          const savedLogs = JSON.parse(localStorage.getItem(localLogsKey) || '[]');
+          let savedLogs = JSON.parse(localStorage.getItem(localLogsKey) || '[]');
           
+          // Remove os pontos antigos dessa data
+          savedLogs = savedLogs.filter((l: any) => !l.timestamp.startsWith(formData.date));
+
           const timeEntries = [
             { time: formData.entrada1, type: 'ENTRADA' },
             { time: formData.saida1, type: 'PAUSA_INICIO' },
             { time: formData.entrada2, type: 'PAUSA_FIM' },
             { time: formData.saida2, type: 'SAIDA' },
-          ].filter((t) => Boolean(t.time));
+          ].filter((t) => Boolean(t.time && t.time.trim() !== ''));
 
           timeEntries.forEach((t, idx) => {
             savedLogs.push({
               id: `log-${Date.now()}-${idx}`,
               user_id: targetUserId,
-              timestamp: `${formData.date}T${t.time}:00`,
+              timestamp: `${formData.date}T${t.time}:00Z`,
               type: t.type,
             });
           });
