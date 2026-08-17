@@ -521,6 +521,18 @@ export const TimesheetScreen: React.FC = () => {
       };
 
       if (isSupabaseConfigured) {
+        // Garantia de perfil existente em public.profiles para evitar erros de Foreign Key
+        await supabase.from('profiles').upsert([
+          {
+            id: targetUserId,
+            full_name: selectedEmployeeProfile?.fullName || 'Colaborador',
+            email: selectedEmployeeProfile?.email || 'colaborador@rh.com',
+            cargo: selectedEmployeeProfile?.cargo || 'Colaborador',
+            departamento: selectedEmployeeProfile?.departamento || 'Geral',
+            role: selectedEmployeeProfile?.role || 'COLABORADOR',
+          }
+        ], { onConflict: 'id' });
+
         const { error } = await supabase
           .from('time_adjustments')
           .insert([payload]);

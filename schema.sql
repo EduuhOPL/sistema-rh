@@ -128,13 +128,13 @@ CREATE TRIGGER trg_profiles_updated_at
 ---------------------------------------------------------------------------------
 CREATE TABLE public.documents (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL,
     doc_type document_type_enum NOT NULL,
     title VARCHAR(255) NOT NULL,
     file_url TEXT NOT NULL,
     status validation_status_enum NOT NULL DEFAULT 'PENDENTE',
     rejection_reason TEXT,
-    validated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    validated_by UUID,
     validated_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -152,7 +152,7 @@ CREATE TRIGGER trg_documents_updated_at
 ---------------------------------------------------------------------------------
 CREATE TABLE public.time_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL,
     timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     type time_log_type_enum NOT NULL,
     latitude NUMERIC(10, 8),
@@ -175,15 +175,15 @@ CREATE TRIGGER trg_time_logs_prevent_mutation
 ---------------------------------------------------------------------------------
 CREATE TABLE public.time_adjustments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-    time_log_id UUID REFERENCES public.time_logs(id) ON DELETE SET NULL, -- Opcional: vincula a um ponto existente se for alteração
+    user_id UUID NOT NULL,
+    time_log_id UUID,
     adjustment_type adjustment_type_enum NOT NULL,
     status adjustment_status_enum NOT NULL DEFAULT 'PENDING',
     target_date DATE NOT NULL,
     target_time TIME,
     justificativa TEXT NOT NULL,
     comprovante_url TEXT, -- URL para atestado medico ou comprovante
-    reviewed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reviewed_by UUID,
     reviewed_at TIMESTAMPTZ,
     review_comment TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
