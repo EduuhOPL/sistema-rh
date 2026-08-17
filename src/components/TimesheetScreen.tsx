@@ -15,7 +15,7 @@ export type AdjustmentType =
   | 'OUTROS';
 
 export interface DayTimesheet {
-  date: string; // ISO String (YYYY-MM-DD)
+  date: string; // YYYY-MM-DD
   dayOfWeek: string;
   isWeekend: boolean;
   entrada1?: string; // HH:mm
@@ -27,6 +27,7 @@ export interface DayTimesheet {
   status: 'OK' | 'ODD_LOGS' | 'MISSING' | 'PENDING_ADJUSTMENT' | 'APPROVED_ADJUSTMENT' | 'WEEKEND';
   statusLabel: string;
   adjustmentId?: string;
+  adjustmentObj?: any;
 }
 
 export interface AdjustmentFormData {
@@ -35,6 +36,16 @@ export interface AdjustmentFormData {
   targetTime: string;
   justificativa: string;
   file: File | null;
+  approveImmediately: boolean; // Para Gestores/RH Admin
+}
+
+export interface EmployeeProfileSummary {
+  id: string;
+  fullName: string;
+  cpf?: string;
+  cargo: string;
+  departamento: string;
+  gestorId?: string | null;
 }
 
 // Badges de Status
@@ -94,12 +105,19 @@ export const TimesheetScreen: React.FC = () => {
   const { profile } = useAuth();
   const today = new Date();
 
+  const isManagerOrAdmin = profile?.role === 'GESTOR' || profile?.role === 'RH_ADMIN';
+
   // ----------------------------------------------------------------------------
   // ESTADOS
   // ----------------------------------------------------------------------------
   const [selectedYear, setSelectedYear] = useState<number>(today.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(today.getMonth()); // 0-11
   
+  // Seleção e Busca de Funcionários (para Gestores e RH)
+  const [employeesList, setEmployeesList] = useState<EmployeeProfileSummary[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(profile?.id || '');
+  const [employeeSearchQuery, setEmployeeSearchQuery] = useState<string>('');
+
   const [rawLogs, setRawLogs] = useState<any[]>([]);
   const [adjustments, setAdjustments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -114,16 +132,131 @@ export const TimesheetScreen: React.FC = () => {
     targetTime: '08:00',
     justificativa: '',
     file: null,
+    approveImmediately: true,
   });
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  // Perfil do colaborador selecionado no momento
+  const selectedEmployeeProfile = useMemo(() => {
+    if (!selectedEmployeeId || selectedEmployeeId === profile?.id) {
+      return profile;
+    }
+    const found = employeesList.find((e) => e.id === selectedEmployeeId);
+    if (found) {
+      return {
+        id: found.id,
+        email: `${found.fullName.toLowerCase().replace(/\s+/g, '.')}@rh.com`,
+        fullName: found.fullName,
+        role: 'COLABORADOR' as const,
+        cargo: found.cargo,
+        departamento: found.departamento,
+        gestorId: found.gestorId,
+      };
+    }
+    return profile;
+  }, [selectedEmployeeId, employeesList, profile]);
+
+  // Atualiza selectedEmployeeId se profile mudar inicialmente
+  useEffect(() => {
+    if (profile?.id && !selectedEmployeeId) {
+      setSelectedEmployeeId(profile.id);
+    }
+  }, [profile, selectedEmployeeId]);
+
   // ----------------------------------------------------------------------------
-  // 1. BUSCA DOS REGISTROS DE PONTO E SOLICITAÇÕES DO MÊS NO SUPABASE
+  // 1. BUSCA DE TODOS OS FUNCIONÁRIOS (RH_ADMIN / GESTOR)
+  // ----------------------------------------------------------------------------
+  const fetchEmployeesList = useCallback(async () => {
+    if (!profile || !isManagerOrAdmin) return;
+
+    if (isSupabaseConfigured) {
+      try {
+        let query = supabase.from('profiles').select('id, full_name, cpf, cargo, departamento, gestor_id');
+        
+        // Se for GESTOR comum, filtra por liderados + ele mesmo
+        if (profile.role === 'GESTOR') {
+          query = query.or(`gestor_id.eq.${profile.id},id.eq.${profile.id}`);
+        }
+
+        const { data, error } = await query.order('full_name', { ascending: true });
+
+        if (error) {
+          console.error('Erro ao buscar lista de funcionários:', error);
+        } else if (data) {
+          setEmployeesList(
+            data.map((d: any) => ({
+              id: d.id,
+              fullName: d.full_name,
+              cpf: d.cpf,
+              cargo: d.cargo,
+              departamento: d.departamento,
+              gestorId: d.gestor_id,
+            }))
+          );
+        }
+      } catch (err) {
+        console.error('Erro ao carregar colaboradores:', err);
+      }
+    } else {
+      // Fallback local MVP com colaboradores fictícios
+      const mockList: EmployeeProfileSummary[] = [
+        {
+          id: profile.id,
+          fullName: profile.fullName || 'Você (Logado)',
+          cargo: profile.cargo || 'Colaborador',
+          departamento: profile.departamento || 'Geral',
+        },
+        {
+          id: 'c3333333-3333-3333-3333-333333333333',
+          fullName: 'Eduardo Souza',
+          cpf: '333.444.555-66',
+          cargo: 'Engenheiro de Software Sênior',
+          departamento: 'Tecnologia da Informação',
+        },
+        {
+          id: 'c4444444-4444-4444-4444-444444444444',
+          fullName: 'Beatriz Lima',
+          cpf: '444.555.666-77',
+          cargo: 'UX/UI Designer',
+          departamento: 'Produto & Design',
+        },
+        {
+          id: 'c5555555-5555-5555-5555-555555555555',
+          fullName: 'Lucas Mendes',
+          cpf: '555.666.777-88',
+          cargo: 'Analista Financeiro',
+          departamento: 'Financeiro',
+        },
+      ];
+      setEmployeesList(mockList);
+    }
+  }, [profile, isManagerOrAdmin]);
+
+  useEffect(() => {
+    fetchEmployeesList();
+  }, [fetchEmployeesList]);
+
+  // Lista de funcionários filtrada pelo campo de busca
+  const filteredEmployees = useMemo(() => {
+    if (!employeeSearchQuery.trim()) return employeesList;
+    const q = employeeSearchQuery.toLowerCase();
+    return employeesList.filter(
+      (e) =>
+        e.fullName.toLowerCase().includes(q) ||
+        (e.cpf && e.cpf.includes(q)) ||
+        e.cargo.toLowerCase().includes(q) ||
+        e.departamento.toLowerCase().includes(q)
+    );
+  }, [employeesList, employeeSearchQuery]);
+
+  // ----------------------------------------------------------------------------
+  // 2. BUSCA DOS REGISTROS DE PONTO E SOLICITAÇÕES DO MÊS
   // ----------------------------------------------------------------------------
   const fetchMonthData = useCallback(async () => {
-    if (!profile) return;
+    const targetUserId = selectedEmployeeId || profile?.id;
+    if (!targetUserId) return;
     setIsLoading(true);
 
     const startOfMonth = new Date(selectedYear, selectedMonth, 1).toISOString();
@@ -131,11 +264,11 @@ export const TimesheetScreen: React.FC = () => {
 
     if (isSupabaseConfigured) {
       try {
-        // Busca Pontos do Mês
+        // Busca Pontos do Mês para o colaborador alvo
         const { data: logsData, error: logsError } = await supabase
           .from('time_logs')
           .select('*')
-          .eq('user_id', profile.id)
+          .eq('user_id', targetUserId)
           .gte('timestamp', startOfMonth)
           .lte('timestamp', endOfMonth)
           .order('timestamp', { ascending: true });
@@ -143,11 +276,11 @@ export const TimesheetScreen: React.FC = () => {
         if (logsError) console.error('Erro ao buscar logs:', logsError);
         else setRawLogs(logsData || []);
 
-        // Busca Ajustes do Mês
+        // Busca Ajustes do Mês para o colaborador alvo
         const { data: adjData, error: adjError } = await supabase
           .from('time_adjustments')
           .select('*')
-          .eq('user_id', profile.id)
+          .eq('user_id', targetUserId)
           .gte('target_date', startOfMonth.split('T')[0])
           .lte('target_date', endOfMonth.split('T')[0]);
 
@@ -158,24 +291,24 @@ export const TimesheetScreen: React.FC = () => {
       }
     } else {
       // Fallback MVP Local
-      const localLogsKey = `time_logs_${profile.id}_all`;
+      const localLogsKey = `time_logs_${targetUserId}_all`;
       const savedLogs = localStorage.getItem(localLogsKey) || '[]';
       setRawLogs(JSON.parse(savedLogs));
 
-      const localAdjKey = `time_adjustments_${profile.id}`;
+      const localAdjKey = `time_adjustments_${targetUserId}`;
       const savedAdj = localStorage.getItem(localAdjKey) || '[]';
       setAdjustments(JSON.parse(savedAdj));
     }
 
     setIsLoading(false);
-  }, [profile, selectedYear, selectedMonth]);
+  }, [profile, selectedEmployeeId, selectedYear, selectedMonth]);
 
   useEffect(() => {
     fetchMonthData();
   }, [fetchMonthData]);
 
   // ----------------------------------------------------------------------------
-  // 2. CÁLCULO DINÂMICO DE HORAS TRABALHADAS E SALDO DIÁRIO
+  // 3. CÁLCULO DINÂMICO DE HORAS TRABALHADAS E SALDO DIÁRIO
   // ----------------------------------------------------------------------------
   const timesheetData = useMemo<DayTimesheet[]>(() => {
     const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
@@ -268,6 +401,7 @@ export const TimesheetScreen: React.FC = () => {
         status,
         statusLabel,
         adjustmentId: dayAdj?.id,
+        adjustmentObj: dayAdj,
       });
     }
 
@@ -297,7 +431,7 @@ export const TimesheetScreen: React.FC = () => {
   }, [timesheetData]);
 
   // ----------------------------------------------------------------------------
-  // 3. UPLOAD DO ATESTADO NO SUPABASE STORAGE E INSERÇÃO EM 'time_adjustments'
+  // 4. ABRIR E SUBMETER MODAL DE AJUSTE (COLABORADOR / GESTOR / RH)
   // ----------------------------------------------------------------------------
   const handleOpenModal = (day: DayTimesheet) => {
     setSelectedDayForAdjustment(day);
@@ -305,24 +439,28 @@ export const TimesheetScreen: React.FC = () => {
       date: day.date,
       adjustmentType: day.status === 'ODD_LOGS' ? 'ESQUECIMENTO_PONTO' : 'ATESTADO_MEDICO',
       targetTime: '17:00',
-      justificativa: '',
+      justificativa: isManagerOrAdmin
+        ? `Ajuste manual realizado diretamente por ${profile?.fullName || 'Gestor/RH'}.`
+        : '',
       file: null,
+      approveImmediately: isManagerOrAdmin,
     });
     setIsModalOpen(true);
   };
 
   const handleSubmitAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile || !selectedDayForAdjustment) return;
+    const targetUserId = selectedEmployeeId || profile?.id;
+    if (!profile || !targetUserId || !selectedDayForAdjustment) return;
 
     setIsSubmitting(true);
     let comprovanteUrl: string | null = null;
 
     try {
-      // Step A: Upload real do atestado no Bucket do Supabase Storage
+      // Step A: Upload de comprovante se houver
       if (formData.file && isSupabaseConfigured) {
         const fileExt = formData.file.name.split('.').pop();
-        const fileName = `atestado_${profile.id}_${Date.now()}.${fileExt}`;
+        const fileName = `atestado_${targetUserId}_${Date.now()}.${fileExt}`;
         const filePath = `atestados/${fileName}`;
 
         const { error: uploadError } = await supabase.storage
@@ -330,7 +468,7 @@ export const TimesheetScreen: React.FC = () => {
           .upload(filePath, formData.file);
 
         if (uploadError) {
-          console.warn('Bucket de storage indisponível, continuando com arquivo local:', uploadError);
+          console.warn('Bucket de storage indisponível, usando fallback local:', uploadError);
         } else {
           const { data: publicUrlData } = supabase.storage
             .from('documents')
@@ -339,15 +477,22 @@ export const TimesheetScreen: React.FC = () => {
         }
       }
 
+      // Determina se o ajuste será aprovado de imediato (Gestor/RH)
+      const isApprovedByManager = isManagerOrAdmin && formData.approveImmediately;
+      const statusToSet = isApprovedByManager ? 'APPROVED' : 'PENDING';
+
       // Step B: Salvar a solicitação na tabela 'time_adjustments'
       const payload = {
-        user_id: profile.id,
+        user_id: targetUserId,
         adjustment_type: formData.adjustmentType,
         target_date: formData.date,
         target_time: formData.targetTime,
         justificativa: formData.justificativa,
         comprovante_url: comprovanteUrl || (formData.file ? `http://local-storage/${formData.file.name}` : null),
-        status: 'PENDING',
+        status: statusToSet,
+        reviewed_by: isApprovedByManager ? profile.id : null,
+        reviewed_at: isApprovedByManager ? new Date().toISOString() : null,
+        review_comment: isApprovedByManager ? `Aprovado diretamente por ${profile.fullName}` : null,
       };
 
       if (isSupabaseConfigured) {
@@ -356,12 +501,37 @@ export const TimesheetScreen: React.FC = () => {
           .insert([payload]);
 
         if (error) throw new Error(error.message);
+
+        // Se o Gestor/RH aprovou direto e informou um horário, insere a batida correspondente em 'time_logs'
+        if (isApprovedByManager && formData.targetTime) {
+          const logTimestamp = `${formData.date}T${formData.targetTime}:00`;
+          await supabase.from('time_logs').insert([
+            {
+              user_id: targetUserId,
+              timestamp: logTimestamp,
+              type: 'ENTRADA',
+              device_info: `Ajuste manual inserido por ${profile.fullName}`,
+            },
+          ]);
+        }
       } else {
         // Guardar localmente no MVP
-        const localKey = `time_adjustments_${profile.id}`;
+        const localKey = `time_adjustments_${targetUserId}`;
         const savedAdj = JSON.parse(localStorage.getItem(localKey) || '[]');
         savedAdj.push({ id: `adj-${Date.now()}`, ...payload });
         localStorage.setItem(localKey, JSON.stringify(savedAdj));
+
+        if (isApprovedByManager && formData.targetTime) {
+          const localLogsKey = `time_logs_${targetUserId}_all`;
+          const savedLogs = JSON.parse(localStorage.getItem(localLogsKey) || '[]');
+          savedLogs.push({
+            id: `log-${Date.now()}`,
+            user_id: targetUserId,
+            timestamp: `${formData.date}T${formData.targetTime}:00`,
+            type: 'ENTRADA',
+          });
+          localStorage.setItem(localLogsKey, JSON.stringify(savedLogs));
+        }
       }
 
       // Step C: Recarregar dados do mês
@@ -369,7 +539,9 @@ export const TimesheetScreen: React.FC = () => {
 
       setToast({
         type: 'success',
-        message: `Solicitação de ajuste enviada com sucesso para o dia ${formData.date}!`,
+        message: isApprovedByManager
+          ? `Ajuste de ponto do dia ${formData.date} aprovado e registrado com sucesso!`
+          : `Solicitação de ajuste enviada com sucesso para o dia ${formData.date}!`,
       });
 
       setIsModalOpen(false);
@@ -383,6 +555,50 @@ export const TimesheetScreen: React.FC = () => {
     }
   };
 
+  // ----------------------------------------------------------------------------
+  // 5. APROVAÇÃO / RECUSA RÁPIDA DE PENDÊNCIAS PELO GESTOR/RH
+  // ----------------------------------------------------------------------------
+  const handleQuickReviewAdjustment = async (adjId: string, newStatus: 'APPROVED' | 'REJECTED') => {
+    if (!profile || !adjId) return;
+
+    try {
+      if (isSupabaseConfigured) {
+        const { error } = await supabase
+          .from('time_adjustments')
+          .update({
+            status: newStatus,
+            reviewed_by: profile.id,
+            reviewed_at: new Date().toISOString(),
+            review_comment: newStatus === 'APPROVED' ? 'Aprovado pelo Espelho' : 'Recusado pelo Espelho',
+          })
+          .eq('id', adjId);
+
+        if (error) throw new Error(error.message);
+      } else {
+        const targetUserId = selectedEmployeeId || profile.id;
+        const localKey = `time_adjustments_${targetUserId}`;
+        const savedAdj = JSON.parse(localStorage.getItem(localKey) || '[]');
+        const updated = savedAdj.map((item: any) =>
+          item.id === adjId
+            ? { ...item, status: newStatus, reviewed_by: profile.id, reviewed_at: new Date().toISOString() }
+            : item
+        );
+        localStorage.setItem(localKey, JSON.stringify(updated));
+      }
+
+      await fetchMonthData();
+      setToast({
+        type: 'success',
+        message: newStatus === 'APPROVED' ? 'Solicitação aprovada com sucesso!' : 'Solicitação recusada.',
+      });
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err.message || 'Erro ao processar análise do ajuste.',
+      });
+    }
+  };
+
   // Nomes dos Meses
   const monthNames = [
     'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -393,25 +609,109 @@ export const TimesheetScreen: React.FC = () => {
     <div className="space-y-6 font-sans text-slate-800 selection:bg-[#20a8d8] selection:text-white">
       <div className="max-w-6xl w-full mx-auto space-y-6">
 
+        {/* BUSCA DE FUNCIONÁRIOS (PAINEL PARA GESTORES E RH ADMIN) */}
+        {isManagerOrAdmin && (
+          <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border border-slate-700/60 rounded p-5 shadow-md text-white space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#20a8d8] bg-[#20a8d8]/10 px-2.5 py-1 rounded border border-[#20a8d8]/20">
+                  Painel de Gestão de Ponto
+                </span>
+                <h2 className="text-base font-bold mt-2 flex items-center gap-2">
+                  <svg className="w-5 h-5 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                  Consultar Espelho por Colaborador
+                </h2>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Selecione um funcionário da sua equipe para visualizar marcações e realizar ajustes diretos.
+                </p>
+              </div>
+
+              {/* Botão de retorno rápido para o próprio espelho */}
+              {selectedEmployeeId !== profile?.id && (
+                <button
+                  onClick={() => {
+                    setSelectedEmployeeId(profile?.id || '');
+                    setEmployeeSearchQuery('');
+                  }}
+                  className="text-xs font-semibold text-[#20a8d8] hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-1.5 rounded transition-all flex items-center gap-1.5 self-start sm:self-auto"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  Ver Meu Próprio Espelho
+                </button>
+              )}
+            </div>
+
+            {/* SELETOR E CAMPO DE BUSCA DE COLABORADOR */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Buscar Funcionário (Nome / CPF / Cargo)
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={employeeSearchQuery}
+                    onChange={(e) => setEmployeeSearchQuery(e.target.value)}
+                    placeholder="Digite para filtrar..."
+                    className="w-full bg-slate-800/90 border border-slate-600 rounded px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#20a8d8]"
+                  />
+                  {employeeSearchQuery && (
+                    <button
+                      onClick={() => setEmployeeSearchQuery('')}
+                      className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                  Selecionar Funcionário ({filteredEmployees.length})
+                </label>
+                <select
+                  value={selectedEmployeeId}
+                  onChange={(e) => setSelectedEmployeeId(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-600 rounded px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-[#20a8d8] cursor-pointer"
+                >
+                  {filteredEmployees.map((emp) => (
+                    <option key={emp.id} value={emp.id} className="bg-slate-800 text-white">
+                      {emp.fullName} - {emp.cargo} ({emp.departamento})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* HEADER E SELETOR DE MÊS/ANO */}
         <header className="bg-white border border-slate-200 rounded p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
           <div>
-            <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-              <svg className="w-6 h-6 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              Espelho de Ponto Individual
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+                <svg className="w-6 h-6 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                Espelho de Ponto {selectedEmployeeProfile?.fullName ? `- ${selectedEmployeeProfile.fullName}` : 'Individual'}
+              </h1>
+            </div>
             <p className="text-xs text-slate-500 mt-1">
-              Consolidado de marcações imutáveis e saldo acumulado de banco de horas.
+              Cargo: <strong className="text-slate-700">{selectedEmployeeProfile?.cargo || 'Colaborador'}</strong> | 
+              Departamento: <strong className="text-slate-700">{selectedEmployeeProfile?.departamento || 'Geral'}</strong>
             </p>
           </div>
 
           {/* Seletor de Mês/Ano & PDF Exporter */}
           <div className="flex flex-wrap items-center gap-3">
-            {profile && (
+            {selectedEmployeeProfile && (
               <TimesheetPDFExporter
-                employee={profile}
+                employee={selectedEmployeeProfile}
                 monthYear={`${monthNames[selectedMonth]}/${selectedYear}`}
                 logs={timesheetData.map((d) => ({
                   date: d.date,
@@ -505,7 +805,7 @@ export const TimesheetScreen: React.FC = () => {
                   <th className="py-3 px-3 text-center">Total Horas</th>
                   <th className="py-3 px-3 text-center">Saldo</th>
                   <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-right">Ação</th>
+                  <th className="py-3 px-4 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -552,19 +852,47 @@ export const TimesheetScreen: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          {!day.isWeekend && day.status !== 'OK' && (
-                            <button
-                              onClick={() => handleOpenModal(day)}
-                              disabled={day.status === 'PENDING_ADJUSTMENT'}
-                              className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
-                                day.status === 'PENDING_ADJUSTMENT'
-                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                  : 'bg-[#20a8d8] text-white hover:bg-[#1b93be] border-transparent'
-                              }`}
-                            >
-                              {day.status === 'PENDING_ADJUSTMENT' ? 'Enviado' : 'Solicitar Ajuste'}
-                            </button>
-                          )}
+                          <div className="flex items-center justify-end gap-2">
+                            {/* Ações para Ajuste Pendente (Gestor/RH) */}
+                            {isManagerOrAdmin && day.status === 'PENDING_ADJUSTMENT' && day.adjustmentId && (
+                              <>
+                                <button
+                                  onClick={() => handleQuickReviewAdjustment(day.adjustmentId!, 'APPROVED')}
+                                  className="px-2 py-1 bg-emerald-600 text-white rounded text-[11px] font-bold hover:bg-emerald-700 shadow-xs"
+                                  title="Aprovar Ajuste"
+                                >
+                                  Aprovar
+                                </button>
+                                <button
+                                  onClick={() => handleQuickReviewAdjustment(day.adjustmentId!, 'REJECTED')}
+                                  className="px-2 py-1 bg-red-600 text-white rounded text-[11px] font-bold hover:bg-red-700 shadow-xs"
+                                  title="Recusar Ajuste"
+                                >
+                                  Recusar
+                                </button>
+                              </>
+                            )}
+
+                            {/* Botão de Solicitar ou Ajustar Ponto */}
+                            {!day.isWeekend && (
+                              <button
+                                onClick={() => handleOpenModal(day)}
+                                className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
+                                  isManagerOrAdmin
+                                    ? 'bg-slate-800 text-white hover:bg-slate-900 border-slate-700'
+                                    : day.status === 'PENDING_ADJUSTMENT'
+                                    ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                    : 'bg-[#20a8d8] text-white hover:bg-[#1b93be] border-transparent'
+                                }`}
+                              >
+                                {isManagerOrAdmin
+                                  ? 'Ajustar Ponto'
+                                  : day.status === 'PENDING_ADJUSTMENT'
+                                  ? 'Enviado'
+                                  : 'Solicitar Ajuste'}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -575,12 +903,19 @@ export const TimesheetScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* MODAL DE SOLICITAÇÃO DE AJUSTE */}
+        {/* MODAL DE SOLICITAÇÃO / AJUSTE DIRETO DE PONTO */}
         {isModalOpen && selectedDayForAdjustment && (
           <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-lg rounded shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-                <h3 className="text-base font-bold text-slate-800">Solicitar Ajuste de Ponto ({selectedDayForAdjustment.date})</h3>
+                <div>
+                  <h3 className="text-base font-bold text-slate-800">
+                    {isManagerOrAdmin ? 'Ajuste Direto de Ponto (Gestor / RH)' : 'Solicitar Ajuste de Ponto'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Colaborador: <strong>{selectedEmployeeProfile?.fullName}</strong> | Data: <strong>{selectedDayForAdjustment.date}</strong>
+                  </p>
+                </div>
                 <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
               </div>
 
@@ -601,7 +936,7 @@ export const TimesheetScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Horário Pretendido *</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Horário a Registrar / Ajustar *</label>
                   <input
                     type="time"
                     required
@@ -612,19 +947,35 @@ export const TimesheetScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Justificativa *</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Justificativa / Observação *</label>
                   <textarea
                     required
                     rows={3}
                     value={formData.justificativa}
                     onChange={(e) => setFormData({ ...formData, justificativa: e.target.value })}
-                    placeholder="Informe a justificativa detalhada..."
+                    placeholder="Informe a justificativa detalhada do ajuste..."
                     className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
                   />
                 </div>
 
+                {/* Opção exclusiva para Gestor / RH Admin */}
+                {isManagerOrAdmin && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      id="approveImmediately"
+                      checked={formData.approveImmediately}
+                      onChange={(e) => setFormData({ ...formData, approveImmediately: e.target.checked })}
+                      className="w-4 h-4 text-[#20a8d8] rounded focus:ring-[#20a8d8] cursor-pointer"
+                    />
+                    <label htmlFor="approveImmediately" className="text-xs font-bold text-slate-700 cursor-pointer">
+                      Aprovar e inserir batida de ponto imediatamente no histórico
+                    </label>
+                  </div>
+                )}
+
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Anexar Comprovante / Atestado</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Anexar Comprovante / Atestado (Opcional)</label>
                   <input
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg"
@@ -646,7 +997,11 @@ export const TimesheetScreen: React.FC = () => {
                     disabled={isSubmitting}
                     className="px-4 py-2 rounded text-xs font-bold text-white bg-[#20a8d8] hover:bg-[#1b93be] shadow-sm"
                   >
-                    {isSubmitting ? 'Enviando...' : 'Enviar Solicitação'}
+                    {isSubmitting
+                      ? 'Processando...'
+                      : isManagerOrAdmin && formData.approveImmediately
+                      ? 'Aprovar e Registrar Ponto'
+                      : 'Enviar Solicitação'}
                   </button>
                 </div>
               </form>
