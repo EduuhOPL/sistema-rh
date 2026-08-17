@@ -360,8 +360,14 @@ export const TimesheetScreen: React.FC = () => {
       const dayLogs = logsByDate[dateStr] || [];
       const dayAdj = adjByDate[dateStr];
 
-      // Formatação das batidas
+      // Formatação das batidas sem conversão indevida de fuso horário UTC-3
       const times = dayLogs.map((l) => {
+        if (l.timestamp && typeof l.timestamp === 'string' && l.timestamp.includes('T')) {
+          const timePart = l.timestamp.split('T')[1]?.substring(0, 5);
+          if (timePart && timePart.length === 5 && timePart.includes(':')) {
+            return timePart;
+          }
+        }
         const timeObj = new Date(l.timestamp);
         return timeObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       });
@@ -371,17 +377,26 @@ export const TimesheetScreen: React.FC = () => {
       const entrada2 = times[2];
       const saida2 = times[3];
 
+      // Função auxiliar determinística para converter "HH:mm" em minutos
+      const parseHHMMToMinutes = (timeStr?: string) => {
+        if (!timeStr || !timeStr.includes(':')) return null;
+        const [h, m] = timeStr.split(':').map(Number);
+        if (isNaN(h) || isNaN(m)) return null;
+        return h * 60 + m;
+      };
+
       // Cálculo de minutos trabalhados
       let totalWorkedMinutes = 0;
-      if (dayLogs.length >= 2) {
-        const t0 = new Date(dayLogs[0].timestamp).getTime();
-        const t1 = new Date(dayLogs[1].timestamp).getTime();
-        totalWorkedMinutes += Math.round((t1 - t0) / 60000);
+      const m0 = parseHHMMToMinutes(entrada1);
+      const m1 = parseHHMMToMinutes(saida1);
+      const m2 = parseHHMMToMinutes(entrada2);
+      const m3 = parseHHMMToMinutes(saida2);
+
+      if (m0 !== null && m1 !== null && m1 >= m0) {
+        totalWorkedMinutes += (m1 - m0);
       }
-      if (dayLogs.length >= 4) {
-        const t2 = new Date(dayLogs[2].timestamp).getTime();
-        const t3 = new Date(dayLogs[3].timestamp).getTime();
-        totalWorkedMinutes += Math.round((t3 - t2) / 60000);
+      if (m2 !== null && m3 !== null && m3 >= m2) {
+        totalWorkedMinutes += (m3 - m2);
       }
 
       // Saldo do dia (em relação a 8h = 480min)
@@ -562,7 +577,7 @@ export const TimesheetScreen: React.FC = () => {
 
         // Se o Gestor/RH aprovou direto, insere ESPECIFICAMENTE esse horário único em 'time_logs'
         if (isApprovedByManager) {
-          const logTimestamp = `${formData.date}T${formData.targetTime}:00Z`;
+          const logTimestamp = `${formData.date}T${formData.targetTime}:00`;
 
           await supabase.from('time_logs').insert([
             {
@@ -587,7 +602,7 @@ export const TimesheetScreen: React.FC = () => {
           savedLogs.push({
             id: `log-${Date.now()}`,
             user_id: targetUserId,
-            timestamp: `${formData.date}T${formData.targetTime}:00Z`,
+            timestamp: `${formData.date}T${formData.targetTime}:00`,
             type: logType,
           });
 
