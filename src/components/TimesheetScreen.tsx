@@ -1,0 +1,662 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { TimesheetPDFExporter } from './espelho/TimesheetPDFExporter';
+
+// ==============================================================================
+// TIPOS E INTERFACES
+// ==============================================================================
+
+export type AdjustmentType =
+  | 'ESQUECIMENTO_PONTO'
+  | 'ATESTADO_MEDICO'
+  | 'SOLICITACAO_FOLGA'
+  | 'ERRO_SISTEMA'
+  | 'OUTROS';
+
+export interface DayTimesheet {
+  date: string; // ISO String (YYYY-MM-DD)
+  dayOfWeek: string;
+  isWeekend: boolean;
+  entrada1?: string; // HH:mm
+  saida1?: string;   // HH:mm
+  entrada2?: string; // HH:mm
+  saida2?: string;   // HH:mm
+  totalWorkedMinutes: number;
+  balanceMinutes: number; // Saldo relativo à jornada padrão de 8h (480 min)
+  status: 'OK' | 'ODD_LOGS' | 'MISSING' | 'PENDING_ADJUSTMENT' | 'APPROVED_ADJUSTMENT' | 'WEEKEND';
+  statusLabel: string;
+  adjustmentId?: string;
+}
+
+export interface AdjustmentFormData {
+  date: string;
+  adjustmentType: AdjustmentType;
+  targetTime: string;
+  justificativa: string;
+  file: File | null;
+}
+
+// Badges de Status
+const STATUS_BADGES: Record<
+  DayTimesheet['status'],
+  { label: string; bg: string; text: string; border: string }
+> = {
+  OK: {
+    label: 'Normal',
+    bg: 'bg-emerald-500/10',
+    text: 'text-emerald-400',
+    border: 'border-emerald-500/20',
+  },
+  ODD_LOGS: {
+    label: 'Batida Ímpar',
+    bg: 'bg-amber-500/10',
+    text: 'text-amber-400',
+    border: 'border-amber-500/30',
+  },
+  MISSING: {
+    label: 'Sem Registro',
+    bg: 'bg-rose-500/10',
+    text: 'text-rose-400',
+    border: 'border-rose-500/30',
+  },
+  PENDING_ADJUSTMENT: {
+    label: 'Ajuste Pendente',
+    bg: 'bg-indigo-500/10',
+    text: 'text-indigo-400',
+    border: 'border-indigo-500/30',
+  },
+  APPROVED_ADJUSTMENT: {
+    label: 'Ajuste Aprovado',
+    bg: 'bg-blue-500/10',
+    text: 'text-blue-400',
+    border: 'border-blue-500/30',
+  },
+  WEEKEND: {
+    label: 'Folga',
+    bg: 'bg-slate-800/50',
+    text: 'text-slate-400',
+    border: 'border-slate-700/50',
+  },
+};
+
+// Converte minutos para string formatada (+01:15 ou -02:00)
+const formatMinutesToHHMM = (totalMinutes: number): string => {
+  const isNegative = totalMinutes < 0;
+  const absMinutes = Math.abs(totalMinutes);
+  const hours = Math.floor(absMinutes / 60);
+  const minutes = absMinutes % 60;
+  const formatted = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  return isNegative ? `-${formatted}` : `+${formatted}`;
+};
+
+export const TimesheetScreen: React.FC = () => {
+  const { profile } = useAuth();
+  const today = new Date();
+
+  // ----------------------------------------------------------------------------
+  // ESTADOS
+  // ----------------------------------------------------------------------------
+  const [selectedYear, setSelectedYear] = useState<number>(today.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<number>(today.getMonth()); // 0-11
+  
+  const [rawLogs, setRawLogs] = useState<any[]>([]);
+  const [adjustments, setAdjustments] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  // Estado do Modal
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [selectedDayForAdjustment, setSelectedDayForAdjustment] = useState<DayTimesheet | null>(null);
+
+  const [formData, setFormData] = useState<AdjustmentFormData>({
+    date: '',
+    adjustmentType: 'ESQUECIMENTO_PONTO',
+    targetTime: '08:00',
+    justificativa: '',
+    file: null,
+  });
+
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // ----------------------------------------------------------------------------
+  // 1. BUSCA DOS REGISTROS DE PONTO E SOLICITAÇÕES DO MÊS NO SUPABASE
+  // ----------------------------------------------------------------------------
+  const fetchMonthData = useCallback(async () => {
+    if (!profile) return;
+    setIsLoading(true);
+
+    const startOfMonth = new Date(selectedYear, selectedMonth, 1).toISOString();
+    const endOfMonth = new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59).toISOString();
+
+    if (isSupabaseConfigured) {
+      try {
+        // Busca Pontos do Mês
+        const { data: logsData, error: logsError } = await supabase
+          .from('time_logs')
+          .select('*')
+          .eq('user_id', profile.id)
+          .gte('timestamp', startOfMonth)
+          .lte('timestamp', endOfMonth)
+          .order('timestamp', { ascending: true });
+
+        if (logsError) console.error('Erro ao buscar logs:', logsError);
+        else setRawLogs(logsData || []);
+
+        // Busca Ajustes do Mês
+        const { data: adjData, error: adjError } = await supabase
+          .from('time_adjustments')
+          .select('*')
+          .eq('user_id', profile.id)
+          .gte('target_date', startOfMonth.split('T')[0])
+          .lte('target_date', endOfMonth.split('T')[0]);
+
+        if (adjError) console.error('Erro ao buscar ajustes:', adjError);
+        else setAdjustments(adjData || []);
+      } catch (err) {
+        console.error('Erro de requisição:', err);
+      }
+    } else {
+      // Fallback MVP Local
+      const localLogsKey = `time_logs_${profile.id}_all`;
+      const savedLogs = localStorage.getItem(localLogsKey) || '[]';
+      setRawLogs(JSON.parse(savedLogs));
+
+      const localAdjKey = `time_adjustments_${profile.id}`;
+      const savedAdj = localStorage.getItem(localAdjKey) || '[]';
+      setAdjustments(JSON.parse(savedAdj));
+    }
+
+    setIsLoading(false);
+  }, [profile, selectedYear, selectedMonth]);
+
+  useEffect(() => {
+    fetchMonthData();
+  }, [fetchMonthData]);
+
+  // ----------------------------------------------------------------------------
+  // 2. CÁLCULO DINÂMICO DE HORAS TRABALHADAS E SALDO DIÁRIO
+  // ----------------------------------------------------------------------------
+  const timesheetData = useMemo<DayTimesheet[]>(() => {
+    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const daysOfWeek = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const result: DayTimesheet[] = [];
+
+    // Agrupa logs por data (YYYY-MM-DD)
+    const logsByDate: Record<string, any[]> = {};
+    rawLogs.forEach((log) => {
+      const dateKey = log.timestamp.split('T')[0];
+      if (!logsByDate[dateKey]) logsByDate[dateKey] = [];
+      logsByDate[dateKey].push(log);
+    });
+
+    // Mapeia solicitações por data
+    const adjByDate: Record<string, any> = {};
+    adjustments.forEach((adj) => {
+      adjByDate[adj.target_date] = adj;
+    });
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateObj = new Date(selectedYear, selectedMonth, d);
+      const dayOfWeekIndex = dateObj.getDay();
+      const isWeekend = dayOfWeekIndex === 0 || dayOfWeekIndex === 6;
+      const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+      const dayLogs = logsByDate[dateStr] || [];
+      const dayAdj = adjByDate[dateStr];
+
+      // Formatação das batidas
+      const times = dayLogs.map((l) => {
+        const timeObj = new Date(l.timestamp);
+        return timeObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      });
+
+      const entrada1 = times[0];
+      const saida1 = times[1];
+      const entrada2 = times[2];
+      const saida2 = times[3];
+
+      // Cálculo de minutos trabalhados
+      let totalWorkedMinutes = 0;
+      if (dayLogs.length >= 2) {
+        const t0 = new Date(dayLogs[0].timestamp).getTime();
+        const t1 = new Date(dayLogs[1].timestamp).getTime();
+        totalWorkedMinutes += Math.round((t1 - t0) / 60000);
+      }
+      if (dayLogs.length >= 4) {
+        const t2 = new Date(dayLogs[2].timestamp).getTime();
+        const t3 = new Date(dayLogs[3].timestamp).getTime();
+        totalWorkedMinutes += Math.round((t3 - t2) / 60000);
+      }
+
+      // Saldo do dia (em relação a 8h = 480min)
+      const balanceMinutes = isWeekend ? 0 : totalWorkedMinutes - 480;
+
+      // Determinação do Status
+      let status: DayTimesheet['status'] = 'OK';
+      let statusLabel = 'Normal';
+
+      if (isWeekend) {
+        status = 'WEEKEND';
+        statusLabel = 'Final de Semana';
+      } else if (dayAdj) {
+        if (dayAdj.status === 'PENDING') {
+          status = 'PENDING_ADJUSTMENT';
+          statusLabel = 'Ajuste Solicitado';
+        } else if (dayAdj.status === 'APPROVED') {
+          status = 'APPROVED_ADJUSTMENT';
+          statusLabel = 'Ajuste Aprovado';
+        }
+      } else if (dayLogs.length % 2 !== 0) {
+        status = 'ODD_LOGS';
+        statusLabel = 'Batida Ímpar';
+      } else if (dayLogs.length === 0) {
+        status = 'MISSING';
+        statusLabel = 'Sem Registro';
+      }
+
+      result.push({
+        date: dateStr,
+        dayOfWeek: daysOfWeek[dayOfWeekIndex],
+        isWeekend,
+        entrada1,
+        saida1,
+        entrada2,
+        saida2,
+        totalWorkedMinutes,
+        balanceMinutes,
+        status,
+        statusLabel,
+        adjustmentId: dayAdj?.id,
+      });
+    }
+
+    return result;
+  }, [selectedYear, selectedMonth, rawLogs, adjustments]);
+
+  // Totais do Mês
+  const monthSummary = useMemo(() => {
+    let totalWorked = 0;
+    let totalBalance = 0;
+    let inconsistencies = 0;
+
+    timesheetData.forEach((d) => {
+      if (!d.isWeekend) {
+        totalWorked += d.totalWorkedMinutes;
+        totalBalance += d.balanceMinutes;
+        if (d.status === 'ODD_LOGS' || d.status === 'MISSING') inconsistencies++;
+      }
+    });
+
+    return {
+      workedFormatted: `${Math.floor(totalWorked / 60)}h ${totalWorked % 60}m`,
+      balanceFormatted: formatMinutesToHHMM(totalBalance),
+      balanceValue: totalBalance,
+      inconsistencies,
+    };
+  }, [timesheetData]);
+
+  // ----------------------------------------------------------------------------
+  // 3. UPLOAD DO ATESTADO NO SUPABASE STORAGE E INSERÇÃO EM 'time_adjustments'
+  // ----------------------------------------------------------------------------
+  const handleOpenModal = (day: DayTimesheet) => {
+    setSelectedDayForAdjustment(day);
+    setFormData({
+      date: day.date,
+      adjustmentType: day.status === 'ODD_LOGS' ? 'ESQUECIMENTO_PONTO' : 'ATESTADO_MEDICO',
+      targetTime: '17:00',
+      justificativa: '',
+      file: null,
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSubmitAdjustment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !selectedDayForAdjustment) return;
+
+    setIsSubmitting(true);
+    let comprovanteUrl: string | null = null;
+
+    try {
+      // Step A: Upload real do atestado no Bucket do Supabase Storage
+      if (formData.file && isSupabaseConfigured) {
+        const fileExt = formData.file.name.split('.').pop();
+        const fileName = `atestado_${profile.id}_${Date.now()}.${fileExt}`;
+        const filePath = `atestados/${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('documents')
+          .upload(filePath, formData.file);
+
+        if (uploadError) {
+          console.warn('Bucket de storage indisponível, continuando com arquivo local:', uploadError);
+        } else {
+          const { data: publicUrlData } = supabase.storage
+            .from('documents')
+            .getPublicUrl(filePath);
+          comprovanteUrl = publicUrlData.publicUrl;
+        }
+      }
+
+      // Step B: Salvar a solicitação na tabela 'time_adjustments'
+      const payload = {
+        user_id: profile.id,
+        adjustment_type: formData.adjustmentType,
+        target_date: formData.date,
+        target_time: formData.targetTime,
+        justificativa: formData.justificativa,
+        comprovante_url: comprovanteUrl || (formData.file ? `http://local-storage/${formData.file.name}` : null),
+        status: 'PENDING',
+      };
+
+      if (isSupabaseConfigured) {
+        const { error } = await supabase
+          .from('time_adjustments')
+          .insert([payload]);
+
+        if (error) throw new Error(error.message);
+      } else {
+        // Guardar localmente no MVP
+        const localKey = `time_adjustments_${profile.id}`;
+        const savedAdj = JSON.parse(localStorage.getItem(localKey) || '[]');
+        savedAdj.push({ id: `adj-${Date.now()}`, ...payload });
+        localStorage.setItem(localKey, JSON.stringify(savedAdj));
+      }
+
+      // Step C: Recarregar dados do mês
+      await fetchMonthData();
+
+      setToast({
+        type: 'success',
+        message: `Solicitação de ajuste enviada com sucesso para o dia ${formData.date}!`,
+      });
+
+      setIsModalOpen(false);
+    } catch (err: any) {
+      setToast({
+        type: 'error',
+        message: err.message || 'Erro ao enviar solicitação de ajuste.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Nomes dos Meses
+  const monthNames = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+  ];
+
+  return (
+    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#20a8d8] selection:text-white">
+      <div className="max-w-6xl w-full mx-auto space-y-6">
+
+        {/* HEADER E SELETOR DE MÊS/ANO */}
+        <header className="bg-white border border-slate-200 rounded p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+          <div>
+            <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
+              <svg className="w-6 h-6 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              Espelho de Ponto Individual
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Consolidado de marcações imutáveis e saldo acumulado de banco de horas.
+            </p>
+          </div>
+
+          {/* Seletor de Mês/Ano & PDF Exporter */}
+          <div className="flex flex-wrap items-center gap-3">
+            {profile && (
+              <TimesheetPDFExporter
+                employee={profile}
+                monthYear={`${monthNames[selectedMonth]}/${selectedYear}`}
+                logs={timesheetData.map((d) => ({
+                  date: d.date,
+                  entrada: d.entrada1 || '',
+                  pausaInicio: d.saida1 || '',
+                  pausaFim: d.entrada2 || '',
+                  saida: d.saida2 || '',
+                  totalHours: `${Math.floor(d.totalWorkedMinutes / 60)}h ${d.totalWorkedMinutes % 60}m`,
+                }))}
+              />
+            )}
+
+            <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded border border-slate-200">
+              <button
+                onClick={() => setSelectedMonth((prev) => (prev === 0 ? 11 : prev - 1))}
+                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded transition-colors"
+              >
+                ❮
+              </button>
+              <div className="flex items-center gap-2 px-2">
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                  className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+                >
+                  {monthNames.map((name, idx) => (
+                    <option key={name} value={idx} className="bg-white text-slate-800">
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  className="bg-transparent text-xs font-bold text-[#20a8d8] focus:outline-none cursor-pointer"
+                >
+                  {[2024, 2025, 2026, 2027].map((yr) => (
+                    <option key={yr} value={yr} className="bg-white text-slate-800">
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                onClick={() => setSelectedMonth((prev) => (prev === 11 ? 0 : prev + 1))}
+                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded transition-colors"
+              >
+                ❯
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* CARDS DE RESUMO DO MÊS */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white border border-slate-200 p-5 rounded shadow-sm">
+            <span className="text-xs font-bold uppercase text-slate-500 block mb-1">Horas Trabalhadas</span>
+            <div className="text-2xl font-extrabold text-slate-800 font-mono">{monthSummary.workedFormatted}</div>
+          </div>
+          <div className="bg-white border border-slate-200 p-5 rounded shadow-sm">
+            <span className="text-xs font-bold uppercase text-slate-500 block mb-1">Saldo do Mês</span>
+            <div className={`text-2xl font-extrabold font-mono ${monthSummary.balanceValue >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+              {monthSummary.balanceFormatted}
+            </div>
+          </div>
+          <div className="bg-white border border-slate-200 p-5 rounded shadow-sm">
+            <span className="text-xs font-bold uppercase text-slate-500 block mb-1">Divergências</span>
+            <div className="text-2xl font-extrabold text-amber-600 font-mono">{monthSummary.inconsistencies} dia(s)</div>
+          </div>
+        </div>
+
+        {/* TOAST DE FEEDBACK */}
+        {toast && (
+          <div className={`p-4 rounded border flex items-center justify-between text-xs font-semibold shadow-sm ${toast.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+            <span>{toast.message}</span>
+            <button onClick={() => setToast(null)}>✕</button>
+          </div>
+        )}
+
+        {/* TABELA DO ESPELHO DE PONTO */}
+        <div className="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-700">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 uppercase">
+                <tr>
+                  <th className="py-3 px-4">Data / Dia</th>
+                  <th className="py-3 px-3 text-center">Entrada 1</th>
+                  <th className="py-3 px-3 text-center">Saída 1</th>
+                  <th className="py-3 px-3 text-center">Entrada 2</th>
+                  <th className="py-3 px-3 text-center">Saída 2</th>
+                  <th className="py-3 px-3 text-center">Total Horas</th>
+                  <th className="py-3 px-3 text-center">Saldo</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={9} className="py-8 text-center text-slate-500 font-medium">
+                      Carregando dados do espelho de ponto...
+                    </td>
+                  </tr>
+                ) : (
+                  timesheetData.map((day) => {
+                    const badge = STATUS_BADGES[day.status];
+                    const formattedDay = new Date(day.date + 'T00:00:00').toLocaleDateString('pt-BR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                    });
+
+                    return (
+                      <tr key={day.date} className={`hover:bg-slate-50 transition-colors ${day.isWeekend ? 'bg-slate-50/70 text-slate-400' : ''}`}>
+                        <td className="py-3 px-4 font-semibold text-slate-800 font-mono">
+                          {formattedDay} <span className="text-[11px] text-slate-500 font-normal">({day.dayOfWeek})</span>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono">{day.entrada1 || '--:--'}</td>
+                        <td className="py-3 px-3 text-center font-mono">{day.saida1 || '--:--'}</td>
+                        <td className="py-3 px-3 text-center font-mono">{day.entrada2 || '--:--'}</td>
+                        <td className="py-3 px-3 text-center font-mono">{day.saida2 || '--:--'}</td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-slate-800">
+                          {day.totalWorkedMinutes > 0
+                            ? `${String(Math.floor(day.totalWorkedMinutes / 60)).padStart(2, '0')}:${String(day.totalWorkedMinutes % 60).padStart(2, '0')}`
+                            : '00:00'}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-bold">
+                          {day.isWeekend ? (
+                            <span className="text-slate-400">00:00</span>
+                          ) : (
+                            <span className={day.balanceMinutes >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                              {formatMinutesToHHMM(day.balanceMinutes)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {!day.isWeekend && day.status !== 'OK' && (
+                            <button
+                              onClick={() => handleOpenModal(day)}
+                              disabled={day.status === 'PENDING_ADJUSTMENT'}
+                              className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
+                                day.status === 'PENDING_ADJUSTMENT'
+                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                  : 'bg-[#20a8d8] text-white hover:bg-[#1b93be] border-transparent'
+                              }`}
+                            >
+                              {day.status === 'PENDING_ADJUSTMENT' ? 'Enviado' : 'Solicitar Ajuste'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* MODAL DE SOLICITAÇÃO DE AJUSTE */}
+        {isModalOpen && selectedDayForAdjustment && (
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white border border-slate-200 w-full max-w-lg rounded shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
+              <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+                <h3 className="text-base font-bold text-slate-800">Solicitar Ajuste de Ponto ({selectedDayForAdjustment.date})</h3>
+                <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              </div>
+
+              <form onSubmit={handleSubmitAdjustment} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Motivo do Ajuste *</label>
+                  <select
+                    value={formData.adjustmentType}
+                    onChange={(e) => setFormData({ ...formData, adjustmentType: e.target.value as AdjustmentType })}
+                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                  >
+                    <option value="ESQUECIMENTO_PONTO">Esquecimento de Marcação</option>
+                    <option value="ATESTADO_MEDICO">Atestado Médico / Declaração</option>
+                    <option value="SOLICITACAO_FOLGA">Solicitação de Folga / Abono</option>
+                    <option value="ERRO_SISTEMA">Erro de Leitor / App</option>
+                    <option value="OUTROS">Outros</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Horário Pretendido *</label>
+                  <input
+                    type="time"
+                    required
+                    value={formData.targetTime}
+                    onChange={(e) => setFormData({ ...formData, targetTime: e.target.value })}
+                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-[#20a8d8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Justificativa *</label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={formData.justificativa}
+                    onChange={(e) => setFormData({ ...formData, justificativa: e.target.value })}
+                    placeholder="Informe a justificativa detalhada..."
+                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Anexar Comprovante / Atestado</label>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    onChange={(e) => setFormData({ ...formData, file: e.target.files?.[0] || null })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs text-slate-700"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 rounded text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="px-4 py-2 rounded text-xs font-bold text-white bg-[#20a8d8] hover:bg-[#1b93be] shadow-sm"
+                  >
+                    {isSubmitting ? 'Enviando...' : 'Enviar Solicitação'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+};
+
+export default TimesheetScreen;

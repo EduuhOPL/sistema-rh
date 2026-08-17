@@ -1,0 +1,17 @@
+{
+  "short_name": "EnterpriseRH",
+  "name": "Enterprise HR & Ponto Digital",
+  "description": "Plataforma de Gestão de RH Corporativo, Ponto Digital Portaria 671 MTP e People Analytics.",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#1E1B4B",
+  "theme_color": "#1E1B4B",
+  "display": "standalone",
+  "orientation": "portrait"
+}
