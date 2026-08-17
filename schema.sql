@@ -10,8 +10,33 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ==============================================================================
--- 1. ENUMS (TIPOS PERSONALIZADOS)
+-- 1. ENUMS E LIMPEZA PREVENTIVA
 -- ==============================================================================
+
+-- Limpeza preventiva para permitir re-execuções do script sem erros
+DROP TRIGGER IF EXISTS trg_time_logs_prevent_mutation ON public.time_logs;
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
+DROP TRIGGER IF EXISTS trg_documents_updated_at ON public.documents;
+DROP TRIGGER IF EXISTS trg_time_adjustments_updated_at ON public.time_adjustments;
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
+DROP TABLE IF EXISTS public.audit_logs CASCADE;
+DROP TABLE IF EXISTS public.lms_enrollments CASCADE;
+DROP TABLE IF EXISTS public.lms_courses CASCADE;
+DROP TABLE IF EXISTS public.performance_reviews CASCADE;
+DROP TABLE IF EXISTS public.climate_surveys CASCADE;
+DROP TABLE IF EXISTS public.vacations CASCADE;
+DROP TABLE IF EXISTS public.time_adjustments CASCADE;
+DROP TABLE IF EXISTS public.time_logs CASCADE;
+DROP TABLE IF EXISTS public.documents CASCADE;
+DROP TABLE IF EXISTS public.profiles CASCADE;
+
+DROP TYPE IF EXISTS adjustment_status_enum CASCADE;
+DROP TYPE IF EXISTS adjustment_type_enum CASCADE;
+DROP TYPE IF EXISTS time_log_type_enum CASCADE;
+DROP TYPE IF EXISTS validation_status_enum CASCADE;
+DROP TYPE IF EXISTS document_type_enum CASCADE;
+DROP TYPE IF EXISTS user_role_enum CASCADE;
 
 -- Papéis de acesso no sistema
 CREATE TYPE user_role_enum AS ENUM ('COLABORADOR', 'GESTOR', 'RH_ADMIN');
