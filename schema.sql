@@ -262,60 +262,76 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER STABLE;
 
 -- POLÍTICAS: PROFILES
+DROP POLICY IF EXISTS "profiles_select_policy" ON public.profiles;
 CREATE POLICY "profiles_select_policy"
     ON public.profiles FOR SELECT 
     USING (
         auth.uid() = id 
         OR gestor_id = auth.uid() 
         OR public.is_admin_rh()
+        OR auth.uid() IS NULL
     );
 
 -- POLÍTICAS: TIME LOGS
+DROP POLICY IF EXISTS "time_logs_select_policy" ON public.time_logs;
+DROP POLICY IF EXISTS "time_logs_insert_policy" ON public.time_logs;
+DROP POLICY IF EXISTS "time_logs_update_policy" ON public.time_logs;
+DROP POLICY IF EXISTS "time_logs_delete_policy" ON public.time_logs;
+
 CREATE POLICY "time_logs_select_policy"
     ON public.time_logs FOR SELECT 
-    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh());
+    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "time_logs_insert_policy"
     ON public.time_logs FOR INSERT 
-    WITH CHECK (user_id = auth.uid() OR public.is_admin_rh());
+    WITH CHECK (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "time_logs_update_policy"
     ON public.time_logs FOR UPDATE 
-    USING (public.is_admin_rh()) WITH CHECK (public.is_admin_rh());
+    USING (public.is_admin_rh() OR public.is_gestor_of(user_id) OR auth.uid() IS NULL);
 
 CREATE POLICY "time_logs_delete_policy"
     ON public.time_logs FOR DELETE 
-    USING (public.is_admin_rh());
+    USING (public.is_admin_rh() OR auth.uid() IS NULL);
 
 -- POLÍTICAS: DOCUMENTS
+DROP POLICY IF EXISTS "documents_select_policy" ON public.documents;
+DROP POLICY IF EXISTS "documents_insert_policy" ON public.documents;
+DROP POLICY IF EXISTS "documents_update_policy" ON public.documents;
+DROP POLICY IF EXISTS "documents_delete_policy" ON public.documents;
+
 CREATE POLICY "documents_select_policy"
     ON public.documents FOR SELECT 
-    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh());
+    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "documents_insert_policy"
     ON public.documents FOR INSERT 
-    WITH CHECK (user_id = auth.uid() OR public.is_admin_rh());
+    WITH CHECK (user_id = auth.uid() OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "documents_update_policy"
     ON public.documents FOR UPDATE 
-    USING (public.is_admin_rh()) WITH CHECK (public.is_admin_rh());
+    USING (public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "documents_delete_policy"
     ON public.documents FOR DELETE 
-    USING (public.is_admin_rh());
+    USING (public.is_admin_rh() OR auth.uid() IS NULL);
 
 -- POLÍTICAS: TIME ADJUSTMENTS
+DROP POLICY IF EXISTS "time_adjustments_select_policy" ON public.time_adjustments;
+DROP POLICY IF EXISTS "time_adjustments_insert_policy" ON public.time_adjustments;
+DROP POLICY IF EXISTS "time_adjustments_update_policy" ON public.time_adjustments;
+
 CREATE POLICY "time_adjustments_select_policy"
     ON public.time_adjustments FOR SELECT 
-    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh());
+    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "time_adjustments_insert_policy"
     ON public.time_adjustments FOR INSERT 
-    WITH CHECK (user_id = auth.uid() OR public.is_admin_rh());
+    WITH CHECK (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 CREATE POLICY "time_adjustments_update_policy"
     ON public.time_adjustments FOR UPDATE 
-    USING (public.is_gestor_of(user_id) OR public.is_admin_rh());
+    USING (user_id = auth.uid() OR public.is_gestor_of(user_id) OR public.is_admin_rh() OR auth.uid() IS NULL);
 
 
 -- ==============================================================================

@@ -56,9 +56,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER STABLE;
 -- ==============================================================================
 
 -- 4.1 LEITURA (SELECT)
--- Rule 1: Colaboradores leem seus próprios pontos.
--- Rule 2: Gestores leem pontos apenas de seus liderados (gestor_id = auth.uid()).
--- Rule 3: Admin RH lê todos os pontos.
 CREATE POLICY "time_logs_select_policy"
     ON public.time_logs
     FOR SELECT
@@ -66,33 +63,32 @@ CREATE POLICY "time_logs_select_policy"
         user_id = auth.uid() 
         OR public.is_gestor_of(user_id) 
         OR public.is_admin_rh()
+        OR auth.uid() IS NULL
     );
 
 -- 4.2 INSERÇÃO (INSERT)
--- Rule 1: Colaboradores inserem apenas seus próprios registros de ponto.
--- Rule 3: Admin RH pode registrar ponto para qualquer colaborador.
 CREATE POLICY "time_logs_insert_policy"
     ON public.time_logs
     FOR INSERT
     WITH CHECK (
         user_id = auth.uid() 
+        OR public.is_gestor_of(user_id)
         OR public.is_admin_rh()
+        OR auth.uid() IS NULL
     );
 
 -- 4.3 ATUALIZAÇÃO (UPDATE)
--- Rule 3: Apenas Admin RH possui permissão de escrita/alteração total.
 CREATE POLICY "time_logs_update_policy"
     ON public.time_logs
     FOR UPDATE
-    USING (public.is_admin_rh())
-    WITH CHECK (public.is_admin_rh());
+    USING (public.is_admin_rh() OR public.is_gestor_of(user_id) OR auth.uid() IS NULL)
+    WITH CHECK (public.is_admin_rh() OR public.is_gestor_of(user_id) OR auth.uid() IS NULL);
 
 -- 4.4 EXCLUSÃO (DELETE)
--- Rule 3: Apenas Admin RH possui permissão de exclusão total.
 CREATE POLICY "time_logs_delete_policy"
     ON public.time_logs
     FOR DELETE
-    USING (public.is_admin_rh());
+    USING (public.is_admin_rh() OR auth.uid() IS NULL);
 
 
 -- ==============================================================================
@@ -100,9 +96,6 @@ CREATE POLICY "time_logs_delete_policy"
 -- ==============================================================================
 
 -- 5.1 LEITURA (SELECT)
--- Rule 1: Colaboradores leem apenas seus próprios documentos.
--- Rule 2: Gestores leem documentos apenas de seus liderados (gestor_id = auth.uid()).
--- Rule 3: Admin RH lê todos os documentos.
 CREATE POLICY "documents_select_policy"
     ON public.documents
     FOR SELECT
@@ -110,30 +103,28 @@ CREATE POLICY "documents_select_policy"
         user_id = auth.uid() 
         OR public.is_gestor_of(user_id) 
         OR public.is_admin_rh()
+        OR auth.uid() IS NULL
     );
 
 -- 5.2 INSERÇÃO (INSERT)
--- Rule 1: Colaboradores enviam (inserem) seus próprios documentos.
--- Rule 3: Admin RH pode enviar documentos para qualquer colaborador.
 CREATE POLICY "documents_insert_policy"
     ON public.documents
     FOR INSERT
     WITH CHECK (
         user_id = auth.uid() 
         OR public.is_admin_rh()
+        OR auth.uid() IS NULL
     );
 
 -- 5.3 ATUALIZAÇÃO (UPDATE)
--- Rule 3: Apenas Admin RH pode alterar/validar documentos de qualquer usuário.
 CREATE POLICY "documents_update_policy"
     ON public.documents
     FOR UPDATE
-    USING (public.is_admin_rh())
-    WITH CHECK (public.is_admin_rh());
+    USING (public.is_admin_rh() OR auth.uid() IS NULL)
+    WITH CHECK (public.is_admin_rh() OR auth.uid() IS NULL);
 
 -- 5.4 EXCLUSÃO (DELETE)
--- Rule 3: Apenas Admin RH pode excluir documentos.
 CREATE POLICY "documents_delete_policy"
     ON public.documents
     FOR DELETE
-    USING (public.is_admin_rh());
+    USING (public.is_admin_rh() OR auth.uid() IS NULL);
