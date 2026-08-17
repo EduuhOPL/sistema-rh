@@ -96,9 +96,9 @@ const STATUS_BADGES: Record<
 
 // Mapeamento de slots para nomes legíveis
 const SLOT_LABELS: Record<ClockSlotType, string> = {
-  ENTRADA_1: 'Entrada 1 (Início Expediente)',
-  SAIDA_1: 'Saída 1 (Saída Intervalo / Almoço)',
-  ENTRADA_2: 'Entrada 2 (Retorno Intervalo)',
+  ENTRADA_1: 'Entrada 1 (Manhã)',
+  SAIDA_1: 'Saída 1 (Intervalo / Almoço)',
+  ENTRADA_2: 'Entrada 2 (Retorno Almoço)',
   SAIDA_2: 'Saída 2 (Fim Expediente)',
   OUTRA: 'Outra Marcação Avulsa',
 };
@@ -453,7 +453,7 @@ export const TimesheetScreen: React.FC = () => {
   }, [timesheetData]);
 
   // ----------------------------------------------------------------------------
-  // 4. ABRIR E SUBMETER MODAL PARA UM HORÁRIO ESPECÍFICO
+  // 4. CLIQUE DIRETO NA CÉLULA DO HORÁRIO (ABRE MODAL DIRETO PARA AQUELA HORA)
   // ----------------------------------------------------------------------------
   const handleOpenModalForSlot = (
     day: DayTimesheet,
@@ -462,7 +462,7 @@ export const TimesheetScreen: React.FC = () => {
   ) => {
     setSelectedDayForAdjustment(day);
 
-    // Determina o horário atual existente para este slot (se houver)
+    // Usa o horário existente se houver, caso contrário vem ESTRITAMENTE VAZIO ('')
     let timeToUse = existingTime || '';
     if (!timeToUse) {
       if (slot === 'ENTRADA_1') timeToUse = day.entrada1 || '';
@@ -474,30 +474,13 @@ export const TimesheetScreen: React.FC = () => {
     setFormData({
       date: day.date,
       slot,
-      targetTime: timeToUse, // Inicia com o valor existente OU VAZIO ('') - SEM PADRÃO HARDCODED!
+      targetTime: timeToUse, // Sem horários padrão no código!
       adjustmentType: day.status === 'ODD_LOGS' ? 'ESQUECIMENTO_PONTO' : 'ATESTADO_MEDICO',
       justificativa: '',
       file: null,
-      approveImmediately: false, // Nunca marca aprovação imediata por padrão
+      approveImmediately: false,
     });
     setIsModalOpen(true);
-  };
-
-  // Quando o usuário muda a marcação selecionada no dropdown do modal
-  const handleSlotChange = (newSlot: ClockSlotType) => {
-    if (!selectedDayForAdjustment) return;
-
-    let timeToUse = '';
-    if (newSlot === 'ENTRADA_1') timeToUse = selectedDayForAdjustment.entrada1 || '';
-    else if (newSlot === 'SAIDA_1') timeToUse = selectedDayForAdjustment.saida1 || '';
-    else if (newSlot === 'ENTRADA_2') timeToUse = selectedDayForAdjustment.entrada2 || '';
-    else if (newSlot === 'SAIDA_2') timeToUse = selectedDayForAdjustment.saida2 || '';
-
-    setFormData((prev) => ({
-      ...prev,
-      slot: newSlot,
-      targetTime: timeToUse,
-    }));
   };
 
   const handleSubmitAdjustment = async (e: React.FormEvent) => {
@@ -577,7 +560,7 @@ export const TimesheetScreen: React.FC = () => {
 
         if (error) throw new Error(error.message);
 
-        // Se o Gestor/RH aprovou direto, insere/atualiza ESPECIFICAMENTE esse horário único em 'time_logs'
+        // Se o Gestor/RH aprovou direto, insere ESPECIFICAMENTE esse horário único em 'time_logs'
         if (isApprovedByManager) {
           const logTimestamp = `${formData.date}T${formData.targetTime}:00Z`;
 
@@ -702,7 +685,7 @@ export const TimesheetScreen: React.FC = () => {
                   Consultar Espelho por Colaborador
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Selecione um funcionário para visualizar marcações e realizar ajustes em horários específicos.
+                  Clique diretamente sobre qualquer horário na tabela para editá-lo individualmente.
                 </p>
               </div>
 
@@ -907,43 +890,37 @@ export const TimesheetScreen: React.FC = () => {
                           {formattedDay} <span className="text-[11px] text-slate-500 font-normal">({day.dayOfWeek})</span>
                         </td>
                         
-                        {/* CELULAS CLICAVEIS DE HORÁRIO INDIVIDUAL */}
-                        <td
-                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'ENTRADA_1', day.entrada1)}
-                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
-                            day.entrada1 ? 'text-slate-800' : 'text-slate-300 italic'
-                          }`}
-                          title="Clique para editar este horário específico"
-                        >
-                          {day.entrada1 || '--:--'}
-                        </td>
-                        <td
-                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'SAIDA_1', day.saida1)}
-                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
-                            day.saida1 ? 'text-slate-800' : 'text-slate-300 italic'
-                          }`}
-                          title="Clique para editar este horário específico"
-                        >
-                          {day.saida1 || '--:--'}
-                        </td>
-                        <td
-                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'ENTRADA_2', day.entrada2)}
-                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
-                            day.entrada2 ? 'text-slate-800' : 'text-slate-300 italic'
-                          }`}
-                          title="Clique para editar este horário específico"
-                        >
-                          {day.entrada2 || '--:--'}
-                        </td>
-                        <td
-                          onClick={() => !day.isWeekend && handleOpenModalForSlot(day, 'SAIDA_2', day.saida2)}
-                          className={`py-3 px-3 text-center font-mono font-medium cursor-pointer hover:bg-[#20a8d8]/10 hover:text-[#20a8d8] rounded transition-colors ${
-                            day.saida2 ? 'text-slate-800' : 'text-slate-300 italic'
-                          }`}
-                          title="Clique para editar este horário específico"
-                        >
-                          {day.saida2 || '--:--'}
-                        </td>
+                        {/* CÉLULAS CLICÁVEIS DE HORÁRIO INDIVIDUAL (BOTÕES DE EDIÇÃO DIRETA) */}
+                        {(['ENTRADA_1', 'SAIDA_1', 'ENTRADA_2', 'SAIDA_2'] as const).map((slotKey) => {
+                          const value =
+                            slotKey === 'ENTRADA_1' ? day.entrada1 :
+                            slotKey === 'SAIDA_1' ? day.saida1 :
+                            slotKey === 'ENTRADA_2' ? day.entrada2 : day.saida2;
+
+                          return (
+                            <td key={slotKey} className="py-2 px-2 text-center">
+                              {!day.isWeekend ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenModalForSlot(day, slotKey, value)}
+                                  className={`group w-full py-1.5 px-2 rounded font-mono font-bold text-xs transition-all flex items-center justify-center gap-1 border ${
+                                    value
+                                      ? 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-[#20a8d8]/10 hover:border-[#20a8d8] hover:text-[#20a8d8] shadow-2xs'
+                                      : 'bg-slate-50/40 border-dashed border-slate-300 text-slate-400 hover:bg-[#20a8d8]/10 hover:border-[#20a8d8] hover:text-[#20a8d8]'
+                                  }`}
+                                  title={value ? `Clique para editar ${SLOT_LABELS[slotKey]} (${value})` : `Clique para incluir ${SLOT_LABELS[slotKey]}`}
+                                >
+                                  <span>{value || '--:--'}</span>
+                                  <svg className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                  </svg>
+                                </button>
+                              ) : (
+                                <span className="font-mono text-slate-400">--:--</span>
+                              )}
+                            </td>
+                          );
+                        })}
 
                         <td className="py-3 px-3 text-center font-mono font-bold text-slate-800">
                           {day.totalWorkedMinutes > 0
@@ -986,10 +963,10 @@ export const TimesheetScreen: React.FC = () => {
                               </>
                             )}
 
-                            {/* Botão para abrir o Modal de Ajuste de Horário Específico */}
+                            {/* Botão de Solicitação/Ajuste */}
                             {!day.isWeekend && (
                               <button
-                                onClick={() => handleOpenModalForSlot(day, 'ENTRADA_1')}
+                                onClick={() => handleOpenModalForSlot(day, 'ENTRADA_1', day.entrada1)}
                                 className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
                                   isManagerOrAdmin
                                     ? 'bg-slate-800 text-white hover:bg-slate-900 border-slate-700 shadow-xs'
@@ -1016,7 +993,7 @@ export const TimesheetScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* MODAL DE AJUSTE DE UM HORÁRIO ESPECÍFICO */}
+        {/* MODAL DE EDIÇÃO DIRETA DA CÉLULA CLICADA */}
         {isModalOpen && selectedDayForAdjustment && (
           <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-md rounded-lg shadow-xl overflow-hidden p-6 space-y-4 text-slate-800">
@@ -1024,11 +1001,11 @@ export const TimesheetScreen: React.FC = () => {
               {/* CABEÇALHO DO MODAL */}
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <svg className="w-5 h-5 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Ajustar Horário de Ponto
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#20a8d8] bg-[#20a8d8]/10 px-2 py-0.5 rounded border border-[#20a8d8]/20">
+                    {SLOT_LABELS[formData.slot]}
+                  </span>
+                  <h3 className="text-base font-bold text-slate-900 mt-1 flex items-center gap-2">
+                    Ajustar Horário Específico
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Colaborador: <strong className="text-slate-700">{selectedEmployeeProfile?.fullName}</strong> | 
@@ -1045,39 +1022,21 @@ export const TimesheetScreen: React.FC = () => {
 
               <form onSubmit={handleSubmitAdjustment} className="space-y-4">
                 
-                {/* SELEÇÃO DA MARCAÇÃO A AJUSTAR */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Selecione qual marcação deseja alterar/incluir *
-                  </label>
-                  <select
-                    value={formData.slot}
-                    onChange={(e) => handleSlotChange(e.target.value as ClockSlotType)}
-                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-[#20a8d8]"
-                  >
-                    <option value="ENTRADA_1">{SLOT_LABELS.ENTRADA_1}</option>
-                    <option value="SAIDA_1">{SLOT_LABELS.SAIDA_1}</option>
-                    <option value="ENTRADA_2">{SLOT_LABELS.ENTRADA_2}</option>
-                    <option value="SAIDA_2">{SLOT_LABELS.SAIDA_2}</option>
-                    <option value="OUTRA">{SLOT_LABELS.OUTRA}</option>
-                  </select>
-                </div>
-
-                {/* CAMPO DE HORÁRIO ESPECÍFICO (SEM PADRÃO HARDCODED) */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Horário Específico (HH:mm) *
+                {/* CAMPO DE HORÁRIO ESPECÍFICO (FOCADO E GRANDE) */}
+                <div className="bg-slate-50 p-4 rounded-md border border-slate-200 space-y-2">
+                  <label className="block text-xs font-bold text-slate-700 text-center uppercase">
+                    Digitar / Alterar {SLOT_LABELS[formData.slot]}
                   </label>
                   <input
                     type="time"
                     required
+                    autoFocus
                     value={formData.targetTime}
                     onChange={(e) => setFormData({ ...formData, targetTime: e.target.value })}
-                    placeholder="Digite o horário desejado..."
-                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-[#20a8d8]"
+                    className="w-full text-center text-2xl font-mono font-extrabold text-slate-900 bg-white border border-slate-300 rounded p-3 focus:outline-none focus:border-[#20a8d8] shadow-inner"
                   />
-                  <span className="text-[11px] text-slate-400 block mt-1">
-                    Informe o horário exato que deseja registrar para esta marcação.
+                  <span className="text-[11px] text-slate-500 block text-center">
+                    Informe a hora e minutos exatos para esta marcação.
                   </span>
                 </div>
 
@@ -1100,10 +1059,10 @@ export const TimesheetScreen: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Justificativa / Observação *</label>
                   <textarea
                     required
-                    rows={3}
+                    rows={2}
                     value={formData.justificativa}
                     onChange={(e) => setFormData({ ...formData, justificativa: e.target.value })}
-                    placeholder="Informe a justificativa detalhada do ajuste deste horário..."
+                    placeholder="Informe a justificativa do ajuste desta marcação..."
                     className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
                   />
                 </div>
@@ -1150,7 +1109,7 @@ export const TimesheetScreen: React.FC = () => {
                     {isSubmitting
                       ? 'Processando...'
                       : isManagerOrAdmin && formData.approveImmediately
-                      ? 'Salvar Horário'
+                      ? 'Gravar Horário'
                       : 'Enviar Solicitação'}
                   </button>
                 </div>
