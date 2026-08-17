@@ -30,8 +30,8 @@ export interface AuthContextType {
 // Perfils MOCK para testes rápidos em ambiente de desenvolvimento / MVP
 const MOCK_PROFILES: Record<UserRole, UserProfile> = {
   COLABORADOR: {
-    id: 'usr-colab-101',
-    email: 'colaborador@rh.com',
+    id: 'c3333333-3333-3333-3333-333333333333',
+    email: 'colaborador1@rh.com',
     fullName: 'Eduardo Souza',
     role: 'COLABORADOR',
     cargo: 'Engenheiro de Software Sênior',
@@ -39,7 +39,7 @@ const MOCK_PROFILES: Record<UserRole, UserProfile> = {
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
   },
   GESTOR: {
-    id: 'usr-gestor-202',
+    id: 'b2222222-2222-2222-2222-222222222222',
     email: 'gestor@rh.com',
     fullName: 'Carlos Eduardo Silva',
     role: 'GESTOR',
@@ -48,7 +48,7 @@ const MOCK_PROFILES: Record<UserRole, UserProfile> = {
     avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250',
   },
   RH_ADMIN: {
-    id: 'usr-admin-303',
+    id: 'a1111111-1111-1111-1111-111111111111',
     email: 'admin@rh.com',
     fullName: 'Mariana Oliveira',
     role: 'RH_ADMIN',
