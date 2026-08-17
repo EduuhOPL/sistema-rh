@@ -20,12 +20,12 @@ DROP TRIGGER IF EXISTS trg_documents_updated_at ON public.documents;
 DROP TRIGGER IF EXISTS trg_time_adjustments_updated_at ON public.time_adjustments;
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 
-DROP TABLE IF EXISTS public.audit_logs CASCADE;
-DROP TABLE IF EXISTS public.lms_enrollments CASCADE;
-DROP TABLE IF EXISTS public.lms_courses CASCADE;
-DROP TABLE IF EXISTS public.performance_reviews CASCADE;
 DROP TABLE IF EXISTS public.climate_surveys CASCADE;
-DROP TABLE IF EXISTS public.vacations CASCADE;
+DROP TABLE IF EXISTS public.pdi_goals CASCADE;
+DROP TABLE IF EXISTS public.evaluations CASCADE;
+DROP TABLE IF EXISTS public.user_trainings CASCADE;
+DROP TABLE IF EXISTS public.training_modules CASCADE;
+DROP TABLE IF EXISTS public.trainings CASCADE;
 DROP TABLE IF EXISTS public.time_adjustments CASCADE;
 DROP TABLE IF EXISTS public.time_logs CASCADE;
 DROP TABLE IF EXISTS public.documents CASCADE;
