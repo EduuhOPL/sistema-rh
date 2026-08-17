@@ -32,7 +32,7 @@ BEGIN
         SELECT 1 
         FROM public.profiles 
         WHERE id = auth.uid() 
-          AND role IN ('RH_ADMIN', 'admin_rh')
+          AND (role = 'RH_ADMIN'::user_role_enum OR role::text = 'admin_rh')
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER STABLE;
