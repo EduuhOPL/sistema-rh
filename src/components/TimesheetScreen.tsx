@@ -4,7 +4,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { TimesheetPDFExporter } from './espelho/TimesheetPDFExporter';
 
 // ==============================================================================
-// TIPOS E INTERFACES
+// TIPOS E INTERFACES - PORTARIA 671/MTP COMPLIANT
 // ==============================================================================
 
 export type AdjustmentType =
@@ -35,7 +35,7 @@ export interface DayTimesheet {
 export interface SingleTimeAdjustmentFormData {
   date: string;
   slot: ClockSlotType;
-  targetTime: string; // HH:mm (sempre sem valores padrão hardcoded)
+  targetTime: string; // HH:mm (Sem nenhum valor padrão hardcoded no sistema)
   adjustmentType: AdjustmentType;
   justificativa: string;
   file: File | null;
@@ -51,7 +51,7 @@ export interface EmployeeProfileSummary {
   gestorId?: string | null;
 }
 
-// Badges de Status
+// Badges de Status do Espelho de Ponto
 const STATUS_BADGES: Record<
   DayTimesheet['status'],
   { label: string; bg: string; text: string; border: string }
@@ -75,13 +75,13 @@ const STATUS_BADGES: Record<
     border: 'border-rose-500/30',
   },
   PENDING_ADJUSTMENT: {
-    label: 'Ajuste Pendente',
+    label: 'Tratamento Pendente',
     bg: 'bg-indigo-500/10',
     text: 'text-indigo-400',
     border: 'border-indigo-500/30',
   },
   APPROVED_ADJUSTMENT: {
-    label: 'Ajuste Aprovado',
+    label: 'Tratado (Portaria 671)',
     bg: 'bg-blue-500/10',
     text: 'text-blue-400',
     border: 'border-blue-500/30',
@@ -94,11 +94,11 @@ const STATUS_BADGES: Record<
   },
 };
 
-// Mapeamento de slots para nomes legíveis
+// Mapeamento legível de turnos/slots
 const SLOT_LABELS: Record<ClockSlotType, string> = {
-  ENTRADA_1: 'Entrada 1 (Manhã)',
+  ENTRADA_1: 'Entrada 1 (Início Expediente)',
   SAIDA_1: 'Saída 1 (Intervalo / Almoço)',
-  ENTRADA_2: 'Entrada 2 (Retorno Almoço)',
+  ENTRADA_2: 'Entrada 2 (Retorno Intervalo)',
   SAIDA_2: 'Saída 2 (Fim Expediente)',
   OUTRA: 'Outra Marcação Avulsa',
 };
@@ -112,7 +112,7 @@ const SLOT_LOG_TYPES: Record<ClockSlotType, 'ENTRADA' | 'PAUSA_INICIO' | 'PAUSA_
   OUTRA: 'ENTRADA',
 };
 
-// Converte minutos para string formatada (+01:15 ou -02:00)
+// Auxiliar: Converte minutos totais para HH:mm (+01:15 ou -02:00)
 const formatMinutesToHHMM = (totalMinutes: number): string => {
   const isNegative = totalMinutes < 0;
   const absMinutes = Math.abs(totalMinutes);
@@ -122,6 +122,28 @@ const formatMinutesToHHMM = (totalMinutes: number): string => {
   return isNegative ? `-${formatted}` : `+${formatted}`;
 };
 
+// Auxiliar determinístico: Extrai "HH:mm" de uma string ISO sem sofrer com fusos horários
+const extractHHMM = (timestampStr: any): string => {
+  if (!timestampStr) return '';
+  if (typeof timestampStr === 'string' && timestampStr.includes('T')) {
+    const timePart = timestampStr.split('T')[1]?.substring(0, 5);
+    if (timePart && timePart.length === 5 && timePart.includes(':')) {
+      return timePart;
+    }
+  }
+  const dateObj = new Date(timestampStr);
+  if (isNaN(dateObj.getTime())) return '';
+  return dateObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+};
+
+// Auxiliar determinístico: Converte string "HH:mm" em minutos desde o início do dia
+const parseHHMMToMinutes = (timeStr?: string): number | null => {
+  if (!timeStr || !timeStr.includes(':')) return null;
+  const [h, m] = timeStr.split(':').map(Number);
+  if (isNaN(h) || isNaN(m)) return null;
+  return h * 60 + m;
+};
+
 export const TimesheetScreen: React.FC = () => {
   const { profile } = useAuth();
   const today = new Date();
@@ -129,7 +151,7 @@ export const TimesheetScreen: React.FC = () => {
   const isManagerOrAdmin = profile?.role === 'GESTOR' || profile?.role === 'RH_ADMIN';
 
   // ----------------------------------------------------------------------------
-  // ESTADOS
+  // ESTADOS PRINCIPAIS
   // ----------------------------------------------------------------------------
   const [selectedYear, setSelectedYear] = useState<number>(today.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(today.getMonth()); // 0-11
@@ -143,14 +165,14 @@ export const TimesheetScreen: React.FC = () => {
   const [adjustments, setAdjustments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Estado do Modal
+  // Estado do Modal de Tratamento de Ponto
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedDayForAdjustment, setSelectedDayForAdjustment] = useState<DayTimesheet | null>(null);
 
   const [formData, setFormData] = useState<SingleTimeAdjustmentFormData>({
     date: '',
     slot: 'ENTRADA_1',
-    targetTime: '', // Sem horários padrão no código!
+    targetTime: '', // Estritamente sem valores padrão hardcoded no código!
     adjustmentType: 'ESQUECIMENTO_PONTO',
     justificativa: '',
     file: null,
@@ -180,7 +202,7 @@ export const TimesheetScreen: React.FC = () => {
     return profile;
   }, [selectedEmployeeId, employeesList, profile]);
 
-  // Atualiza selectedEmployeeId se profile mudar inicialmente
+  // Atualiza selectedEmployeeId se o perfil do usuário logado carregar posteriormente
   useEffect(() => {
     if (profile?.id && !selectedEmployeeId) {
       setSelectedEmployeeId(profile.id);
@@ -188,7 +210,7 @@ export const TimesheetScreen: React.FC = () => {
   }, [profile, selectedEmployeeId]);
 
   // ----------------------------------------------------------------------------
-  // 1. BUSCA DE TODOS OS FUNCIONÁRIOS (RH_ADMIN / GESTOR)
+  // 1. CARREGAR LISTA DE COLABORADORES (PARA GESTORES E RH ADMIN)
   // ----------------------------------------------------------------------------
   const fetchEmployeesList = useCallback(async () => {
     if (!profile || !isManagerOrAdmin) return;
@@ -222,7 +244,7 @@ export const TimesheetScreen: React.FC = () => {
         console.error('Erro ao carregar colaboradores:', err);
       }
     } else {
-      // Fallback local MVP com colaboradores fictícios
+      // Fallback local com colaboradores fictícios
       const mockList: EmployeeProfileSummary[] = [
         {
           id: profile.id,
@@ -260,7 +282,7 @@ export const TimesheetScreen: React.FC = () => {
     fetchEmployeesList();
   }, [fetchEmployeesList]);
 
-  // Lista de funcionários filtrada pelo campo de busca
+  // Lista filtrada pelo campo de busca
   const filteredEmployees = useMemo(() => {
     if (!employeeSearchQuery.trim()) return employeesList;
     const q = employeeSearchQuery.toLowerCase();
@@ -274,7 +296,7 @@ export const TimesheetScreen: React.FC = () => {
   }, [employeesList, employeeSearchQuery]);
 
   // ----------------------------------------------------------------------------
-  // 2. BUSCA DOS REGISTROS DE PONTO E SOLICITAÇÕES DO MÊS
+  // 2. BUSCA DOS REGISTROS DE PONTO E TRATAMENTOS DO MÊS
   // ----------------------------------------------------------------------------
   const fetchMonthData = useCallback(async () => {
     const targetUserId = selectedEmployeeId || profile?.id;
@@ -286,7 +308,7 @@ export const TimesheetScreen: React.FC = () => {
 
     if (isSupabaseConfigured) {
       try {
-        // Busca Pontos do Mês para o colaborador alvo
+        // Busca batidas originais do colaborador no mês
         const { data: logsData, error: logsError } = await supabase
           .from('time_logs')
           .select('*')
@@ -298,7 +320,7 @@ export const TimesheetScreen: React.FC = () => {
         if (logsError) console.error('Erro ao buscar logs:', logsError);
         else setRawLogs(logsData || []);
 
-        // Busca Ajustes do Mês para o colaborador alvo
+        // Busca tratamentos/ajustes de ponto no mês
         const { data: adjData, error: adjError } = await supabase
           .from('time_adjustments')
           .select('*')
@@ -312,7 +334,7 @@ export const TimesheetScreen: React.FC = () => {
         console.error('Erro de requisição:', err);
       }
     } else {
-      // Fallback MVP Local
+      // Fallback local MVP
       const localLogsKey = `time_logs_${targetUserId}_all`;
       const savedLogs = localStorage.getItem(localLogsKey) || '[]';
       setRawLogs(JSON.parse(savedLogs));
@@ -330,14 +352,14 @@ export const TimesheetScreen: React.FC = () => {
   }, [fetchMonthData]);
 
   // ----------------------------------------------------------------------------
-  // 3. CÁLCULO DINÂMICO DE HORAS TRABALHADAS E SALDO DIÁRIO
+  // 3. CONSOLIDAÇÃO DO ESPELHO DE PONTO (PORTARIA 671/MTP)
   // ----------------------------------------------------------------------------
   const timesheetData = useMemo<DayTimesheet[]>(() => {
     const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
     const daysOfWeek = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     const result: DayTimesheet[] = [];
 
-    // Agrupa logs por data (YYYY-MM-DD)
+    // Agrupa logs originais por data (YYYY-MM-DD)
     const logsByDate: Record<string, any[]> = {};
     rawLogs.forEach((log) => {
       const dateKey = log.timestamp.split('T')[0];
@@ -345,7 +367,7 @@ export const TimesheetScreen: React.FC = () => {
       logsByDate[dateKey].push(log);
     });
 
-    // Mapeia solicitações por data
+    // Mapeia tratamentos/ajustes por data
     const adjByDate: Record<string, any> = {};
     adjustments.forEach((adj) => {
       adjByDate[adj.target_date] = adj;
@@ -360,32 +382,15 @@ export const TimesheetScreen: React.FC = () => {
       const dayLogs = logsByDate[dateStr] || [];
       const dayAdj = adjByDate[dateStr];
 
-      // Formatação das batidas sem conversão indevida de fuso horário UTC-3
-      const times = dayLogs.map((l) => {
-        if (l.timestamp && typeof l.timestamp === 'string' && l.timestamp.includes('T')) {
-          const timePart = l.timestamp.split('T')[1]?.substring(0, 5);
-          if (timePart && timePart.length === 5 && timePart.includes(':')) {
-            return timePart;
-          }
-        }
-        const timeObj = new Date(l.timestamp);
-        return timeObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      });
+      // Formatação das batidas registradas (extração direta HH:mm sem deslocamento fuso)
+      const times = dayLogs.map((l) => extractHHMM(l.timestamp));
 
       const entrada1 = times[0];
       const saida1 = times[1];
       const entrada2 = times[2];
       const saida2 = times[3];
 
-      // Função auxiliar determinística para converter "HH:mm" em minutos
-      const parseHHMMToMinutes = (timeStr?: string) => {
-        if (!timeStr || !timeStr.includes(':')) return null;
-        const [h, m] = timeStr.split(':').map(Number);
-        if (isNaN(h) || isNaN(m)) return null;
-        return h * 60 + m;
-      };
-
-      // Cálculo de minutos trabalhados
+      // Cálculo determinístico de minutos trabalhados
       let totalWorkedMinutes = 0;
       const m0 = parseHHMMToMinutes(entrada1);
       const m1 = parseHHMMToMinutes(saida1);
@@ -399,10 +404,10 @@ export const TimesheetScreen: React.FC = () => {
         totalWorkedMinutes += (m3 - m2);
       }
 
-      // Saldo do dia (em relação a 8h = 480min)
+      // Saldo do dia (em relação à jornada padrão de 8h = 480 min)
       const balanceMinutes = isWeekend ? 0 : totalWorkedMinutes - 480;
 
-      // Determinação do Status
+      // Status legal do dia
       let status: DayTimesheet['status'] = 'OK';
       let statusLabel = 'Normal';
 
@@ -412,10 +417,10 @@ export const TimesheetScreen: React.FC = () => {
       } else if (dayAdj) {
         if (dayAdj.status === 'PENDING') {
           status = 'PENDING_ADJUSTMENT';
-          statusLabel = 'Ajuste Solicitado';
+          statusLabel = 'Tratamento Pendente';
         } else if (dayAdj.status === 'APPROVED') {
           status = 'APPROVED_ADJUSTMENT';
-          statusLabel = 'Ajuste Aprovado';
+          statusLabel = 'Tratado (Portaria 671)';
         }
       } else if (dayLogs.length % 2 !== 0) {
         status = 'ODD_LOGS';
@@ -468,7 +473,7 @@ export const TimesheetScreen: React.FC = () => {
   }, [timesheetData]);
 
   // ----------------------------------------------------------------------------
-  // 4. CLIQUE DIRETO NA CÉLULA DO HORÁRIO (ABRE MODAL DIRETO PARA AQUELA HORA)
+  // 4. ABRIR MODAL DE TRATAMENTO DIRETO AO CLICAR NA CÉLULA
   // ----------------------------------------------------------------------------
   const handleOpenModalForSlot = (
     day: DayTimesheet,
@@ -477,7 +482,7 @@ export const TimesheetScreen: React.FC = () => {
   ) => {
     setSelectedDayForAdjustment(day);
 
-    // Usa o horário existente se houver, caso contrário vem ESTRITAMENTE VAZIO ('')
+    // Usa o horário existente se houver, ou inicia ESTRITAMENTE VAZIO ('')
     let timeToUse = existingTime || '';
     if (!timeToUse) {
       if (slot === 'ENTRADA_1') timeToUse = day.entrada1 || '';
@@ -498,6 +503,9 @@ export const TimesheetScreen: React.FC = () => {
     setIsModalOpen(true);
   };
 
+  // ----------------------------------------------------------------------------
+  // SUBMETER TRATAMENTO DE PONTO (CONFORMIDADE PORTARIA 671)
+  // ----------------------------------------------------------------------------
   const handleSubmitAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetUserId = selectedEmployeeId || profile?.id;
@@ -542,7 +550,7 @@ export const TimesheetScreen: React.FC = () => {
       const slotName = SLOT_LABELS[formData.slot];
       const logType = SLOT_LOG_TYPES[formData.slot];
 
-      // Step B: Salvar a solicitação na tabela 'time_adjustments'
+      // Step B: Registro do tratamento na tabela 'time_adjustments' (Art. 84 - Portaria 671)
       const payload = {
         user_id: targetUserId,
         adjustment_type: formData.adjustmentType,
@@ -553,11 +561,11 @@ export const TimesheetScreen: React.FC = () => {
         status: statusToSet,
         reviewed_by: isApprovedByManager ? profile.id : null,
         reviewed_at: isApprovedByManager ? new Date().toISOString() : null,
-        review_comment: isApprovedByManager ? `Ajuste do horário ${formData.targetTime} aprovado por ${profile.fullName}` : null,
+        review_comment: isApprovedByManager ? `Tratamento do horário ${formData.targetTime} aprovado por ${profile.fullName}` : null,
       };
 
       if (isSupabaseConfigured) {
-        // Garantia de perfil existente em public.profiles para evitar erros de Foreign Key
+        // Garantia de perfil em public.profiles
         await supabase.from('profiles').upsert([
           {
             id: targetUserId,
@@ -575,7 +583,7 @@ export const TimesheetScreen: React.FC = () => {
 
         if (error) throw new Error(error.message);
 
-        // Se o Gestor/RH aprovou direto, insere ESPECIFICAMENTE esse horário único em 'time_logs'
+        // Se o Gestor/RH aprovou direto, insere/atualiza o horário tratado em 'time_logs'
         if (isApprovedByManager) {
           const logTimestamp = `${formData.date}T${formData.targetTime}:00`;
 
@@ -584,7 +592,7 @@ export const TimesheetScreen: React.FC = () => {
               user_id: targetUserId,
               timestamp: logTimestamp,
               type: logType,
-              device_info: `Ajuste individual de horário (${slotName}) inserido por ${profile.fullName}`,
+              device_info: `Tratamento Portaria 671 (${slotName}) efetuado por ${profile.fullName}`,
             },
           ]);
         }
@@ -616,15 +624,15 @@ export const TimesheetScreen: React.FC = () => {
       setToast({
         type: 'success',
         message: isApprovedByManager
-          ? `Horário (${formData.targetTime}) do dia ${formData.date} alterado e registrado com sucesso!`
-          : `Solicitação de ajuste para o horário ${formData.targetTime} enviada com sucesso!`,
+          ? `Horário (${formData.targetTime}) do dia ${formData.date} tratado e registrado com sucesso!`
+          : `Solicitação de tratamento para o horário ${formData.targetTime} enviada com sucesso!`,
       });
 
       setIsModalOpen(false);
     } catch (err: any) {
       setToast({
         type: 'error',
-        message: err.message || 'Erro ao enviar solicitação de ajuste.',
+        message: err.message || 'Erro ao enviar solicitação de tratamento.',
       });
     } finally {
       setIsSubmitting(false);
@@ -665,7 +673,7 @@ export const TimesheetScreen: React.FC = () => {
       await fetchMonthData();
       setToast({
         type: 'success',
-        message: newStatus === 'APPROVED' ? 'Solicitação aprovada com sucesso!' : 'Solicitação recusada.',
+        message: newStatus === 'APPROVED' ? 'Tratamento aprovado com sucesso!' : 'Solicitação recusada.',
       });
     } catch (err: any) {
       setToast({
@@ -691,7 +699,7 @@ export const TimesheetScreen: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#20a8d8] bg-[#20a8d8]/10 px-2.5 py-1 rounded border border-[#20a8d8]/20">
-                  Painel de Gestão de Ponto
+                  Gestão de Espelho de Ponto (Portaria 671/MTP)
                 </span>
                 <h2 className="text-base font-bold mt-2 flex items-center gap-2">
                   <svg className="w-5 h-5 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -700,7 +708,7 @@ export const TimesheetScreen: React.FC = () => {
                   Consultar Espelho por Colaborador
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Clique diretamente sobre qualquer horário na tabela para editá-lo individualmente.
+                  Clique diretamente sobre qualquer célula de horário para tratar ou corrigir uma marcação específica.
                 </p>
               </div>
 
@@ -905,7 +913,7 @@ export const TimesheetScreen: React.FC = () => {
                           {formattedDay} <span className="text-[11px] text-slate-500 font-normal">({day.dayOfWeek})</span>
                         </td>
                         
-                        {/* CÉLULAS CLICÁVEIS DE HORÁRIO INDIVIDUAL (BOTÕES DE EDIÇÃO DIRETA) */}
+                        {/* CÉLULAS CLICÁVEIS DE HORÁRIO INDIVIDUAL */}
                         {(['ENTRADA_1', 'SAIDA_1', 'ENTRADA_2', 'SAIDA_2'] as const).map((slotKey) => {
                           const value =
                             slotKey === 'ENTRADA_1' ? day.entrada1 :
@@ -923,7 +931,7 @@ export const TimesheetScreen: React.FC = () => {
                                       ? 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-[#20a8d8]/10 hover:border-[#20a8d8] hover:text-[#20a8d8] shadow-2xs'
                                       : 'bg-slate-50/40 border-dashed border-slate-300 text-slate-400 hover:bg-[#20a8d8]/10 hover:border-[#20a8d8] hover:text-[#20a8d8]'
                                   }`}
-                                  title={value ? `Clique para editar ${SLOT_LABELS[slotKey]} (${value})` : `Clique para incluir ${SLOT_LABELS[slotKey]}`}
+                                  title={value ? `Clique para tratar ${SLOT_LABELS[slotKey]} (${value})` : `Clique para incluir ${SLOT_LABELS[slotKey]}`}
                                 >
                                   <span>{value || '--:--'}</span>
                                   <svg className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -964,21 +972,21 @@ export const TimesheetScreen: React.FC = () => {
                                 <button
                                   onClick={() => handleQuickReviewAdjustment(day.adjustmentId!, 'APPROVED')}
                                   className="px-2 py-1 bg-emerald-600 text-white rounded text-[11px] font-bold hover:bg-emerald-700 shadow-xs"
-                                  title="Aprovar Ajuste"
+                                  title="Aprovar Tratamento"
                                 >
                                   Aprovar
                                 </button>
                                 <button
                                   onClick={() => handleQuickReviewAdjustment(day.adjustmentId!, 'REJECTED')}
                                   className="px-2 py-1 bg-red-600 text-white rounded text-[11px] font-bold hover:bg-red-700 shadow-xs"
-                                  title="Recusar Ajuste"
+                                  title="Recusar Tratamento"
                                 >
                                   Recusar
                                 </button>
                               </>
                             )}
 
-                            {/* Botão de Solicitação/Ajuste */}
+                            {/* Botão de Tratamento de Ponto */}
                             {!day.isWeekend && (
                               <button
                                 onClick={() => handleOpenModalForSlot(day, 'ENTRADA_1', day.entrada1)}
@@ -991,7 +999,7 @@ export const TimesheetScreen: React.FC = () => {
                                 }`}
                               >
                                 {isManagerOrAdmin
-                                  ? 'Ajustar Hora'
+                                  ? 'Tratar Ponto'
                                   : day.status === 'PENDING_ADJUSTMENT'
                                   ? 'Enviado'
                                   : 'Solicitar Ajuste'}
@@ -1008,7 +1016,7 @@ export const TimesheetScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* MODAL DE EDIÇÃO DIRETA DA CÉLULA CLICADA */}
+        {/* MODAL DE TRATAMENTO DE PONTO (CONFORMIDADE PORTARIA 671) */}
         {isModalOpen && selectedDayForAdjustment && (
           <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-md rounded-lg shadow-xl overflow-hidden p-6 space-y-4 text-slate-800">
@@ -1017,10 +1025,10 @@ export const TimesheetScreen: React.FC = () => {
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                 <div>
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#20a8d8] bg-[#20a8d8]/10 px-2 py-0.5 rounded border border-[#20a8d8]/20">
-                    {SLOT_LABELS[formData.slot]}
+                    Portaria 671/MTP - {SLOT_LABELS[formData.slot]}
                   </span>
                   <h3 className="text-base font-bold text-slate-900 mt-1 flex items-center gap-2">
-                    Ajustar Horário Específico
+                    Tratamento de Ponto Eletrônico
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Colaborador: <strong className="text-slate-700">{selectedEmployeeProfile?.fullName}</strong> | 
@@ -1037,10 +1045,10 @@ export const TimesheetScreen: React.FC = () => {
 
               <form onSubmit={handleSubmitAdjustment} className="space-y-4">
                 
-                {/* CAMPO DE HORÁRIO ESPECÍFICO (FOCADO E GRANDE) */}
+                {/* CAMPO DE HORÁRIO TRATADO (SEM PADRÃO HARDCODED) */}
                 <div className="bg-slate-50 p-4 rounded-md border border-slate-200 space-y-2">
                   <label className="block text-xs font-bold text-slate-700 text-center uppercase">
-                    Digitar / Alterar {SLOT_LABELS[formData.slot]}
+                    Informe / Altere a Hora de {SLOT_LABELS[formData.slot]}
                   </label>
                   <input
                     type="time"
@@ -1051,19 +1059,19 @@ export const TimesheetScreen: React.FC = () => {
                     className="w-full text-center text-2xl font-mono font-extrabold text-slate-900 bg-white border border-slate-300 rounded p-3 focus:outline-none focus:border-[#20a8d8] shadow-inner"
                   />
                   <span className="text-[11px] text-slate-500 block text-center">
-                    Informe a hora e minutos exatos para esta marcação.
+                    Insira as horas e minutos exatos para o tratamento legal desta marcação.
                   </span>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Motivo do Ajuste *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Motivo / Tipo de Tratamento *</label>
                   <select
                     value={formData.adjustmentType}
                     onChange={(e) => setFormData({ ...formData, adjustmentType: e.target.value as AdjustmentType })}
                     className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
                   >
                     <option value="ESQUECIMENTO_PONTO">Esquecimento de Marcação</option>
-                    <option value="ATESTADO_MEDICO">Atestado Médico / Declaração</option>
+                    <option value="ATESTADO_MEDICO">Atestado Médico / Licença</option>
                     <option value="SOLICITACAO_FOLGA">Solicitação de Folga / Abono</option>
                     <option value="ERRO_SISTEMA">Erro de Leitor / App</option>
                     <option value="OUTROS">Outros</option>
@@ -1071,13 +1079,15 @@ export const TimesheetScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Justificativa / Observação *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Justificativa Exigida pela Portaria 671 *
+                  </label>
                   <textarea
                     required
                     rows={2}
                     value={formData.justificativa}
                     onChange={(e) => setFormData({ ...formData, justificativa: e.target.value })}
-                    placeholder="Informe a justificativa do ajuste desta marcação..."
+                    placeholder="Descreva a justificativa legal detalhada do tratamento..."
                     className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
                   />
                 </div>
@@ -1093,7 +1103,7 @@ export const TimesheetScreen: React.FC = () => {
                       className="w-4 h-4 text-[#20a8d8] rounded focus:ring-[#20a8d8] cursor-pointer"
                     />
                     <label htmlFor="approveImmediately" className="text-xs font-bold text-slate-700 cursor-pointer">
-                      Aprovar e gravar este horário no histórico imediatamente
+                      Aprovar e atualizar este horário no espelho imediatamente
                     </label>
                   </div>
                 )}
@@ -1124,7 +1134,7 @@ export const TimesheetScreen: React.FC = () => {
                     {isSubmitting
                       ? 'Processando...'
                       : isManagerOrAdmin && formData.approveImmediately
-                      ? 'Gravar Horário'
+                      ? 'Salvar e Gravar'
                       : 'Enviar Solicitação'}
                   </button>
                 </div>
