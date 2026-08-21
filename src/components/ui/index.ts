@@ -7,3 +7,4 @@ export * from './PageHeader';
 export * from './StatTile';
 export * from './DataTable';
 export * from './EmptyState';
+export * from './HoldToConfirm';

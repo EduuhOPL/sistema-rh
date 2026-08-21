@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { generateAEJReport, AEJExportResult } from '../services/aejGeneratorService';
 import { AsyncQueueService } from '../services/asyncQueueService';
 import { BackgroundJob } from '../types/rh';
-import { PageHeader, Card, Button, Badge } from './ui';
+import { PageHeader, Card, Button, Badge, HoldToConfirm } from './ui';
 import { Download, FileText, Zap } from 'lucide-react';
 
 export const AEJReportView: React.FC = () => {
@@ -147,16 +147,16 @@ export const AEJReportView: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <Button
+          <HoldToConfirm
             variant="primary"
             size="md"
-            onClick={handleGenerate}
+            label="Gerar agora"
+            confirmingLabel="Gerando AEJ..."
+            doneLabel="AEJ gerado com sucesso!"
+            onConfirm={handleGenerate}
             disabled={isGenerating || isQueueing}
             className="w-full"
-            leftIcon={<FileText className="w-4 h-4" />}
-          >
-            {isGenerating ? 'Gerando AEJ Localmente...' : 'Gerar AEJ Síncrono'}
-          </Button>
+          />
 
           <Button
             variant="outline"
@@ -166,7 +166,7 @@ export const AEJReportView: React.FC = () => {
             className="w-full"
             leftIcon={<Zap className="w-4 h-4 text-warn" />}
           >
-            {isQueueing ? `Processando em Fila (${jobProgress}%)...` : 'Enfileirar na Fila Assíncrona'}
+            {isQueueing ? `Processando em Fila (${jobProgress}%)...` : 'Gerar em segundo plano'}
           </Button>
         </div>
       </Card>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Check } from 'lucide-react';
-import { PageHeader, Card, Button, Badge } from './ui';
+import { PageHeader, Card, Button, Badge, HoldToConfirm } from './ui';
 
 export interface PendingCandidate {
   id: string;
@@ -187,14 +187,14 @@ export const OnboardingValidationScreen: React.FC = () => {
             {/* Botões de Ação do RH */}
             {selectedCandidate.status === 'PENDING_VALIDATION' && (
               <div className="pt-4 border-t border-line flex justify-end gap-3">
-                <Button
+                <HoldToConfirm
                   variant="success"
                   size="md"
-                  onClick={() => handleApproveCandidate(selectedCandidate.id)}
-                  leftIcon={<Check className="w-4 h-4" />}
-                >
-                  Confirmar Dados e Aprovar Admissão
-                </Button>
+                  label="Confirmar dados e aprovar admissão"
+                  confirmingLabel="Aprovando admissão..."
+                  doneLabel="Admissão aprovada!"
+                  onConfirm={() => handleApproveCandidate(selectedCandidate.id)}
+                />
               </div>
             )}
           </Card>

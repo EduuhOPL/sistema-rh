@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
-import { PageHeader, Card, Button, Badge, EmptyState, StatTile, Modal } from './ui';
+import { PageHeader, Card, Button, Badge, EmptyState, StatTile, Modal, HoldToConfirm } from './ui';
 import {
   CheckSquare,
   Search,
@@ -45,8 +45,8 @@ const ADJUSTMENT_TYPE_LABELS: Record<AdjustmentType, string> = {
   ESQUECIMENTO_PONTO: 'Esquecimento de Ponto',
   ATESTADO_MEDICO: 'Atestado Médico',
   SOLICITACAO_FOLGA: 'Solicitação de Folga',
-  ERRO_SISTEMA: 'Erro no Sistema / App',
-  OUTROS: 'Outros Motivos',
+  ERRO_SISTEMA: 'Erro de Dispositivo',
+  OUTROS: 'Outros Ajustes',
 };
 
 const STATUS_BADGE_VARIANTS: Record<AdjustmentStatus, { label: string; variant: 'warning' | 'success' | 'danger' }> = {
@@ -64,8 +64,6 @@ export const ApprovalsHubScreen: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('PENDING');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
 
-  const [rejectingItem, setRejectingItem] = useState<AdjustmentItem | null>(null);
-  const [rejectComment, setRejectComment] = useState<string>('');
   const [isActionLoading, setIsActionLoading] = useState<boolean>(false);
 
   const [viewingDocUrl, setViewingDocUrl] = useState<string | null>(null);
@@ -215,11 +213,11 @@ export const ApprovalsHubScreen: React.FC = () => {
     }
   };
 
-  const handleConfirmReject = async () => {
-    if (!profile || !rejectingItem) return;
+  const handleReject = async (item: AdjustmentItem) => {
+    if (!profile) return;
     setIsActionLoading(true);
     const nowISO = new Date().toISOString();
-    const commentText = rejectComment.trim() || 'Recusado pelo Gestor.';
+    const commentText = 'Recusado pelo Gestor via Central de Aprovações.';
 
     try {
       if (isSupabaseConfigured) {
@@ -231,13 +229,13 @@ export const ApprovalsHubScreen: React.FC = () => {
             reviewed_at: nowISO,
             review_comment: commentText,
           })
-          .eq('id', rejectingItem.id);
+          .eq('id', item.id);
 
         if (error) throw new Error(error.message);
       } else {
         setAdjustments((prev) =>
           prev.map((adj) =>
-            adj.id === rejectingItem.id
+            adj.id === item.id
               ? {
                   ...adj,
                   status: 'REJECTED',
@@ -250,9 +248,7 @@ export const ApprovalsHubScreen: React.FC = () => {
         );
       }
 
-      showToast('info', `Solicitação de ${rejectingItem.userName} foi recusada.`);
-      setRejectingItem(null);
-      setRejectComment('');
+      showToast('info', `Solicitação de ${item.userName} foi recusada.`);
       await fetchAdjustments();
     } catch (err: any) {
       showToast('info', `Erro ao recusar: ${err.message}`);
@@ -453,14 +449,15 @@ export const ApprovalsHubScreen: React.FC = () => {
                   <div className="flex items-center gap-2 border-t lg:border-t-0 pt-3 lg:pt-0 w-full lg:w-auto justify-end flex-shrink-0">
                     {item.status === 'PENDING' ? (
                       <>
-                        <Button
+                        <HoldToConfirm
                           variant="danger"
                           size="sm"
-                          onClick={() => setRejectingItem(item)}
+                          label="Recusar"
+                          confirmingLabel="Recusando..."
+                          doneLabel="Recusado"
                           disabled={isActionLoading}
-                        >
-                          Recusar
-                        </Button>
+                          onConfirm={() => handleReject(item)}
+                        />
                         <Button
                           variant="success"
                           size="sm"
@@ -482,40 +479,6 @@ export const ApprovalsHubScreen: React.FC = () => {
           })}
         </div>
       )}
-
-      {/* MODAL DE RECUSA */}
-      <Modal
-        isOpen={!!rejectingItem}
-        onClose={() => setRejectingItem(null)}
-        title="Recusar Solicitação de Ponto"
-        description={rejectingItem ? `Recusando solicitação de ${rejectingItem.userName} (${rejectingItem.target_date})` : undefined}
-        footer={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setRejectingItem(null)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={handleConfirmReject}
-              disabled={isActionLoading}
-            >
-              {isActionLoading ? 'Gravando...' : 'Confirmar Recusa'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-2">
-          <label className="block text-xs font-semibold text-ink">Parecer / Motivo da Recusa *</label>
-          <textarea
-            rows={3}
-            value={rejectComment}
-            onChange={(e) => setRejectComment(e.target.value)}
-            placeholder="Informe a justificativa da recusa para ciência do colaborador..."
-            className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink resize-none focus:outline-none focus:border-accent"
-          />
-        </div>
-      </Modal>
 
       {/* MODAL DE VISUALIZAÇÃO DE DOCUMENTO */}
       <Modal

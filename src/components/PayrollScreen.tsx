@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Card } from './ui/Card';
-import { Button } from './ui/Button';
-import { Badge } from './ui/Badge';
+import { Card, Button, Badge, HoldToConfirm } from './ui';
 import {
   DollarSign,
   FileSpreadsheet,
@@ -17,7 +15,8 @@ import {
   TrendingUp,
   Percent,
   Receipt,
-  UserCheck
+  UserCheck,
+  Lock
 } from 'lucide-react';
 import { PayrollCalculationService, PayrollCalculationInput } from '../services/payrollCalculationService';
 import { Payslip } from '../types/rh';
@@ -32,6 +31,10 @@ export const PayrollScreen: React.FC = () => {
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [esocialSuccess, setEsocialSuccess] = useState<string | null>(null);
+  const [closedPeriods, setClosedPeriods] = useState<string[]>([]);
+
+  const currentPeriodKey = `${selectedMonth.toString().padStart(2, '0')}/${selectedYear}`;
+  const isCurrentPeriodClosed = closedPeriods.includes(currentPeriodKey);
 
   // Lista de Colaboradores para Folha de Pagamento
   const initialEmployees: PayrollCalculationInput[] = [
@@ -84,6 +87,10 @@ export const PayrollScreen: React.FC = () => {
   const totalIRRF = calculatedPayslips.reduce((acc, p) => acc + p.irrf_discount, 0);
   const totalFGTS = calculatedPayslips.reduce((acc, p) => acc + p.fgts_amount, 0);
 
+  const handleClosePeriod = async () => {
+    setClosedPeriods((prev) => [...prev, currentPeriodKey]);
+  };
+
   const handleTransmitESocial = () => {
     setIsProcessing(true);
     setTimeout(() => {
@@ -94,32 +101,42 @@ export const PayrollScreen: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 font-sans text-slate-800">
+    <div className="space-y-6 font-sans text-ink">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded border border-slate-200 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-app-surface p-6 rounded-2xl border border-line shadow-sm">
         <div>
-          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2.5">
-            <span className="p-2 bg-emerald-50 text-emerald-600 rounded border border-emerald-100">
+          <h1 className="text-xl font-bold text-ink flex items-center gap-2.5">
+            <span className="p-2 bg-ok-soft text-ok rounded-xl border border-ok/20">
               <DollarSign className="w-5 h-5" />
             </span>
             Folha de Pagamento & eSocial
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             Cálculo automatizado de proventos, INSS progressivo, IRRF, FGTS e geração de eventos do eSocial.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className="bg-slate-50 border border-slate-300 rounded px-3 py-2 text-xs font-semibold text-slate-700"
+            className="bg-app-raised border border-line rounded px-3 py-2 text-xs font-semibold text-ink"
           >
             {['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'].map((m, idx) => (
               <option key={m} value={idx + 1}>{m}</option>
             ))}
           </select>
-          <span className="font-bold text-xs text-slate-600 font-mono">/{selectedYear}</span>
+          <span className="font-bold text-xs text-ink-muted font-mono">/{selectedYear}</span>
+
+          <HoldToConfirm
+            variant="primary"
+            size="md"
+            label={isCurrentPeriodClosed ? "Competência Fechada" : "Fechar competência"}
+            confirmingLabel="Fechando competência..."
+            doneLabel="Competência fechada!"
+            disabled={isCurrentPeriodClosed}
+            onConfirm={handleClosePeriod}
+          />
         </div>
       </div>
 
