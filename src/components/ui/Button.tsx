@@ -1,7 +1,7 @@
 import React, { ButtonHTMLAttributes } from 'react';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'outline' | 'danger' | 'ghost' | 'success' | 'secondary';
+  variant?: 'primary' | 'outline' | 'success' | 'danger' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
@@ -20,15 +20,14 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'inline-flex items-center justify-center font-semibold rounded-sm transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed select-none active:scale-[0.98] font-sans';
+    'inline-flex items-center justify-center font-semibold rounded transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed select-none active:scale-[0.98] font-sans';
 
   const variants = {
     primary: 'bg-accent hover:bg-accent-hover text-accent-on shadow-sm',
     outline: 'bg-app-surface border border-line text-ink hover:bg-app-raised shadow-sm',
-    secondary: 'bg-app-surface border border-line text-ink hover:bg-app-raised shadow-sm',
+    success: 'bg-ok hover:opacity-90 text-white shadow-sm',
     danger: 'bg-crit hover:opacity-90 text-white shadow-sm',
     ghost: 'text-ink-muted hover:bg-app-raised hover:text-ink',
-    success: 'bg-ok hover:opacity-90 text-white shadow-sm',
   };
 
   const sizes = {

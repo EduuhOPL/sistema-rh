@@ -5,7 +5,8 @@ export interface StatTileProps {
   value: string | number;
   subtext?: string | React.ReactNode;
   icon?: React.ReactNode;
-  status?: 'ok' | 'warn' | 'crit' | 'neutral' | 'accent';
+  state?: 'default' | 'ok' | 'warn' | 'crit';
+  status?: 'default' | 'ok' | 'warn' | 'crit' | 'neutral' | 'accent';
   trend?: {
     value: string | number;
     isPositive?: boolean;
@@ -19,22 +20,23 @@ export const StatTile: React.FC<StatTileProps> = ({
   value,
   subtext,
   icon,
-  status = 'neutral',
+  state,
+  status,
   trend,
   className = '',
   onClick,
 }) => {
-  const statusBorder = {
-    neutral: 'border-line',
-    accent: 'border-l-4 border-l-accent border-line',
+  const effectiveState = state || (status === 'neutral' ? 'default' : status === 'accent' ? 'default' : status) || 'default';
+
+  const stateBorder = {
+    default: 'border-line',
     ok: 'border-l-4 border-l-ok border-line',
     warn: 'border-l-4 border-l-warn border-line',
     crit: 'border-l-4 border-l-crit border-line',
   };
 
-  const statusText = {
-    neutral: 'text-ink',
-    accent: 'text-accent',
+  const stateText = {
+    default: 'text-ink',
     ok: 'text-ok',
     warn: 'text-warn',
     crit: 'text-crit',
@@ -43,7 +45,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`bg-app-surface border rounded-xl p-[18px] shadow-sm flex flex-col justify-between transition-all ${statusBorder[status]} ${
+      className={`bg-app-surface border rounded-xl p-[18px] shadow-sm flex flex-col justify-between transition-all ${stateBorder[effectiveState]} ${
         onClick ? 'cursor-pointer hover:border-line-strong' : ''
       } ${className}`}
     >
@@ -55,7 +57,7 @@ export const StatTile: React.FC<StatTileProps> = ({
       </div>
 
       <div className="flex items-baseline gap-2 my-1">
-        <span className={`text-2xl font-bold font-sans tabular-nums tracking-tight ${statusText[status]}`}>
+        <span className={`text-2xl font-bold font-sans tabular-nums tracking-tight ${stateText[effectiveState]}`}>
           {value}
         </span>
         {trend && (

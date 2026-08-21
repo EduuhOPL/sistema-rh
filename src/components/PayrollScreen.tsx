@@ -254,7 +254,7 @@ export const PayrollScreen: React.FC = () => {
                     <td className="p-3 text-center">
                       <Button
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         onClick={() => {
                           setSelectedPayslip(p);
                           setActiveTab('HOLERITES');

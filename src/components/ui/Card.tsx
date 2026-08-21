@@ -20,10 +20,10 @@ export const Card: React.FC<CardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`bg-app-surface border border-line rounded-xl shadow-sm overflow-hidden flex flex-col text-ink transition-all ${className}`}
+      className={`bg-app-surface border border-line rounded-2xl shadow-sm overflow-hidden flex flex-col text-ink transition-all ${className}`}
     >
       {header && (
-        <div className="px-[18px] py-3.5 border-b border-line bg-app-raised font-sans text-ink font-semibold text-sm">
+        <div className="px-[18px] py-4 border-b border-line bg-app-raised font-sans text-ink font-semibold text-sm">
           {header}
         </div>
       )}

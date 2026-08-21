@@ -120,7 +120,7 @@ export const BenefitsManagementScreen: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <Button size="sm" variant="secondary" onClick={() => showToast('Arquivo de conciliação para operadoras gerado!')}>
+          <Button size="sm" variant="outline" onClick={() => showToast('Arquivo de conciliação para operadoras gerado!')}>
             <Download className="w-4 h-4 mr-1.5" />
             Exportar Pedido às Operadoras
           </Button>

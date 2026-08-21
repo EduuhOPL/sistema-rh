@@ -290,7 +290,7 @@ export const CandidatePortalScreen: React.FC = () => {
                 </div>
 
                 <div className="border-t border-slate-200 pt-4 flex justify-end gap-2">
-                  <Button variant="secondary" size="sm" type="button" onClick={() => setApplyingJob(null)}>
+                  <Button variant="outline" size="sm" type="button" onClick={() => setApplyingJob(null)}>
                     Cancelar
                   </Button>
                   <Button variant="primary" size="sm" type="submit">
