@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { TimesheetPDFExporter } from './espelho/TimesheetPDFExporter';
+import { Skeleton } from './ui';
 
 // ==============================================================================
 // TIPOS E INTERFACES - PORTARIA 671/MTP COMPLIANT
@@ -918,11 +919,37 @@ export const TimesheetScreen: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {isLoading ? (
-                  <tr>
-                    <td colSpan={9} className="py-8 text-center text-slate-500 font-medium">
-                      Carregando dados do espelho de ponto...
-                    </td>
-                  </tr>
+                  Array.from({ length: 8 }).map((_, i) => (
+                    <tr key={`skeleton-${i}`} className="h-[44px]">
+                      <td className="py-3 px-4">
+                        <Skeleton className="h-4 w-28 rounded" />
+                      </td>
+                      <td className="py-2 px-2 text-center">
+                        <Skeleton className="h-7 w-16 mx-auto rounded" />
+                      </td>
+                      <td className="py-2 px-2 text-center">
+                        <Skeleton className="h-7 w-16 mx-auto rounded" />
+                      </td>
+                      <td className="py-2 px-2 text-center">
+                        <Skeleton className="h-7 w-16 mx-auto rounded" />
+                      </td>
+                      <td className="py-2 px-2 text-center">
+                        <Skeleton className="h-7 w-16 mx-auto rounded" />
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <Skeleton className="h-4 w-12 mx-auto rounded" />
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <Skeleton className="h-4 w-12 mx-auto rounded" />
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <Skeleton className="h-5 w-20 mx-auto rounded-full" />
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <Skeleton className="h-7 w-20 ml-auto rounded" />
+                      </td>
+                    </tr>
+                  ))
                 ) : (
                   timesheetData.map((day) => {
                     const badge = STATUS_BADGES[day.status];

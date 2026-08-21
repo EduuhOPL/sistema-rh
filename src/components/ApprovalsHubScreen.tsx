@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
-import { PageHeader, Card, Button, Badge, EmptyState, StatTile, Modal, HoldToConfirm } from './ui';
+import { PageHeader, Card, Button, Badge, EmptyState, StatTile, Modal, HoldToConfirm, SkeletonApprovalCard } from './ui';
+import { AnimatePresence, m } from 'motion/react';
 import {
   CheckSquare,
   Search,
@@ -373,112 +374,138 @@ export const ApprovalsHubScreen: React.FC = () => {
       </div>
 
       {/* LISTA DE SOLICITAÇÕES */}
-      {isLoading ? (
-        <div className="bg-app-surface border border-line rounded-xl py-12 text-center text-ink-muted text-xs">
-          Carregando solicitações do banco de dados...
-        </div>
-      ) : filteredAdjustments.length === 0 ? (
-        <EmptyState
-          icon={<CheckSquare className="w-6 h-6 text-ink-muted" />}
-          title="Nenhuma solicitação encontrada"
-          description="Não há pendências com os filtros selecionados no momento."
-        />
-      ) : (
-        <div className="space-y-3">
-          {filteredAdjustments.map((item) => {
-            const statusBadge = STATUS_BADGE_VARIANTS[item.status];
-            const typeLabel = ADJUSTMENT_TYPE_LABELS[item.adjustment_type] || 'Outros';
+      <AnimatePresence mode="wait">
+        {isLoading ? (
+          <m.div
+            key="skeleton-approvals"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="space-y-3"
+          >
+            <SkeletonApprovalCard />
+            <SkeletonApprovalCard />
+            <SkeletonApprovalCard />
+          </m.div>
+        ) : filteredAdjustments.length === 0 ? (
+          <m.div
+            key="empty-approvals"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <EmptyState
+              icon={<CheckSquare className="w-6 h-6 text-ink-muted" />}
+              title="Nenhuma solicitação encontrada"
+              description="Não há pendências com os filtros selecionados no momento."
+            />
+          </m.div>
+        ) : (
+          <m.div
+            key="real-approvals"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="space-y-3"
+          >
+            {filteredAdjustments.map((item) => {
+              const statusBadge = STATUS_BADGE_VARIANTS[item.status];
+              const typeLabel = ADJUSTMENT_TYPE_LABELS[item.adjustment_type] || 'Outros';
 
-            return (
-              <Card key={item.id} className="p-4">
-                <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-                  {/* Informações do Colaborador */}
-                  <div className="flex items-start gap-3 min-w-[220px]">
-                    <img
-                      src={item.userAvatar}
-                      alt={item.userName}
-                      className="w-10 h-10 rounded-full object-cover border border-line flex-shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <h3 className="text-xs font-bold text-ink truncate">{item.userName}</h3>
-                      <p className="text-[11px] text-ink-muted truncate">{item.userCargo}</p>
-                      <span className="inline-block mt-0.5 text-[10px] font-semibold text-ink-faint bg-app-raised px-1.5 py-0.5 rounded border border-line">
-                        {item.userDepartamento}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Detalhes do Ajuste e Justificativa */}
-                  <div className="flex-1 space-y-2 border-t lg:border-t-0 lg:border-l border-line pt-3 lg:pt-0 lg:pl-4 w-full">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="neutral" size="sm">
-                        {typeLabel}
-                      </Badge>
-                      <span className="text-xs font-mono font-bold text-ink bg-app-raised px-2 py-0.5 rounded border border-line tabular-nums">
-                        {item.target_date} {item.target_time ? `às ${item.target_time}` : ''}
-                      </span>
-                      <div className="ml-auto">
-                        <Badge variant={statusBadge.variant} size="sm">
-                          {statusBadge.label}
-                        </Badge>
+              return (
+                <Card key={item.id} className="p-4">
+                  <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                    {/* Informações do Colaborador */}
+                    <div className="flex items-start gap-3 min-w-[220px]">
+                      <img
+                        src={item.userAvatar}
+                        alt={item.userName}
+                        className="w-10 h-10 rounded-full object-cover border border-line flex-shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-ink truncate">{item.userName}</h3>
+                        <p className="text-[11px] text-ink-muted truncate">{item.userCargo}</p>
+                        <span className="inline-block mt-0.5 text-[10px] font-semibold text-ink-faint bg-app-raised px-1.5 py-0.5 rounded border border-line">
+                          {item.userDepartamento}
+                        </span>
                       </div>
                     </div>
 
-                    <p className="text-xs text-ink bg-app-raised p-2.5 rounded border border-line">
-                      "{item.justificativa}"
-                    </p>
+                    {/* Detalhes do Ajuste e Justificativa */}
+                    <div className="flex-1 space-y-2 border-t lg:border-t-0 lg:border-l border-line pt-3 lg:pt-0 lg:pl-4 w-full">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="neutral" size="sm">
+                          {typeLabel}
+                        </Badge>
+                        <span className="text-xs font-mono font-bold text-ink bg-app-raised px-2 py-0.5 rounded border border-line tabular-nums">
+                          {item.target_date} {item.target_time ? `às ${item.target_time}` : ''}
+                        </span>
+                        <div className="ml-auto">
+                          <Badge variant={statusBadge.variant} size="sm">
+                            {statusBadge.label}
+                          </Badge>
+                        </div>
+                      </div>
 
-                    {item.comprovante_url && (
-                      <button
-                        onClick={() => setViewingDocUrl(item.comprovante_url!)}
-                        className="text-xs font-semibold text-accent hover:underline flex items-center gap-1"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Ver Atestado / Comprovante Anexo</span>
-                      </button>
-                    )}
-
-                    {item.review_comment && (
-                      <p className="text-[11px] text-ink-muted italic font-sans">
-                        Parecer do Gestor: "{item.review_comment}"
+                      <p className="text-xs text-ink bg-app-raised p-2.5 rounded border border-line">
+                        "{item.justificativa}"
                       </p>
-                    )}
-                  </div>
 
-                  {/* Ações Rápidas */}
-                  <div className="flex items-center gap-2 border-t lg:border-t-0 pt-3 lg:pt-0 w-full lg:w-auto justify-end flex-shrink-0">
-                    {item.status === 'PENDING' ? (
-                      <>
-                        <HoldToConfirm
-                          variant="danger"
-                          size="sm"
-                          label="Recusar"
-                          confirmingLabel="Recusando..."
-                          doneLabel="Recusado"
-                          disabled={isActionLoading}
-                          onConfirm={() => handleReject(item)}
-                        />
-                        <Button
-                          variant="success"
-                          size="sm"
-                          onClick={() => handleApprove(item)}
-                          disabled={isActionLoading}
+                      {item.comprovante_url && (
+                        <button
+                          onClick={() => setViewingDocUrl(item.comprovante_url!)}
+                          className="text-xs font-semibold text-accent hover:underline flex items-center gap-1"
                         >
-                          Aprovar
-                        </Button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-ink-faint font-mono italic">
-                        Processado por {item.reviewed_by || 'Gestor'}
-                      </span>
-                    )}
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Ver Atestado / Comprovante Anexo</span>
+                        </button>
+                      )}
+
+                      {item.review_comment && (
+                        <p className="text-[11px] text-ink-muted italic font-sans">
+                          Parecer do Gestor: "{item.review_comment}"
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Ações Rápidas */}
+                    <div className="flex items-center gap-2 border-t lg:border-t-0 pt-3 lg:pt-0 w-full lg:w-auto justify-end flex-shrink-0">
+                      {item.status === 'PENDING' ? (
+                        <>
+                          <HoldToConfirm
+                            variant="danger"
+                            size="sm"
+                            label="Recusar"
+                            confirmingLabel="Recusando..."
+                            doneLabel="Recusado"
+                            disabled={isActionLoading}
+                            onConfirm={() => handleReject(item)}
+                          />
+                          <Button
+                            variant="success"
+                            size="sm"
+                            onClick={() => handleApprove(item)}
+                            disabled={isActionLoading}
+                          >
+                            Aprovar
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-ink-faint font-mono italic">
+                          Processado por {item.reviewed_by || 'Gestor'}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                </Card>
+              );
+            })}
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* MODAL DE VISUALIZAÇÃO DE DOCUMENTO */}
       <Modal

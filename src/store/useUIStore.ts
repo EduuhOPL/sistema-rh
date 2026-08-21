@@ -147,7 +147,7 @@ export const useUIStore = create<UIState>((set) => ({
       notifications: [...state.notifications, newToast],
     }));
 
-    const duration = notification.duration || 4000;
+    const duration = notification.duration || 4500;
     setTimeout(() => {
       set((state) => ({
         notifications: state.notifications.filter((t) => t.id !== id),

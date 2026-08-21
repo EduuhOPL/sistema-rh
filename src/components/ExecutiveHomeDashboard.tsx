@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
 import { ActiveTab } from './AppLayout';
 import { AIPredictiveInsightsCard } from './analytics/AIPredictiveInsightsCard';
-import { Card, Button, Badge, PageHeader, StatTile } from './ui';
+import { Card, Button, Badge, PageHeader, StatTile, SkeletonStatTile, SkeletonCard } from './ui';
+import { AnimatePresence, m } from 'motion/react';
 import {
   Users,
   CheckCircle2,
@@ -60,7 +61,7 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 300);
+    const timer = setTimeout(() => setIsLoading(false), 250);
     return () => clearTimeout(timer);
   }, []);
 
@@ -204,41 +205,66 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
           }
         />
 
-        {/* 2. GRID DE KPIS EXECUTIVOS COM StatTile */}
+        {/* 2. GRID DE KPIS EXECUTIVOS COM StatTile E SKELETON */}
         {isWidgetEnabled('kpi_metrics') && (
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatTile
-              label="Headcount Ativo"
-              value={isLoading ? '...' : '151'}
-              subtext="142 Presenciais/Híbridos • 9 Remotos"
-              icon={<Users className="w-4 h-4" />}
-              status="neutral"
-              trend={{ value: '3.2%', isPositive: true }}
-            />
-            <StatTile
-              label="Presença Hoje"
-              value={isLoading ? '...' : '98.7%'}
-              subtext="149 colaboradores bateram ponto"
-              icon={<CheckCircle2 className="w-4 h-4" />}
-              status="ok"
-              trend={{ value: '0.4%', isPositive: true }}
-            />
-            <StatTile
-              label="Banco de Horas"
-              value={isLoading ? '...' : '+142h'}
-              subtext="8 colaboradores acima do limite CLT"
-              icon={<Clock className="w-4 h-4" />}
-              status="warn"
-              trend={{ value: '12h', isPositive: false }}
-            />
-            <StatTile
-              label="Pendências RH / DP"
-              value={isLoading ? '...' : '7'}
-              subtext="Atestados, ajustes e admissões"
-              icon={<AlertTriangle className="w-4 h-4" />}
-              status="crit"
-            />
-          </section>
+          <AnimatePresence mode="wait">
+            {isLoading ? (
+              <m.section
+                key="skeleton-kpis"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+              >
+                <SkeletonStatTile />
+                <SkeletonStatTile />
+                <SkeletonStatTile />
+                <SkeletonStatTile />
+              </m.section>
+            ) : (
+              <m.section
+                key="real-kpis"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+              >
+                <StatTile
+                  label="Headcount Ativo"
+                  value="151"
+                  subtext="142 Presenciais/Híbridos • 9 Remotos"
+                  icon={<Users className="w-4 h-4" />}
+                  status="neutral"
+                  trend={{ value: '3.2%', isPositive: true }}
+                />
+                <StatTile
+                  label="Presença Hoje"
+                  value="98.7%"
+                  subtext="149 colaboradores bateram ponto"
+                  icon={<CheckCircle2 className="w-4 h-4" />}
+                  status="ok"
+                  trend={{ value: '0.4%', isPositive: true }}
+                />
+                <StatTile
+                  label="Banco de Horas"
+                  value="+142h"
+                  subtext="8 colaboradores acima do limite CLT"
+                  icon={<Clock className="w-4 h-4" />}
+                  status="warn"
+                  trend={{ value: '12h', isPositive: false }}
+                />
+                <StatTile
+                  label="Pendências RH / DP"
+                  value="7"
+                  subtext="Atestados, ajustes e admissões"
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  status="crit"
+                />
+              </m.section>
+            )}
+          </AnimatePresence>
         )}
 
         {/* 3. BLOCO DO TERMÔMETRO DE CLIMA & APROVAÇÕES PENDENTES */}

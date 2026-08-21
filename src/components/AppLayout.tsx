@@ -7,6 +7,7 @@ import { AccessibilityControlBar } from './accessibility/AccessibilityControlBar
 import { UserOnboardingTour } from './onboarding/UserOnboardingTour';
 import { HelpCenterModal } from './help/HelpCenterModal';
 import { Badge } from './ui/Badge';
+import { ToastProvider } from './ui/ToastProvider';
 import { m } from 'motion/react';
 import {
   LayoutDashboard,
@@ -564,10 +565,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         </div>
       )}
 
-      {/* MODAIS GLOBAIS */}
+      {/* MODAIS GLOBAIS & TOASTS */}
       <CommandPaletteModal isOpen={isCommandPaletteOpen} onClose={() => toggleCommandPalette(false)} />
       <UserOnboardingTour />
       <HelpCenterModal isOpen={isHelpCenterOpen} onClose={() => toggleHelpCenter(false)} />
+      <ToastProvider />
     </div>
   );
 };
