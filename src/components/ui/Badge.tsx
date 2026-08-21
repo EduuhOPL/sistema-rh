@@ -2,7 +2,7 @@ import React from 'react';
 
 export interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+  variant?: 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'outline';
   size?: 'sm' | 'md';
   icon?: React.ReactNode;
   className?: string;
@@ -15,19 +15,20 @@ export const Badge: React.FC<BadgeProps> = ({
   icon,
   className = '',
 }) => {
-  const baseStyles = 'inline-flex items-center font-semibold rounded-md border select-none';
+  const baseStyles = 'inline-flex items-center font-semibold rounded select-none font-sans';
 
   const variants = {
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 border-amber-200',
-    danger: 'bg-rose-50 text-rose-700 border-rose-200',
-    info: 'bg-blue-50 text-blue-700 border-blue-200',
-    neutral: 'bg-slate-100 text-slate-700 border-slate-200',
+    success: 'bg-ok-soft text-ok border border-ok/20',
+    warning: 'bg-warn-soft text-warn border border-warn/20',
+    danger: 'bg-crit-soft text-crit border border-crit/20',
+    info: 'bg-accent-soft text-accent border border-accent/20',
+    neutral: 'bg-app-raised text-ink-muted border border-line',
+    outline: 'bg-transparent text-ink-muted border border-line',
   };
 
   const sizes = {
     sm: 'text-[10px] px-1.5 py-0.5 gap-1',
-    md: 'text-xs px-2.5 py-1 gap-1.5',
+    md: 'text-xs px-2.5 py-0.5 gap-1.5',
   };
 
   return (

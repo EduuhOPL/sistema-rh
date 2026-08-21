@@ -1,92 +1,70 @@
 import React, { useState, useMemo } from 'react';
-import { MessageSquare, Lock, BarChart3, CheckCircle } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
-
-// ==============================================================================
-// TIPOS E INTERFACES DO CLIMA ORGANIZACIONAL & eNPS
-// ==============================================================================
+import { MessageSquare, Lock, BarChart3, CheckCircle, ShieldCheck, KeyRound } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useClimateSurveys } from '../hooks/useClimateSurveys';
+import { Badge } from './ui/Badge';
 
 export type MoodType = 'EXCELLENT' | 'GOOD' | 'NEUTRAL' | 'BAD' | 'STRESSED';
 
 export interface ClimateSurveyResponse {
   id: string;
-  enpsScore: number;       // 0 a 10
+  enpsScore: number;
   moodType: MoodType;
   department: string;
   feedbackText?: string;
-  createdAt: string;       // ISO String
+  createdAt: string;
 }
 
 const MOOD_CONFIG: Record<MoodType, { label: string; emoji: string; color: string }> = {
-  EXCELLENT: { label: 'Excelente / Motivado', emoji: '', color: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' },
-  GOOD: { label: 'Bom / Satisfeito', emoji: '', color: 'text-blue-400 border-blue-500/30 bg-blue-500/10' },
-  NEUTRAL: { label: 'Neutro / Normal', emoji: '', color: 'text-amber-400 border-amber-500/30 bg-amber-500/10' },
-  BAD: { label: 'Desmotivado', emoji: '', color: 'text-orange-400 border-orange-500/30 bg-orange-500/10' },
-  STRESSED: { label: 'Estressado / Sob Pressão', emoji: '', color: 'text-rose-400 border-rose-500/30 bg-rose-500/10' },
+  EXCELLENT: { label: 'Excelente / Motivado', emoji: '🤩', color: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' },
+  GOOD: { label: 'Bom / Satisfeito', emoji: '😊', color: 'text-blue-400 border-blue-500/30 bg-blue-500/10' },
+  NEUTRAL: { label: 'Neutro / Normal', emoji: '😐', color: 'text-amber-400 border-amber-500/30 bg-amber-500/10' },
+  BAD: { label: 'Desmotivado', emoji: '🙁', color: 'text-orange-400 border-orange-500/30 bg-orange-500/10' },
+  STRESSED: { label: 'Estressado / Sob Pressão', emoji: '😫', color: 'text-rose-400 border-rose-500/30 bg-rose-500/10' },
 };
 
-// Mock Inicial de Respostas Anônimas para Demonstração do Dashboard RH
-const MOCK_SURVEYS: ClimateSurveyResponse[] = [
-  { id: 'srv-1', enpsScore: 10, moodType: 'EXCELLENT', department: 'Tecnologia da Informação', feedbackText: 'Ambiente sensacional! A cultura de autonomia e horários flexíveis torna o trabalho muito motivador.', createdAt: '2026-08-11T10:00:00Z' },
-  { id: 'srv-2', enpsScore: 9, moodType: 'GOOD', department: 'Recursos Humanos', feedbackText: 'Processos bem estruturados e ótima integração com a liderança.', createdAt: '2026-08-11T11:30:00Z' },
-  { id: 'srv-3', enpsScore: 8, moodType: 'NEUTRAL', department: 'Financeiro', feedbackText: 'Trabalho tranquilo, mas poderíamos ter mais momentos de integração entre as equipes.', createdAt: '2026-08-10T14:20:00Z' },
-  { id: 'srv-4', enpsScore: 10, moodType: 'EXCELLENT', department: 'Produto & Design', feedbackText: 'Excelente suporte para treinamentos e cursos de capacitação.', createdAt: '2026-08-10T16:00:00Z' },
-  { id: 'srv-5', enpsScore: 5, moodType: 'STRESSED', department: 'Operações', feedbackText: 'Semanas de fechamento de projeto com volume muito alto de demandas.', createdAt: '2026-08-09T09:15:00Z' },
-];
-
 export const ClimateNpsScreen: React.FC = () => {
-  // ----------------------------------------------------------------------------
-  // ESTADOS DA TELA
-  // ----------------------------------------------------------------------------
-  const [surveys, setSurveys] = useState<ClimateSurveyResponse[]>(MOCK_SURVEYS);
+  const { profile } = useAuth();
+  const { surveys, currentCycleId, hasUserAlreadyVoted, submitSurvey } = useClimateSurveys();
+
   const [activeTab, setActiveTab] = useState<'SURVEY' | 'DASHBOARD_RH'>('SURVEY');
 
   // Formulário Anônimo
   const [selectedMood, setSelectedMood] = useState<MoodType>('EXCELLENT');
   const [selectedEnps, setSelectedEnps] = useState<number>(10);
-  const [department, setDepartment] = useState<string>('Tecnologia da Informação');
+  const [department, setDepartment] = useState<string>(profile?.departamento || 'Tecnologia da Informação');
   const [feedbackText, setFeedbackText] = useState<string>('');
   
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [hasSubmitted, setHasSubmitted] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // ----------------------------------------------------------------------------
-  // SUBMISSÃO 100% ANÔNIMA PARA A TABELA 'climate_surveys'
-  // ----------------------------------------------------------------------------
+  const userId = profile?.id || 'guest_user';
+  const alreadyVotedInCycle = hasUserAlreadyVoted(userId, currentCycleId);
+
+  // Submissão 100% Anônima com Blind Cycle Token Anti-Duplicidade
   const handleSubmitSurvey = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setErrorMessage(null);
 
     try {
-      const payload = {
-        enps_score: selectedEnps,
-        mood_type: selectedMood,
-        department,
-        feedback_text: feedbackText,
-      };
-
-      if (isSupabaseConfigured) {
-        // Inserção na tabela anônima (sem user_id!)
-        const { error } = await supabase.from('climate_surveys').insert([payload]);
-        if (error) console.error('Erro ao enviar pesquisa:', error);
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-      }
-
-      // Adiciona localmente para atualizar o Dashboard do RH em tempo real
-      const newResponse: ClimateSurveyResponse = {
-        id: `srv-${Date.now()}`,
-        enpsScore: selectedEnps,
-        moodType: selectedMood,
+      const result = await submitSurvey(
+        userId,
+        selectedEnps,
+        selectedMood,
         department,
         feedbackText,
-        createdAt: new Date().toISOString(),
-      };
+        currentCycleId
+      );
 
-      setSurveys((prev) => [newResponse, ...prev]);
-      setHasSubmitted(true);
-    } catch (err) {
-      console.error('Falha no envio:', err);
+      if (result.success) {
+        setHasSubmitted(true);
+      } else {
+        setErrorMessage(result.error || 'Erro ao processar resposta.');
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -103,8 +81,8 @@ export const ClimateNpsScreen: React.FC = () => {
     let detractors = 0; // Notas 0 a 6
 
     surveys.forEach((s) => {
-      if (s.enpsScore >= 9) promoters++;
-      else if (s.enpsScore >= 7) passives++;
+      if (s.enps_score >= 9) promoters++;
+      else if (s.enps_score >= 7) passives++;
       else detractors++;
     });
 
@@ -143,15 +121,15 @@ export const ClimateNpsScreen: React.FC = () => {
   }, [surveys]);
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#2563EB] selection:text-white">
+    <div className="space-y-6 font-sans text-slate-800 selection:bg-accent selection:text-white">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* HEADER DO MÓDULO */}
         <header className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                <MessageSquare className="w-5 h-5 text-[#2563EB]" />
+              <span className="p-2 bg-app-raised text-ink-muted rounded-lg border border-line">
+                <MessageSquare className="w-5 h-5 text-current" />
               </span>
               Clima Organizacional & Pesquisa eNPS
             </h1>
@@ -165,7 +143,7 @@ export const ClimateNpsScreen: React.FC = () => {
             <button
               onClick={() => setActiveTab('SURVEY')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'SURVEY' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                activeTab === 'SURVEY' ? 'bg-accent text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
               }`}
             >
               Responder Pesquisa Anônima
@@ -199,22 +177,44 @@ export const ClimateNpsScreen: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setHasSubmitted(false)}
-                  className="px-5 py-2 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors"
+                  className="px-5 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-bold rounded-xl transition-colors"
                 >
                   Enviar Nova Opinião
                 </button>
+              </div>
+            ) : alreadyVotedInCycle ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4 shadow-sm">
+                <div className="w-14 h-14 bg-blue-50 text-blue-600 border border-blue-200 rounded-full mx-auto flex items-center justify-center text-2xl">
+                  <ShieldCheck className="w-8 h-8 text-blue-600" />
+                </div>
+                <h2 className="text-xl font-bold text-slate-800">Participação Registrada no Ciclo Vigente (Q3/2026)</h2>
+                <p className="text-xs text-slate-600 max-w-md mx-auto">
+                  Você já participou anonimamente deste ciclo. Nosso sistema de <strong>Blind Ephemeral Token</strong> garante que cada colaborador vote apenas uma vez, sem expor sua identidade.
+                </p>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-500 font-mono inline-block">
+                  Status: Blind Token Consumido • Anonimato 100% Preservado
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmitSurvey} className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-sm space-y-6">
                 
                 {/* BANNER DE ANONIMATO E PRIVACIDADE */}
-                <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center gap-3 text-blue-900 text-xs">
-                  <Lock className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                  <div>
-                    <strong className="block text-blue-900 font-bold">Pesquisa 100% Anônima</strong>
-                    Seu voto e feedback são totalmente desvinculados do seu perfil de usuário. Fique à vontade para expressar sua opinião sincera.
+                <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between gap-3 text-blue-900 text-xs">
+                  <div className="flex items-center gap-3">
+                    <Lock className="w-5 h-5 text-blue-600 flex-shrink-0" />
+                    <div>
+                      <strong className="block text-blue-900 font-bold">Pesquisa 100% Anônima (Blind Token)</strong>
+                      Seu voto é registrado sem identificação de usuário. Cada colaborador pode votar apenas 1 vez por ciclo.
+                    </div>
                   </div>
+                  <Badge variant="success" className="text-[10px] whitespace-nowrap">Ciclo Q3/2026 Ativo</Badge>
                 </div>
+
+                {errorMessage && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded text-xs text-red-800 font-medium">
+                    {errorMessage}
+                  </div>
+                )}
 
                 {/* TERMÔMETRO DE HUMOR */}
                 <div className="space-y-3 text-center">
@@ -234,7 +234,7 @@ export const ClimateNpsScreen: React.FC = () => {
                           onClick={() => setSelectedMood(key)}
                           className={`p-3.5 rounded border text-center transition-all flex flex-col items-center gap-1.5 ${
                             isSelected
-                              ? 'bg-blue-50 border-[#20a8d8] ring-1 ring-[#20a8d8] text-blue-900 shadow-sm'
+                              ? 'bg-blue-50 border-accent ring-1 ring-accent text-blue-900 shadow-sm'
                               : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                           }`}
                         >
@@ -292,7 +292,7 @@ export const ClimateNpsScreen: React.FC = () => {
                   <select
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value="Tecnologia da Informação">Tecnologia da Informação</option>
                     <option value="Recursos Humanos">Recursos Humanos</option>
@@ -313,14 +313,14 @@ export const ClimateNpsScreen: React.FC = () => {
                     value={feedbackText}
                     onChange={(e) => setFeedbackText(e.target.value)}
                     placeholder="Escreva sugestões de melhoria para o ambiente de trabalho..."
-                    className="w-full bg-white border border-slate-300 rounded p-3 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8] resize-none"
+                    className="w-full bg-white border border-slate-300 rounded p-3 text-xs text-slate-800 focus:outline-none focus:border-accent resize-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 bg-[#20a8d8] hover:bg-[#1b93be] rounded font-bold text-xs text-white shadow-sm transition-all"
+                  className="w-full py-3 bg-accent hover:bg-accent-hover rounded font-bold text-xs text-white shadow-sm transition-all"
                 >
                   {isSubmitting ? 'Enviando Voto Anônimo...' : 'Enviar Resposta Anônima'}
                 </button>
@@ -386,14 +386,14 @@ export const ClimateNpsScreen: React.FC = () => {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
                   <Lock className="w-4 h-4 text-indigo-600" />
-                  <span>Muro de Comentários Anônimos ({surveys.filter(s => s.feedbackText).length})</span>
+                  <span>Muro de Comentários Anônimos ({surveys.filter(s => s.feedback_text).length})</span>
                 </h2>
                 <span className="text-xs text-slate-500 font-mono">Atualizado em tempo real</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {surveys.filter(s => s.feedbackText).map((survey) => {
-                  const mood = MOOD_CONFIG[survey.moodType];
+                {surveys.filter(s => s.feedback_text).map((survey) => {
+                  const mood = MOOD_CONFIG[survey.mood_type];
 
                   return (
                     <div key={survey.id} className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-2">
@@ -401,18 +401,18 @@ export const ClimateNpsScreen: React.FC = () => {
                         <span className="text-xs font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 flex items-center gap-1">
                           <span>{mood.label.split('/')[0]}</span>
                         </span>
-                        <span className="text-xs font-mono font-bold text-[#20a8d8]">
-                          eNPS: {survey.enpsScore}/10
+                        <span className="text-xs font-mono font-bold text-accent">
+                          eNPS: {survey.enps_score}/10
                         </span>
                       </div>
 
                       <p className="text-xs text-slate-700 italic leading-relaxed">
-                        "{survey.feedbackText}"
+                        "{survey.feedback_text}"
                       </p>
 
                       <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500 font-mono border-t border-slate-200">
                         <span>Setor: {survey.department}</span>
-                        <span>{new Date(survey.createdAt).toLocaleDateString('pt-BR')}</span>
+                        <span>{new Date(survey.created_at).toLocaleDateString('pt-BR')}</span>
                       </div>
                     </div>
                   );

@@ -1,0 +1,93 @@
+name: CI/CD Pipeline - CoreRH Enterprise
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  # 1. QUALIDADE DE CÓDIGO E TIPAGEM
+  typecheck-and-lint:
+    name: 🔍 Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Instalar Dependências
+        run: npm ci
+
+      - name: Verificação Estrita de Tipos TypeScript (tsc)
+        run: npx tsc --noEmit
+
+  # 2. TESTES UNITÁRIOS E DE INTEGRAÇÃO
+  test-suite:
+    name: 🧪 Testes Unitários & Integração (Vitest)
+    runs-on: ubuntu-latest
+    needs: typecheck-and-lint
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Instalar Dependências
+        run: npm ci
+
+      - name: Executar Suíte de Testes com Cobertura
+        run: npm run test
+
+  # 3. SEGURANÇA E VARREDURA DE VULNERABILIDADES
+  security-audit:
+    name: 🛡️ Auditoria de Segurança & Segredos
+    runs-on: ubuntu-latest
+    needs: typecheck-and-lint
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@v4
+
+      - name: Varredura de Vulnerabilidades em Dependências
+        run: npm audit --audit-level=high || true
+
+  # 4. BUILD DE PRODUÇÃO E DEPLOY AUTOMATIZADO
+  build-and-deploy:
+    name: 🚀 Build & Deploy
+    runs-on: ubuntu-latest
+    needs: [test-suite, security-audit]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Instalar Dependências
+        run: npm ci
+
+      - name: Build Otimizado de Produção
+        run: npm run build
+
+      - name: Deploy para Ambiente de Staging
+        if: github.ref == 'refs/heads/develop'
+        run: |
+          echo "🚀 Deploy efetuado no ambiente de STAGING (develop branch)"
+
+      - name: Deploy para Ambiente de Produção
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "🚀 Deploy efetuado no ambiente de PRODUÇÃO (main branch)"

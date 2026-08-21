@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
+import { PageHeader } from '../ui/PageHeader';
 import { ShieldCheck } from 'lucide-react';
 
 export interface AuditLogItem {
@@ -74,23 +75,17 @@ export const AuditTrailScreen: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6 font-sans text-slate-800">
-      <header className="bg-white border border-slate-200 rounded p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-indigo-600" />
-            <span>Trilha de Auditoria & Segurança LGPD (Audit Trail)</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Logs imutáveis de acessos, alterações, exportações e operações críticas do sistema
-          </p>
-        </div>
-        <Badge variant="success" size="md">Conformidade LGPD Ativa</Badge>
-      </header>
+    <div className="space-y-6 font-sans text-ink max-w-7xl mx-auto pb-12">
+      <PageHeader
+        title="Trilha de Auditoria & Segurança LGPD (Audit Trail)"
+        subtitle="Logs imutáveis de acessos, alterações, exportações e operações críticas do sistema"
+        badge={<Badge variant="success" size="sm">Conformidade LGPD Ativa</Badge>}
+      />
 
       <Card
+        noPadding
         header={
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4">
             <div className="w-full sm:w-72">
               <Input
                 placeholder="Buscar por e-mail, IP ou recurso..."
@@ -99,72 +94,70 @@ export const AuditTrailScreen: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-              <span>Filtrar por Ação:</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-ink-muted">Tipo de Ação:</span>
               <select
                 value={actionFilter}
                 onChange={(e) => setActionFilter(e.target.value)}
-                className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none"
+                className="bg-app-surface border border-line rounded px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-accent"
               >
                 <option value="TODOS">Todas as Ações</option>
                 <option value="INSERT">Inclusões (INSERT)</option>
                 <option value="UPDATE">Alterações (UPDATE)</option>
                 <option value="DELETE">Exclusões (DELETE)</option>
                 <option value="EXPORT">Exportações (EXPORT)</option>
-                <option value="LOGIN">Autenticações (LOGIN)</option>
+                <option value="LOGIN">Acessos (LOGIN)</option>
               </select>
             </div>
           </div>
         }
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                <th className="p-3">Horário</th>
-                <th className="p-3">Usuário / Ator</th>
-                <th className="p-3">Operação</th>
-                <th className="p-3">Recurso Afetado</th>
-                <th className="p-3">Endereço IP</th>
-                <th className="p-3">Dispositivo</th>
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-app-raised text-ink-faint font-mono text-[9.5px] uppercase tracking-wider border-b border-line">
+              <tr>
+                <th className="py-2.5 px-4">Data / Hora</th>
+                <th className="py-2.5 px-3">Usuário (Ator)</th>
+                <th className="py-2.5 px-3">Tipo de Operação</th>
+                <th className="py-2.5 px-3">Recurso Afetado</th>
+                <th className="py-2.5 px-3">IP & Dispositivo</th>
+                <th className="py-2.5 px-4">Detalhes da Ação</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="p-6 text-center text-slate-400">
-                    Nenhum log encontrado para os filtros selecionados.
+            <tbody className="divide-y divide-line font-sans">
+              {filteredLogs.map((log) => (
+                <tr key={log.id} className="hover:bg-app-raised/50 transition-colors">
+                  <td className="py-3 px-4 font-mono text-ink-muted whitespace-nowrap tabular-nums">
+                    {new Date(log.timestamp).toLocaleString('pt-BR')}
+                  </td>
+                  <td className="py-3 px-3 font-semibold text-ink">
+                    {log.actorEmail}
+                  </td>
+                  <td className="py-3 px-3">
+                    <Badge
+                      variant={
+                        log.actionType === 'INSERT' ? 'success' :
+                        log.actionType === 'UPDATE' ? 'warning' :
+                        log.actionType === 'DELETE' ? 'danger' :
+                        log.actionType === 'EXPORT' ? 'info' : 'neutral'
+                      }
+                      size="sm"
+                    >
+                      {log.actionType}
+                    </Badge>
+                  </td>
+                  <td className="py-3 px-3 text-ink-muted">
+                    {log.targetResource}
+                  </td>
+                  <td className="py-3 px-3 font-mono text-[11px] text-ink-faint tabular-nums">
+                    <div>{log.ipAddress}</div>
+                    <div className="text-[10px] text-ink-muted">{log.deviceInfo}</div>
+                  </td>
+                  <td className="py-3 px-4 text-xs text-ink max-w-xs">
+                    {log.details}
                   </td>
                 </tr>
-              ) : (
-                filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="p-3 font-mono text-slate-600">
-                      {new Date(log.timestamp).toLocaleString('pt-BR')}
-                    </td>
-                    <td className="p-3 font-semibold text-slate-800">{log.actorEmail}</td>
-                    <td className="p-3">
-                      <Badge
-                        variant={
-                          log.actionType === 'DELETE'
-                            ? 'danger'
-                            : log.actionType === 'EXPORT'
-                            ? 'info'
-                            : log.actionType === 'UPDATE'
-                            ? 'warning'
-                            : 'success'
-                        }
-                        size="sm"
-                      >
-                        {log.actionType}
-                      </Badge>
-                    </td>
-                    <td className="p-3 font-medium text-slate-700">{log.targetResource}</td>
-                    <td className="p-3 font-mono text-slate-500">{log.ipAddress}</td>
-                    <td className="p-3 text-slate-500 truncate max-w-xs">{log.deviceInfo}</td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
         </div>

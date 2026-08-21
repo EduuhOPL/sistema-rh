@@ -4,13 +4,59 @@
 
 @layer base {
   body {
-    @apply bg-slate-100 text-slate-900 antialiased selection:bg-blue-600 selection:text-white font-sans;
+    @apply bg-app-bg text-ink antialiased selection:bg-accent selection:text-white font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   table, .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Custom Scrollbar Universal */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C2CBDB;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A4B0C4;
+}
+
+/* Modos Especiais de Acessibilidade (WCAG 2.1) */
+html.high-contrast {
+  filter: contrast(135%);
+}
+
+html.high-contrast body {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+html.high-contrast .bg-app-surface,
+html.high-contrast .bg-app-raised,
+html.high-contrast .bg-app-bg {
+  background-color: #0d0d0d !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+}
+
+/* Escalas de Fonte */
+html.text-scale-large {
+  font-size: 110%;
+}
+
+html.text-scale-xlarge {
+  font-size: 125%;
 }
 
 @keyframes fadeIn {
@@ -25,5 +71,5 @@
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

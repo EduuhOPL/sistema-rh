@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Check } from 'lucide-react';
+import { PageHeader, Card, Button, Badge } from './ui';
 
 export interface PendingCandidate {
   id: string;
@@ -56,164 +57,148 @@ export const OnboardingValidationScreen: React.FC = () => {
     setCandidates((prev) =>
       prev.map((c) => (c.id === id ? { ...c, status: 'APPROVED' } : c))
     );
-    setToast(`Admissão de ${selectedCandidate?.fullName} APROVADA e perfil ativado no sistema!`);
+    setToast(`Admissão de ${selectedCandidate?.fullName} aprovada e perfil ativado no sistema!`);
     setTimeout(() => setToast(null), 4000);
   };
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#20a8d8] selection:text-white">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6 font-sans text-ink pb-12 max-w-7xl mx-auto">
+      {/* HEADER DA MESA DE VALIDAÇÃO */}
+      <PageHeader
+        title="Mesa de Validação de Documentos do RH"
+        subtitle="Conferência dos documentos enviados pelos candidatos e aprovação das admissões"
+        badge={<Badge variant="info" size="sm">OCR & Admissão Digital</Badge>}
+      />
 
-        {/* HEADER DA MESA DE VALIDAÇÃO */}
-        <header className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex items-center justify-between gap-6">
-          <div>
-            <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                <Search className="w-5 h-5 text-[#2563EB]" />
-              </span>
-              Mesa de Validação de Documentos do RH
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Conferência dos documentos enviados pelos candidatos e aprovação das admissões.
-            </p>
-          </div>
-        </header>
-
-        {/* TOAST DE FEEDBACK */}
-        {toast && (
-          <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-semibold shadow-sm flex justify-between">
-            <span>{toast}</span>
-            <button onClick={() => setToast(null)}>✕</button>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-          {/* LISTA DE CANDIDATOS PENDENTES DE ADMISSÃO */}
-          <div className="bg-white border border-slate-200 rounded p-4 space-y-3 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-2">
-              Fila de Admissões ({candidates.filter(c => c.status === 'PENDING_VALIDATION').length})
-            </h2>
-
-            {candidates.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setSelectedCandidate(c)}
-                className={`w-full text-left p-4 rounded border transition-all ${
-                  selectedCandidate?.id === c.id
-                    ? 'bg-blue-50/60 border-[#20a8d8] shadow-sm ring-1 ring-[#20a8d8]'
-                    : 'bg-white border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex justify-between items-start">
-                  <h3 className="font-bold text-slate-800 text-sm">{c.fullName}</h3>
-                  <span className="text-[10px] font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    OCR {c.ocrConfidence}%
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">{c.cargo}</p>
-                <span className="inline-block mt-2 text-[11px] font-mono text-[#20a8d8] font-bold">
-                  CPF: {c.cpf}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* COMPARAÇÃO LADO A LADO */}
-          {selectedCandidate && (
-            <div className="lg:col-span-2 bg-white border border-slate-200 rounded p-6 shadow-sm space-y-6">
-              
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                <div>
-                  <h2 className="text-base font-bold text-slate-800">{selectedCandidate.fullName}</h2>
-                  <p className="text-xs text-slate-500">
-                    Cargo: {selectedCandidate.cargo} • {selectedCandidate.departamento}
-                  </p>
-                </div>
-
-                <span className={`text-xs font-bold px-2.5 py-0.5 rounded ${
-                  selectedCandidate.status === 'APPROVED'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}>
-                  {selectedCandidate.status === 'APPROVED' ? 'Admissão Aprovada' : 'Aguardando Validação'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* Lado Esquerdo: Imagem do Documento Lido */}
-                <div className="space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-                    Documento Enviado pelo Candidato
-                  </span>
-                  <div className="bg-slate-50 p-2 rounded border border-slate-200 h-64 flex items-center justify-center overflow-hidden">
-                    <img
-                      src={selectedCandidate.docUrl}
-                      alt="Documento do Candidato"
-                      className="w-full h-full object-cover rounded"
-                    />
-                  </div>
-                </div>
-
-                {/* Lado Direito: Dados Extraídos pelo OCR */}
-                <div className="space-y-3 bg-slate-50 p-4 rounded border border-slate-200">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#20a8d8]">
-                      Dados Extraídos via OCR
-                    </span>
-                    <span className="text-[11px] font-mono text-emerald-700 font-bold">
-                      Confiança: {selectedCandidate.ocrConfidence}%
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div>
-                      <span className="text-slate-500 block">Nome Completo:</span>
-                      <span className="font-bold text-slate-800 text-sm">{selectedCandidate.fullName}</span>
-                    </div>
-
-                    <div>
-                      <span className="text-slate-500 block">CPF:</span>
-                      <span className="font-mono font-bold text-[#20a8d8]">{selectedCandidate.cpf}</span>
-                    </div>
-
-                    <div>
-                      <span className="text-slate-500 block">Data de Nascimento:</span>
-                      <span className="font-mono text-slate-800">{selectedCandidate.birthDate}</span>
-                    </div>
-
-                    <div>
-                      <span className="text-slate-500 block">Número do RG:</span>
-                      <span className="font-mono text-slate-800">{selectedCandidate.rgNumber}</span>
-                    </div>
-
-                    <div>
-                      <span className="text-slate-500 block">Filiação / Nome da Mãe:</span>
-                      <span className="text-slate-800">{selectedCandidate.motherName}</span>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Botões de Ação do RH */}
-              {selectedCandidate.status === 'PENDING_VALIDATION' && (
-                <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
-                  <button
-                    onClick={() => handleApproveCandidate(selectedCandidate.id)}
-                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all flex items-center gap-2"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>Confirmar Dados e Aprovar Admissão</span>
-                  </button>
-                </div>
-              )}
-
-            </div>
-          )}
-
+      {/* TOAST DE FEEDBACK */}
+      {toast && (
+        <div className="p-4 bg-ok-soft border border-ok/20 text-ok rounded-xl text-xs font-semibold shadow-sm flex justify-between">
+          <span>{toast}</span>
+          <button onClick={() => setToast(null)}>✕</button>
         </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        {/* LISTA DE CANDIDATOS PENDENTES DE ADMISSÃO */}
+        <Card className="p-4 space-y-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted px-2">
+            Fila de Admissões ({candidates.filter(c => c.status === 'PENDING_VALIDATION').length})
+          </h2>
+
+          {candidates.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setSelectedCandidate(c)}
+              className={`w-full text-left p-4 rounded-xl border transition-all ${
+                selectedCandidate?.id === c.id
+                  ? 'bg-accent-soft border-accent shadow-sm ring-1 ring-accent'
+                  : 'bg-app-surface border-line hover:bg-app-raised'
+              }`}
+            >
+              <div className="flex justify-between items-start">
+                <h3 className="font-bold text-ink text-xs">{c.fullName}</h3>
+                <span className="text-[10px] font-mono font-bold text-ok bg-ok-soft px-1.5 py-0.5 rounded border border-ok/20 tabular-nums">
+                  OCR {c.ocrConfidence}%
+                </span>
+              </div>
+              <p className="text-[11px] text-ink-muted mt-0.5">{c.cargo}</p>
+              <span className="inline-block mt-2 text-[11px] font-mono text-accent font-bold tabular-nums">
+                CPF: {c.cpf}
+              </span>
+            </button>
+          ))}
+        </Card>
+
+        {/* COMPARAÇÃO LADO A LADO */}
+        {selectedCandidate && (
+          <Card className="lg:col-span-2 p-6 space-y-6">
+            <div className="flex items-center justify-between pb-4 border-b border-line">
+              <div>
+                <h2 className="text-sm font-bold text-ink">{selectedCandidate.fullName}</h2>
+                <p className="text-xs text-ink-muted">
+                  Cargo: {selectedCandidate.cargo} • {selectedCandidate.departamento}
+                </p>
+              </div>
+
+              <Badge
+                variant={selectedCandidate.status === 'APPROVED' ? 'success' : 'warning'}
+                size="sm"
+              >
+                {selectedCandidate.status === 'APPROVED' ? 'Admissão Aprovada' : 'Aguardando Validação'}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Lado Esquerdo: Imagem do Documento Lido */}
+              <div className="space-y-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
+                  Documento Enviado pelo Candidato
+                </span>
+                <div className="bg-app-raised p-2 rounded-xl border border-line h-64 flex items-center justify-center overflow-hidden">
+                  <img
+                    src={selectedCandidate.docUrl}
+                    alt="Documento do Candidato"
+                    className="w-full h-full object-cover rounded"
+                  />
+                </div>
+              </div>
+
+              {/* Lado Direito: Dados Extraídos pelo OCR */}
+              <div className="space-y-3 bg-app-raised p-4 rounded-xl border border-line">
+                <div className="flex justify-between items-center pb-2 border-b border-line">
+                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
+                    Dados Extraídos via OCR
+                  </span>
+                  <span className="text-[11px] font-mono text-ok font-bold tabular-nums">
+                    Confiança: {selectedCandidate.ocrConfidence}%
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div>
+                    <span className="text-ink-muted block">Nome Completo:</span>
+                    <span className="font-bold text-ink text-xs">{selectedCandidate.fullName}</span>
+                  </div>
+
+                  <div>
+                    <span className="text-ink-muted block">CPF:</span>
+                    <span className="font-mono font-bold text-accent tabular-nums">{selectedCandidate.cpf}</span>
+                  </div>
+
+                  <div>
+                    <span className="text-ink-muted block">Data de Nascimento:</span>
+                    <span className="font-mono text-ink tabular-nums">{selectedCandidate.birthDate}</span>
+                  </div>
+
+                  <div>
+                    <span className="text-ink-muted block">Número do RG:</span>
+                    <span className="font-mono text-ink tabular-nums">{selectedCandidate.rgNumber}</span>
+                  </div>
+
+                  <div>
+                    <span className="text-ink-muted block">Filiação / Nome da Mãe:</span>
+                    <span className="text-ink">{selectedCandidate.motherName}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Botões de Ação do RH */}
+            {selectedCandidate.status === 'PENDING_VALIDATION' && (
+              <div className="pt-4 border-t border-line flex justify-end gap-3">
+                <Button
+                  variant="success"
+                  size="md"
+                  onClick={() => handleApproveCandidate(selectedCandidate.id)}
+                  leftIcon={<Check className="w-4 h-4" />}
+                >
+                  Confirmar Dados e Aprovar Admissão
+                </Button>
+              </div>
+            )}
+          </Card>
+        )}
 
       </div>
     </div>

@@ -13,11 +13,20 @@ export interface QuizQuestion {
   correctOptionIndex: number;
 }
 
+export interface XAPIStatement {
+  timestamp: string;
+  actor: string;
+  verb: 'experienced' | 'attempted' | 'answered' | 'passed' | 'failed' | 'completed';
+  objectName: string;
+  result?: { score?: number; success?: boolean; completion?: boolean };
+}
+
 export interface TrainingModule {
   id: string;
   title: string;
   videoUrl?: string;
   pdfUrl?: string;
+  scormPackageUrl?: string; // Suporte a pacotes SCORM 1.2 / 2004
   quiz?: QuizQuestion[];
 }
 
@@ -27,6 +36,8 @@ export interface TrainingTrack {
   description: string;
   category: string;
   workloadHours: number;
+  isScormCompatible?: boolean;
+  targetCompetencies?: string[]; // Ex: ["Segurança da Informação", "LGPD", "Liderança"]
   modules: TrainingModule[];
 }
 
@@ -51,7 +62,7 @@ const INITIAL_TRAININGS: TrainingTrack[] = [
       {
         id: 'mod-1',
         title: 'Módulo 1: Cultura, Visão e Valores da Empresa',
-        videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        videoUrl: 'https://www.youtube.com/embed/L_LUpnjgPso',
         pdfUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
         quiz: [
           {
@@ -69,7 +80,7 @@ const INITIAL_TRAININGS: TrainingTrack[] = [
       {
         id: 'mod-2',
         title: 'Módulo 2: Segurança da Informação & Proteção de Dados (LGPD)',
-        videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        videoUrl: 'https://www.youtube.com/embed/inWWhr5tnEA',
         pdfUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
         quiz: [
           {
@@ -96,7 +107,7 @@ const INITIAL_TRAININGS: TrainingTrack[] = [
       {
         id: 'mod-3',
         title: 'Módulo 1: Comunicação Não-Violenta e Feedbacks',
-        videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+        videoUrl: 'https://www.youtube.com/embed/H14bBuluwB8',
       },
     ],
   },
@@ -110,7 +121,7 @@ export const LMSTrainingScreen: React.FC = () => {
   // ESTADOS DA TELA
   // ----------------------------------------------------------------------------
   const [trainings, setTrainings] = useState<TrainingTrack[]>(INITIAL_TRAININGS);
-  const [activeTab, setActiveTab] = useState<'LEARNER' | 'RH_ADMIN'>('LEARNER');
+  const [activeTab, setActiveTab] = useState<'LEARNER' | 'COMPETENCIAS' | 'RH_ADMIN'>('LEARNER');
 
   // Cursos selecionado pelo Colaborador
   const [selectedTraining, setSelectedTraining] = useState<TrainingTrack | null>(INITIAL_TRAININGS[0]);
@@ -144,7 +155,7 @@ export const LMSTrainingScreen: React.FC = () => {
     description: '',
     category: 'Onboarding',
     workloadHours: 4,
-    videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    videoUrl: 'https://www.youtube.com/embed/inWWhr5tnEA',
   });
 
   // ----------------------------------------------------------------------------
@@ -212,24 +223,59 @@ export const LMSTrainingScreen: React.FC = () => {
     setSelectedTraining(createdTrack);
   };
 
+  const [xapiStatements, setXapiStatements] = useState<XAPIStatement[]>([
+    {
+      timestamp: '2026-08-21 09:00:15',
+      actor: profile?.fullName || 'Eduardo Souza',
+      verb: 'experienced',
+      objectName: 'Pacote SCORM: Segurança da Informação & LGPD 2026',
+    },
+    {
+      timestamp: '2026-08-21 09:05:40',
+      actor: profile?.fullName || 'Eduardo Souza',
+      verb: 'answered',
+      objectName: 'Quiz Interativo SCORM - Questão 1 (Phishing)',
+      result: { score: 100, success: true },
+    },
+    {
+      timestamp: '2026-08-21 09:10:02',
+      actor: profile?.fullName || 'Eduardo Souza',
+      verb: 'passed',
+      objectName: 'Módulo 2: Segurança & LGPD',
+      result: { score: 100, completion: true },
+    },
+  ]);
+
+  // Disparo de evento xAPI
+  const emitXAPIStatement = (verb: 'experienced' | 'attempted' | 'answered' | 'passed' | 'completed', objName: string) => {
+    const statement: XAPIStatement = {
+      timestamp: new Date().toLocaleTimeString(),
+      actor: profile?.fullName || 'Colaborador',
+      verb,
+      objectName: objName,
+      result: { completion: true, success: true, score: 100 },
+    };
+    setXapiStatements((prev) => [statement, ...prev]);
+  };
+
   // ----------------------------------------------------------------------------
   // RENDERIZAÇÃO DA TELA
   // ----------------------------------------------------------------------------
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#20a8d8] selection:text-white">
+    <div className="space-y-6 font-sans text-slate-800 selection:bg-accent selection:text-white">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* HEADER DO LMS */}
         <header className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                <GraduationCap className="w-5 h-5 text-[#2563EB]" />
+              <span className="p-2 bg-app-raised text-ink-muted rounded-lg border border-line">
+                <GraduationCap className="w-5 h-5 text-current" />
               </span>
-              Módulo de Treinamentos (LMS Interno)
+              Módulo de Treinamentos & LMS (SCORM / xAPI)
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Plataforma corporativa de capacitação contínua, testes de fixação e certificação digital.
+              Plataforma corporativa com suporte a SCORM 1.2/2004, eventos xAPI (Tin Can) e mapeamento por competências.
             </p>
           </div>
 
@@ -238,10 +284,19 @@ export const LMSTrainingScreen: React.FC = () => {
             <button
               onClick={() => setActiveTab('LEARNER')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'LEARNER' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                activeTab === 'LEARNER' ? 'bg-accent text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
               }`}
             >
               Meus Treinamentos
+            </button>
+
+            <button
+              onClick={() => setActiveTab('COMPETENCIAS')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'COMPETENCIAS' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
+              }`}
+            >
+              Relatório por Competências
             </button>
 
             {isRH && (
@@ -251,7 +306,7 @@ export const LMSTrainingScreen: React.FC = () => {
                   activeTab === 'RH_ADMIN' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
                 }`}
               >
-                Gestão do RH (Criar Cursos)
+                Gestão do RH
               </button>
             )}
           </div>
@@ -276,7 +331,7 @@ export const LMSTrainingScreen: React.FC = () => {
                   value={newTraining.title}
                   onChange={(e) => setNewTraining({ ...newTraining, title: e.target.value })}
                   placeholder="Ex: Treinamento em NR-10 e Segurança..."
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                 />
               </div>
 
@@ -287,7 +342,7 @@ export const LMSTrainingScreen: React.FC = () => {
                 <select
                   value={newTraining.category}
                   onChange={(e) => setNewTraining({ ...newTraining, category: e.target.value })}
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                 >
                   <option value="Onboarding">Onboarding / Integração</option>
                   <option value="Segurança">Segurança do Trabalho & NRs</option>
@@ -306,7 +361,7 @@ export const LMSTrainingScreen: React.FC = () => {
                   value={newTraining.description}
                   onChange={(e) => setNewTraining({ ...newTraining, description: e.target.value })}
                   placeholder="Descreva o objetivo do treinamento..."
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-accent"
                 />
               </div>
 
@@ -318,7 +373,7 @@ export const LMSTrainingScreen: React.FC = () => {
                   type="number"
                   value={newTraining.workloadHours}
                   onChange={(e) => setNewTraining({ ...newTraining, workloadHours: Number(e.target.value) })}
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-accent"
                 />
               </div>
 
@@ -331,7 +386,7 @@ export const LMSTrainingScreen: React.FC = () => {
                   value={newTraining.videoUrl}
                   onChange={(e) => setNewTraining({ ...newTraining, videoUrl: e.target.value })}
                   placeholder="https://www.youtube.com/embed/..."
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-accent"
                 />
               </div>
             </div>
@@ -372,12 +427,12 @@ export const LMSTrainingScreen: React.FC = () => {
                       }}
                       className={`p-4 rounded-xl border transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-blue-50/60 border-[#2563EB] ring-1 ring-[#2563EB] shadow-sm'
+                          ? 'bg-blue-50/60 border-accent ring-1 ring-accent shadow-sm'
                           : 'bg-white border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex justify-between items-start mb-2">
-                        <span className="text-[10px] font-bold text-[#20a8d8] bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                        <span className="text-[10px] font-bold text-accent bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                           {t.category}
                         </span>
                         <span className="text-[11px] text-slate-500 font-mono">{t.workloadHours}h carga</span>
@@ -390,14 +445,14 @@ export const LMSTrainingScreen: React.FC = () => {
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px] font-semibold">
                           <span className="text-slate-500">Progresso</span>
-                          <span className={prog.status === 'COMPLETED' ? 'text-emerald-600 font-mono font-bold' : 'text-[#20a8d8] font-mono font-bold'}>
+                          <span className={prog.status === 'COMPLETED' ? 'text-emerald-600 font-mono font-bold' : 'text-accent font-mono font-bold'}>
                             {prog.progressPercent}%
                           </span>
                         </div>
                         <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
                           <div
                             className={`h-full transition-all duration-500 ${
-                              prog.status === 'COMPLETED' ? 'bg-emerald-500' : 'bg-[#20a8d8]'
+                              prog.status === 'COMPLETED' ? 'bg-emerald-500' : 'bg-accent'
                             }`}
                             style={{ width: `${prog.progressPercent}%` }}
                           />
@@ -438,7 +493,7 @@ export const LMSTrainingScreen: React.FC = () => {
                     <h2 className="text-base font-bold text-slate-800">{selectedTraining.title}</h2>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Módulo {activeModuleIndex + 1} de {selectedTraining.modules.length}:{' '}
-                      <span className="text-[#20a8d8] font-bold">
+                      <span className="text-accent font-bold">
                         {selectedTraining.modules[activeModuleIndex]?.title}
                       </span>
                     </p>
@@ -455,7 +510,7 @@ export const LMSTrainingScreen: React.FC = () => {
                         }}
                         className={`w-7 h-7 rounded-lg text-xs font-mono font-bold transition-all ${
                           activeModuleIndex === idx
-                            ? 'bg-[#20a8d8] text-white shadow-sm'
+                            ? 'bg-accent text-white shadow-sm'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
                         }`}
                       >
@@ -525,7 +580,7 @@ export const LMSTrainingScreen: React.FC = () => {
                               key={optIdx}
                               className={`flex items-center gap-2.5 p-2.5 rounded border text-xs cursor-pointer transition-colors ${
                                 selectedAnswers[q.id] === optIdx
-                                  ? 'bg-blue-50 border-[#20a8d8] text-slate-800 font-semibold'
+                                  ? 'bg-blue-50 border-accent text-slate-800 font-semibold'
                                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                               }`}
                             >
@@ -534,7 +589,7 @@ export const LMSTrainingScreen: React.FC = () => {
                                 name={q.id}
                                 checked={selectedAnswers[q.id] === optIdx}
                                 onChange={() => setSelectedAnswers({ ...selectedAnswers, [q.id]: optIdx })}
-                                className="text-[#20a8d8] focus:ring-0"
+                                className="text-accent focus:ring-0"
                               />
                               <span>{opt}</span>
                             </label>
@@ -564,7 +619,7 @@ export const LMSTrainingScreen: React.FC = () => {
                     <div className="pt-2 flex justify-end">
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#2563EB] hover:bg-blue-700 shadow-sm transition-all"
+                        className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm transition-all"
                       >
                         Finalizar Teste de Fixação
                       </button>
@@ -572,15 +627,95 @@ export const LMSTrainingScreen: React.FC = () => {
                   </form>
                 )}
 
+                {/* PAINEL DE TELEMETRIA xAPI / SCORM */}
+                <div className="bg-slate-900 text-white p-4 rounded-xl space-y-3 text-xs">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span className="font-bold text-slate-300 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                      Telemetria de Eventos SCORM / xAPI (Tin Can)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => emitXAPIStatement('experienced', `${selectedTraining.title} - ${selectedTraining.modules[activeModuleIndex].title}`)}
+                      className="px-2.5 py-1 bg-accent hover:bg-accent-hover rounded text-[11px] font-bold text-white transition-colors"
+                    >
+                      + Simular Interação xAPI
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5 font-mono text-[11px] max-h-32 overflow-y-auto">
+                    {xapiStatements.map((stmt, idx) => (
+                      <div key={idx} className="flex justify-between text-slate-400 bg-slate-800/60 p-1.5 rounded">
+                        <span>[{stmt.timestamp}] <strong>{stmt.actor}</strong> {stmt.verb} <em>"{stmt.objectName}"</em></span>
+                        <span className="text-emerald-400 font-bold">{stmt.result?.success ? '✓ 100%' : 'SENT'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
               </div>
             )}
 
           </div>
         )}
 
+        {/* ABA: RELATÓRIO DE DESENVOLVIMENTO POR COMPETÊNCIAS */}
+        {activeTab === 'COMPETENCIAS' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
+                <span className="text-[11px] font-bold text-slate-400 uppercase">Horas de Treinamento Acumuladas</span>
+                <p className="text-xl font-extrabold text-slate-800 font-mono mt-1">18 Horas</p>
+                <span className="text-[10px] text-emerald-600 font-bold mt-0.5 block">100% de conformidade com a meta anual</span>
+              </div>
+              <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
+                <span className="text-[11px] font-bold text-slate-400 uppercase">Competências Desenvolvidas</span>
+                <p className="text-xl font-extrabold text-purple-600 font-mono mt-1">6 Competências</p>
+                <span className="text-[10px] text-slate-500 mt-0.5 block">Mapeadas com a Matriz de Carreira</span>
+              </div>
+              <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
+                <span className="text-[11px] font-bold text-slate-400 uppercase">Acurácia Média nos Quizzes</span>
+                <p className="text-xl font-extrabold text-accent font-mono mt-1">94.5%</p>
+                <span className="text-[10px] text-slate-500 mt-0.5 block">Média de aprovação em primeira tentativa</span>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                Proficiência Adquirida por Competência Organizacional
+              </h3>
+
+              <div className="space-y-4">
+                {[
+                  { name: 'Segurança da Informação & LGPD', category: 'Compliance & Legal', hours: 6, score: 98, level: 4 },
+                  { name: 'Liderança Estratégica & Feedback', category: 'Liderança', hours: 8, score: 92, level: 4 },
+                  { name: 'Arquitetura e Engenharia de Software', category: 'Técnica', hours: 4, score: 95, level: 5 },
+                  { name: 'Cultura Organizacional & Ética', category: 'Geral', hours: 2, score: 100, level: 5 },
+                ].map((c, idx) => (
+                  <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <div>
+                        <strong className="text-slate-800">{c.name}</strong>
+                        <span className="text-slate-400 text-[11px] block">{c.category} • {c.hours} horas dedicadas</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-bold text-accent font-mono">{c.score}% Acurácia</span>
+                        <span className="text-[10px] text-slate-500 block">Nível de Proficiência: {c.level}/5</span>
+                      </div>
+                    </div>
+                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div className="bg-purple-600 h-2 rounded-full" style={{ width: `${c.score}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* MODAL DE EMISSÃO DE CERTIFICADO DIGITAL */}
         {viewingCertificate && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-2xl rounded-xl p-8 shadow-lg space-y-6 relative overflow-hidden text-slate-800">
               
               <div className="border-4 border-double border-amber-400 p-6 rounded-xl bg-slate-50 text-center space-y-4">
@@ -596,7 +731,7 @@ export const LMSTrainingScreen: React.FC = () => {
 
                 <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                   concluiu com êxito a Trilha de Capacitação Corporativa{' '}
-                  <strong className="text-[#2563EB]">"{viewingCertificate.trainingTitle}"</strong> com carga horária total de{' '}
+                  <strong className="text-accent">"{viewingCertificate.trainingTitle}"</strong> com carga horária total de{' '}
                   <strong className="text-slate-800 font-mono">{viewingCertificate.workload} horas</strong>.
                 </p>
 

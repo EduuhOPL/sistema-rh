@@ -1,0 +1,231 @@
+openapi: 3.0.3
+info:
+  title: CoreRH Enterprise API
+  description: >
+    API RESTful e de Microsserviços para o Sistema Integrado de RH e Ponto Eletrônico (REP-P).
+    Conforme as diretrizes da Portaria MTP nº 671/2021, eSocial, Lei 14.063/2020 e LGPD (Lei 13.709/2018).
+  version: 4.2.0
+  contact:
+    name: Suporte de Engenharia CoreRH
+    email: api-support@corerh.com.br
+
+servers:
+  - url: https://api.corerh.com.br/v1
+    description: Servidor de Produção Multi-Tenant
+  - url: https://staging-api.corerh.com.br/v1
+    description: Servidor de Staging / Homologação
+
+security:
+  - BearerAuth: []
+  - TenantHeader: []
+
+paths:
+  # ============================================================================
+  # 1. PONTO ELETRÔNICO (PORTARIA 671 / REP-P)
+  # ============================================================================
+  /ponto/punch:
+    post:
+      summary: Registro de Ponto Eletrônico REP-P
+      description: Grava uma batida de ponto com assinatura digital imutável SHA-256 e coordenadas GPS.
+      tags:
+        - Ponto Eletrônico
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PunchRequest'
+      responses:
+        '201':
+          description: Batida registrada e assinada digitalmente com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PunchResponse'
+        '400':
+          description: Dados inválidos ou erro de geolocalização.
+        '429':
+          description: Rate limit excedido (Debounce de 15 segundos ativo).
+
+  /ponto/timesheet/{userId}:
+    get:
+      summary: Consulta de Espelho de Ponto
+      description: Retorna o espelho de ponto consolidado do colaborador, horas trabalhadas, extras e saldo de banco.
+      tags:
+        - Ponto Eletrônico
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: month
+          in: query
+          schema:
+            type: string
+            example: "2026-08"
+      responses:
+        '200':
+          description: Espelho de ponto calculado com sucesso.
+
+  # ============================================================================
+  # 2. FOLHA DE PAGAMENTO & eSOCIAL
+  # ============================================================================
+  /payroll/calculate:
+    post:
+      summary: Cálculo de Folha de Pagamento
+      description: Executa o motor de cálculo trabalhista com tabela progressiva de INSS 2026, IRRF e FGTS.
+      tags:
+        - Folha de Pagamento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayrollCalculateRequest'
+      responses:
+        '200':
+          description: Holerite calculado com discriminação de proventos e descontos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payslip'
+
+  /esocial/s1200:
+    post:
+      summary: Transmissão de Evento eSocial S-1200
+      description: Transmite a remuneração mensal do trabalhador vinculado ao Regime Geral de Previdência Social.
+      tags:
+        - eSocial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                employeeId:
+                  type: string
+                competence:
+                  type: string
+                  example: "2026-08"
+      responses:
+        '200':
+          description: Evento S-1200 aceito pelo ambiente nacional do eSocial.
+
+  # ============================================================================
+  # 3. ONBOARDING & OCR INTELIGENTE
+  # ============================================================================
+  /onboarding/ocr:
+    post:
+      summary: Extração de Dados via OCR Brasileiro
+      description: Processa imagens de CNH (com validação QR Code Vio), Novo RG Nacional (CIN) ou CTPS Digital.
+      tags:
+        - Onboarding & OCR
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                documentType:
+                  type: string
+                  enum: [CNH, CIN_RG, CTPS_DIGITAL]
+                imageBase64:
+                  type: string
+      responses:
+        '200':
+          description: Dados cadastrais extraídos com alta acurácia e validação de CPF.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    TenantHeader:
+      type: apiKey
+      in: header
+      name: x-tenant-id
+
+  schemas:
+    PunchRequest:
+      type: object
+      required:
+        - userId
+        - type
+        - timestamp
+      properties:
+        userId:
+          type: string
+        type:
+          type: string
+          enum: [ENTRADA, PAUSA_INICIO, PAUSA_FIM, SAIDA]
+        timestamp:
+          type: string
+          format: date-time
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        photoBase64:
+          type: string
+          nullable: true
+
+    PunchResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        hashSignature:
+          type: string
+          example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        previousHash:
+          type: string
+          nullable: true
+        recordedAt:
+          type: string
+          format: date-time
+        nsr:
+          type: integer
+          example: 1042
+
+    PayrollCalculateRequest:
+      type: object
+      required:
+        - userId
+        - baseSalary
+      properties:
+        userId:
+          type: string
+        baseSalary:
+          type: number
+          example: 5000.00
+        dependentsCount:
+          type: integer
+          example: 1
+        overtimeHours50:
+          type: number
+          example: 8.5
+        hasTransportationVoucher:
+          type: boolean
+          example: true
+
+    Payslip:
+      type: object
+      properties:
+        baseSalary:
+          type: number
+        totalEarnings:
+          type: number
+        inssDiscount:
+          type: number
+        irrfDiscount:
+          type: number
+        netSalary:
+          type: number
+        fgtsAmount:
+          type: number

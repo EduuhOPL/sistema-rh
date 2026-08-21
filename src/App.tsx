@@ -23,10 +23,18 @@ const PeopleAnalyticsDashboard = lazy(() => import('./components/PeopleAnalytics
 const AuditTrailScreen = lazy(() => import('./components/audit/AuditTrailScreen').then((m) => ({ default: m.AuditTrailScreen })));
 const CompanySettingsScreen = lazy(() => import('./components/CompanySettingsScreen').then((m) => ({ default: m.CompanySettingsScreen })));
 const VacationManagementScreen = lazy(() => import('./components/VacationManagementScreen').then((m) => ({ default: m.VacationManagementScreen })));
+const PayrollScreen = lazy(() => import('./components/PayrollScreen').then((m) => ({ default: m.PayrollScreen })));
+const RecruitmentScreen = lazy(() => import('./components/RecruitmentScreen').then((m) => ({ default: m.RecruitmentScreen })));
+const CareerSuccessionScreen = lazy(() => import('./components/CareerSuccessionScreen').then((m) => ({ default: m.CareerSuccessionScreen })));
+const BenefitsManagementScreen = lazy(() => import('./components/BenefitsManagementScreen').then((m) => ({ default: m.BenefitsManagementScreen })));
+const DiversityInclusionScreen = lazy(() => import('./components/DiversityInclusionScreen').then((m) => ({ default: m.DiversityInclusionScreen })));
+const CandidatePortalScreen = lazy(() => import('./components/CandidatePortalScreen').then((m) => ({ default: m.CandidatePortalScreen })));
+const IntegrationsHubScreen = lazy(() => import('./components/IntegrationsHubScreen').then((m) => ({ default: m.IntegrationsHubScreen })));
+const InternalBenchmarkingScreen = lazy(() => import('./components/InternalBenchmarkingScreen').then((m) => ({ default: m.InternalBenchmarkingScreen })));
 
 const PageLoader: React.FC = () => (
-  <div className="flex flex-col items-center justify-center min-h-[400px] gap-3 text-slate-500 font-sans">
-    <div className="w-9 h-9 border-4 border-[#20a8d8]/30 border-t-[#20a8d8] rounded-full animate-spin" />
+  <div className="flex flex-col items-center justify-center min-h-[400px] gap-3 text-ink-muted font-sans">
+    <div className="w-9 h-9 border-4 border-accent/30 border-t-accent rounded-full animate-spin" />
     <span className="text-xs font-semibold tracking-wide">Carregando módulo...</span>
   </div>
 );
@@ -34,6 +42,13 @@ const PageLoader: React.FC = () => (
 const MainNavigationContent: React.FC = () => {
   const { profile } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+
+  React.useEffect(() => {
+    (window as any).__setTab = (tab: ActiveTab) => setActiveTab(tab);
+    return () => {
+      delete (window as any).__setTab;
+    };
+  }, []);
 
   if (!profile) {
     return (
@@ -55,6 +70,36 @@ const MainNavigationContent: React.FC = () => {
             <PeopleAnalyticsDashboard />
           </ProtectedRoute>
         )}
+
+        {activeTab === 'benchmarking' && (
+          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+            <InternalBenchmarkingScreen />
+          </ProtectedRoute>
+        )}
+
+        {activeTab === 'folha-pagamento' && (
+          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+            <PayrollScreen />
+          </ProtectedRoute>
+        )}
+
+        {activeTab === 'beneficios' && <BenefitsManagementScreen />}
+
+        {activeTab === 'recrutamento' && (
+          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+            <RecruitmentScreen />
+          </ProtectedRoute>
+        )}
+
+        {activeTab === 'carreira-sucessao' && <CareerSuccessionScreen />}
+
+        {activeTab === 'diversidade-inclusao' && (
+          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+            <DiversityInclusionScreen />
+          </ProtectedRoute>
+        )}
+
+        {activeTab === 'portal-candidato' && <CandidatePortalScreen />}
 
         {activeTab === 'ponto' && <TimeClockScreen />}
 
@@ -98,10 +143,20 @@ const MainNavigationContent: React.FC = () => {
           </ProtectedRoute>
         )}
 
+        {activeTab === 'integracoes' && (
+          <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+            <IntegrationsHubScreen />
+          </ProtectedRoute>
+        )}
+
         {activeTab === 'configuracoes' && (
           <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-            <CompanySettingsScreen />
+            <CompanySettingsScreen initialTab="EMPRESA" />
           </ProtectedRoute>
+        )}
+
+        {activeTab === 'acessibilidade' && (
+          <CompanySettingsScreen initialTab="ACESSIBILIDADE" />
         )}
       </Suspense>
     </AppLayout>

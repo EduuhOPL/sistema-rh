@@ -3,21 +3,14 @@ import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
 import { ActiveTab } from './AppLayout';
 import { AIPredictiveInsightsCard } from './analytics/AIPredictiveInsightsCard';
-import { Card } from './ui/Card';
-import { Button } from './ui/Button';
-import { Badge } from './ui/Badge';
+import { Card, Button, Badge, PageHeader, StatTile } from './ui';
 import {
   Users,
   CheckCircle2,
   AlertTriangle,
   TrendingUp,
   Clock,
-  Search,
   Calendar,
-  BarChart3,
-  FolderArchive,
-  Network,
-  FileText,
   Smile,
   Meh,
   Frown,
@@ -25,9 +18,8 @@ import {
   BatteryCharging,
   Check,
   ChevronRight,
-  UserPlus,
-  FileCheck,
-  Sparkles
+  Sliders,
+  X,
 } from 'lucide-react';
 
 interface ExecutiveHomeDashboardProps {
@@ -44,30 +36,34 @@ const MOOD_OPTIONS: Array<{
   activeColor: string;
   bgColor: string;
 }> = [
-  { id: 'EXCELLENT', label: 'Excelente', icon: SmilePlus, activeColor: 'text-emerald-600 border-emerald-500 bg-emerald-50 shadow-2xs', bgColor: 'hover:bg-emerald-50/50' },
-  { id: 'GOOD', label: 'Bem', icon: Smile, activeColor: 'text-blue-600 border-blue-500 bg-blue-50 shadow-2xs', bgColor: 'hover:bg-blue-50/50' },
-  { id: 'NEUTRAL', label: 'Neutro', icon: Meh, activeColor: 'text-slate-600 border-slate-400 bg-slate-100 shadow-2xs', bgColor: 'hover:bg-slate-100/50' },
-  { id: 'TIRED', label: 'Cansado', icon: BatteryCharging, activeColor: 'text-amber-600 border-amber-500 bg-amber-50 shadow-2xs', bgColor: 'hover:bg-amber-50/50' },
-  { id: 'STRESSED', label: 'Estressado', icon: Frown, activeColor: 'text-rose-600 border-rose-500 bg-rose-50 shadow-2xs', bgColor: 'hover:bg-rose-50/50' },
+  { id: 'EXCELLENT', label: 'Excelente', icon: SmilePlus, activeColor: 'text-ok border-ok bg-ok-soft shadow-sm', bgColor: 'hover:bg-ok-soft' },
+  { id: 'GOOD', label: 'Bem', icon: Smile, activeColor: 'text-accent border-accent bg-accent-soft shadow-sm', bgColor: 'hover:bg-accent-soft' },
+  { id: 'NEUTRAL', label: 'Neutro', icon: Meh, activeColor: 'text-ink-muted border-line-strong bg-app-raised shadow-sm', bgColor: 'hover:bg-app-raised' },
+  { id: 'TIRED', label: 'Cansado', icon: BatteryCharging, activeColor: 'text-warn border-warn bg-warn-soft shadow-sm', bgColor: 'hover:bg-warn-soft' },
+  { id: 'STRESSED', label: 'Estressado', icon: Frown, activeColor: 'text-crit border-crit bg-crit-soft shadow-sm', bgColor: 'hover:bg-crit-soft' },
 ];
 
 export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ onTabChange }) => {
   const { profile } = useAuth();
-  const toggleCommandPalette = useUIStore((s) => s.toggleCommandPalette);
+  const { dashboardWidgets, toggleWidget } = useUIStore();
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>('MES');
   const [selectedMood, setSelectedMood] = useState<MoodType | null>('GOOD');
   const [moodSubmitted, setMoodSubmitted] = useState<boolean>(false);
   const [approvedPendingIds, setApprovedPendingIds] = useState<string[]>([]);
+  const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState<boolean>(false);
 
-  // Simulação de tempo de carregamento elegante (Skeleton Loading)
+  const isWidgetEnabled = (widgetId: string) => {
+    const found = dashboardWidgets.find((w) => w.id === widgetId);
+    return found ? found.enabled : true;
+  };
+
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 400);
+    const timer = setTimeout(() => setIsLoading(false), 300);
     return () => clearTimeout(timer);
   }, []);
 
-  // Formatação de Data em Português
   const getFormattedDate = () => {
     const date = new Date();
     const options: Intl.DateTimeFormatOptions = {
@@ -96,7 +92,6 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
     setApprovedPendingIds((prev) => [...prev, id]);
   };
 
-  // Mock de Aprovações Pendentes do Gestor
   const PENDING_REQUESTS = [
     {
       id: 'req-01',
@@ -127,32 +122,30 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
     },
   ];
 
-  // Mock de Aniversariantes & Onboarding
   const TEAM_EVENTS = [
     {
       name: 'Ana Carolina Dias',
       role: 'UX Designer',
       desc: 'Onboarding 75% concluído',
       avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=250',
-      tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      badgeVariant: 'success' as const,
     },
     {
       name: 'Carlos Eduardo Silva',
       role: 'Gerente de TI',
       desc: 'Aniversário Amanhã (14/Ago)',
       avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250',
-      tagColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      badgeVariant: 'info' as const,
     },
     {
       name: 'Gabriel Torres',
       role: 'Dev Fullstack',
       desc: 'Admissão em andamento',
       avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250',
-      tagColor: 'bg-blue-50 text-blue-700 border-blue-200',
+      badgeVariant: 'warning' as const,
     },
   ];
 
-  // Mock de dados do gráfico de horas extras e faltas por departamento
   const OVERTIME_DATA = [
     { dept: 'Tecnologia & TI', hours: 42, absences: 3, percentOvertime: 85, percentAbsence: 15 },
     { dept: 'Vendas & Comercial', hours: 28, absences: 8, percentOvertime: 65, percentAbsence: 35 },
@@ -161,427 +154,214 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
   ];
 
   return (
-    <div className="space-y-6 font-sans text-slate-900 selection:bg-[#2563EB] selection:text-white pb-12">
+    <div className="space-y-6 font-sans text-ink pb-12">
       <div className="max-w-7xl mx-auto space-y-6">
 
-        {/* 1. HEADER COM SAUDAÇÃO E TIPOGRAFIA EQUILIBRADA */}
-        <header className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-semibold text-[#1E1B4B] tracking-tight">
-                Olá, {profile?.fullName || 'Usuário'}
-              </h1>
-              <Badge variant="info" size="sm" className="font-medium">
-                {roleLabel}
-              </Badge>
-            </div>
-            <p className="text-xs text-slate-500 flex items-center gap-2 font-normal flex-wrap">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <span>{getFormattedDate()}</span>
-              <span>&bull;</span>
-              <span className="text-slate-600">Visão Geral do RH Corporativo</span>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-            {/* Seletor de Período */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 text-xs">
-              <button
-                onClick={() => setSelectedPeriod('HOJE')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                  selectedPeriod === 'HOJE' ? 'bg-white text-[#2563EB] shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Hoje
-              </button>
-              <button
-                onClick={() => setSelectedPeriod('SEMANA')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                  selectedPeriod === 'SEMANA' ? 'bg-white text-[#2563EB] shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Semana
-              </button>
-              <button
-                onClick={() => setSelectedPeriod('MES')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
-                  selectedPeriod === 'MES' ? 'bg-white text-[#2563EB] shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Mês
-              </button>
-            </div>
-
-            {/* Atalho Cmd + K */}
-            <button
-              onClick={() => toggleCommandPalette()}
-              className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 rounded-xl text-xs text-slate-600 font-medium flex items-center gap-2 transition-all shadow-2xs"
-            >
-              <Search className="w-3.5 h-3.5 text-slate-400" />
-              <span className="hidden sm:inline">Buscar no sistema...</span>
-              <kbd className="bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 shadow-2xs">
-                ⌘K
-              </kbd>
-            </button>
-
-            {/* Botão de Registro Rápido de Ponto */}
-            <Button
-              variant="success"
-              size="md"
-              onClick={() => onTabChange('ponto')}
-              className="font-semibold flex items-center gap-2 shadow-2xs"
-            >
-              <Clock className="w-4 h-4" />
-              <span>Bater Ponto Agora</span>
-            </Button>
-          </div>
-        </header>
-
-        {/* 2. GRID DE KPIS EXECUTIVOS (4 CARDS COM PESOS TIPOGRÁFICOS SUAVES) */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          {/* KPI 1: Headcount Ativo */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3">
-            {isLoading ? (
-              <div className="animate-pulse space-y-3">
-                <div className="h-4 bg-slate-200 rounded w-1/2" />
-                <div className="h-8 bg-slate-200 rounded w-3/4" />
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                    Headcount Ativo
-                  </span>
-                  <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                    <Users className="w-4 h-4" />
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-bold text-[#1E1B4B] tabular-nums tracking-tight">
-                    151
-                  </span>
-                  <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
-                    <TrendingUp className="w-3 h-3" />
-                    +3.2%
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-slate-500">
-                  <span>142 Presenciais/Híbridos</span>
-                  <span>9 Remotos</span>
-                </div>
-              </>
-            )}
-          </Card>
-
-          {/* KPI 2: Taxa de Presença Hoje */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3">
-            {isLoading ? (
-              <div className="animate-pulse space-y-3">
-                <div className="h-4 bg-slate-200 rounded w-1/2" />
-                <div className="h-8 bg-slate-200 rounded w-3/4" />
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                    Presença Hoje
-                  </span>
-                  <span className="p-2 bg-emerald-50 text-emerald-600 rounded-lg border border-emerald-100">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-bold text-[#1E1B4B] tabular-nums tracking-tight">
-                    94.0%
-                  </span>
-                  <span className="text-xs font-mono font-medium text-slate-600">
-                    142 / 151
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
-                    <div className="h-full bg-[#10B981]" style={{ width: '91.3%' }} title="No horário" />
-                    <div className="h-full bg-amber-400" style={{ width: '2.7%' }} title="Atraso curto (<15m)" />
-                  </div>
-                  <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                    <span>138 No Horário</span>
-                    <span>4 Atrasos (&lt;15m)</span>
-                  </div>
-                </div>
-              </>
-            )}
-          </Card>
-
-          {/* KPI 3: Ponto & Pendências */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3">
-            {isLoading ? (
-              <div className="animate-pulse space-y-3">
-                <div className="h-4 bg-slate-200 rounded w-1/2" />
-                <div className="h-8 bg-slate-200 rounded w-3/4" />
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                    Pendências de Ponto
-                  </span>
-                  <span className="p-2 bg-amber-50 text-amber-600 rounded-lg border border-amber-100">
-                    <AlertTriangle className="w-4 h-4" />
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-bold text-amber-600 tabular-nums tracking-tight">
-                    5
-                  </span>
-                  <span className="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                    Ação Necessária
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-slate-500">
-                  <span>3 Atestados Médicos</span>
-                  <span>2 Ajustes</span>
-                </div>
-              </>
-            )}
-          </Card>
-
-          {/* KPI 4: Clima / eNPS da Empresa */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-3">
-            {isLoading ? (
-              <div className="animate-pulse space-y-3">
-                <div className="h-4 bg-slate-200 rounded w-1/2" />
-                <div className="h-8 bg-slate-200 rounded w-3/4" />
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                    eNPS Corporativo
-                  </span>
-                  <span className="p-2 bg-indigo-50 text-[#2563EB] rounded-lg border border-indigo-100">
-                    <TrendingUp className="w-4 h-4" />
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-bold text-[#1E1B4B] tabular-nums tracking-tight">
-                    +68
-                  </span>
-                  <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                    Excelente
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-slate-500">
-                  <span>74% Promotores</span>
-                  <span>20% Neutros</span>
-                </div>
-              </>
-            )}
-          </Card>
-
-        </section>
-
-        {/* 3. SEÇÃO PRINCIPAL EM 2 COLUNAS (8/12 ESQUERDA e 4/12 DIREITA) */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-          {/* COLUNA ESQUERDA (8/12 - COPILOT IA, ANÁLISES E ATALHOS) */}
-          <div className="lg:col-span-8 space-y-6">
-
-            {/* A. COPILOT IA PREDICTIVE INSIGHTS */}
-            <AIPredictiveInsightsCard />
-
-            {/* B. VISÃO GERAL DE HORAS EXTRAS E ABSENTEÍSMO */}
-            <Card className="p-6 border-slate-200/80 rounded-xl shadow-2xs space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                <div>
-                  <h2 className="text-sm font-semibold text-[#1E1B4B] tracking-tight flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-[#2563EB]" />
-                    <span>Horas Extras & Absenteísmo por Setor</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5 font-normal">
-                    Métricas consolidadas de horas excedentes vs faltas registradas.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 text-xs font-mono">
-                  <span className="flex items-center gap-1.5 text-slate-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" />
-                    <span>Horas Extras</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-slate-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                    <span>Faltas</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Gráfico de Barras Relacionais */}
-              <div className="space-y-4 pt-1">
-                {OVERTIME_DATA.map((item, idx) => (
-                  <div key={idx} className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-medium text-slate-700">
-                      <span>{item.dept}</span>
-                      <span className="font-mono text-slate-600">
-                        <span className="text-[#2563EB] font-semibold">{item.hours}h HE</span> &bull;{' '}
-                        <span className="text-rose-600 font-semibold">{item.absences} faltas</span>
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex gap-1">
-                      <div
-                        className="h-full bg-[#2563EB] rounded-l-full transition-all duration-500"
-                        style={{ width: `${item.percentOvertime}%` }}
-                        title={`${item.hours}h de horas extras`}
-                      />
-                      <div
-                        className="h-full bg-rose-500 rounded-r-full transition-all duration-500"
-                        style={{ width: `${item.percentAbsence}%` }}
-                        title={`${item.absences} faltas no mês`}
-                      />
-                    </div>
-                  </div>
+        {/* 1. HEADER COM SAUDAÇÃO E SELETOR DE PERÍODO */}
+        <PageHeader
+          title={`Olá, ${profile?.fullName || 'Usuário'}`}
+          subtitle={`${getFormattedDate()} • Visão Geral de Gestão Integrativa de Pessoas`}
+          badge={<Badge variant="info" size="sm">{roleLabel}</Badge>}
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Seletor de Período */}
+              <div className="flex items-center bg-app-raised p-0.5 rounded border border-line text-xs">
+                {(['HOJE', 'SEMANA', 'MES'] as PeriodType[]).map((period) => (
+                  <button
+                    key={period}
+                    onClick={() => setSelectedPeriod(period)}
+                    className={`px-3 py-1 rounded-sm font-semibold transition-all ${
+                      selectedPeriod === period
+                        ? 'bg-app-surface text-accent shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {period === 'HOJE' ? 'Hoje' : period === 'SEMANA' ? 'Semana' : 'Mês'}
+                  </button>
                 ))}
               </div>
-            </Card>
 
-            {/* C. MÓDULO DE ACESSOS RÁPIDOS */}
-            <div className="space-y-3">
-              <h2 className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-                Módulos Estratégicos de Gestão
-              </h2>
+              {/* Personalizar Painel */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCustomizeModalOpen(true)}
+                leftIcon={<Sliders className="w-3.5 h-3.5 text-ink-muted" />}
+              >
+                Personalizar
+              </Button>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <button
-                  onClick={() => onTabChange('documentos')}
-                  className="p-4 bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-[#2563EB] rounded-xl shadow-2xs hover:shadow-xs transition-all text-left group space-y-2"
-                >
-                  <div className="w-9 h-9 bg-blue-50 text-[#2563EB] rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <FolderArchive className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <h3 className="text-xs font-medium text-slate-800 group-hover:text-[#2563EB] transition-colors">
-                      Prontuário Digital
-                    </h3>
-                    <p className="text-[10px] text-slate-500">Documentos e ASO</p>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => onTabChange('organograma')}
-                  className="p-4 bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-[#2563EB] rounded-xl shadow-2xs hover:shadow-xs transition-all text-left group space-y-2"
-                >
-                  <div className="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Network className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <h3 className="text-xs font-medium text-slate-800 group-hover:text-[#2563EB] transition-colors">
-                      Organograma
-                    </h3>
-                    <p className="text-[10px] text-slate-500">Canvas Interativo</p>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => onTabChange('desempenho-pdi')}
-                  className="p-4 bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-[#2563EB] rounded-xl shadow-2xs hover:shadow-xs transition-all text-left group space-y-2"
-                >
-                  <div className="w-9 h-9 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <BarChart3 className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <h3 className="text-xs font-medium text-slate-800 group-hover:text-[#2563EB] transition-colors">
-                      Matriz 9-Box
-                    </h3>
-                    <p className="text-[10px] text-slate-500">Avaliação & PDI</p>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => onTabChange('relatorios')}
-                  className="p-4 bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-[#2563EB] rounded-xl shadow-2xs hover:shadow-xs transition-all text-left group space-y-2"
-                >
-                  <div className="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <h3 className="text-xs font-medium text-slate-800 group-hover:text-[#2563EB] transition-colors">
-                      Relatório AEJ
-                    </h3>
-                    <p className="text-[10px] text-slate-500">Portaria 671 MTP</p>
-                  </div>
-                </button>
-              </div>
+              {/* Bater Ponto */}
+              <Button
+                variant="success"
+                size="sm"
+                onClick={() => onTabChange('ponto')}
+                leftIcon={<Clock className="w-3.5 h-3.5" />}
+              >
+                Bater Ponto
+              </Button>
             </div>
+          }
+        />
 
-          </div>
+        {/* 2. GRID DE KPIS EXECUTIVOS COM StatTile */}
+        {isWidgetEnabled('kpi_metrics') && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatTile
+              label="Headcount Ativo"
+              value={isLoading ? '...' : '151'}
+              subtext="142 Presenciais/Híbridos • 9 Remotos"
+              icon={<Users className="w-4 h-4" />}
+              status="neutral"
+              trend={{ value: '3.2%', isPositive: true }}
+            />
+            <StatTile
+              label="Presença Hoje"
+              value={isLoading ? '...' : '98.7%'}
+              subtext="149 colaboradores bateram ponto"
+              icon={<CheckCircle2 className="w-4 h-4" />}
+              status="ok"
+              trend={{ value: '0.4%', isPositive: true }}
+            />
+            <StatTile
+              label="Banco de Horas"
+              value={isLoading ? '...' : '+142h'}
+              subtext="8 colaboradores acima do limite CLT"
+              icon={<Clock className="w-4 h-4" />}
+              status="warn"
+              trend={{ value: '12h', isPositive: false }}
+            />
+            <StatTile
+              label="Pendências RH / DP"
+              value={isLoading ? '...' : '7'}
+              subtext="Atestados, ajustes e admissões"
+              icon={<AlertTriangle className="w-4 h-4" />}
+              status="crit"
+            />
+          </section>
+        )}
 
-          {/* COLUNA DIREITA (4/12 - APROVAÇÕES, COMUNIDADE E HUMOR) */}
-          <div className="lg:col-span-4 space-y-6">
+        {/* 3. BLOCO DO TERMÔMETRO DE CLIMA & APROVAÇÕES PENDENTES */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-            {/* A. CENTRAL DE AÇÕES RÁPIDAS & PENDÊNCIAS */}
-            <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h2 className="text-[11px] font-medium text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 text-amber-500" />
-                  <span>Central de Aprovações</span>
-                </h2>
-                <button
-                  onClick={() => onTabChange('aprovacoes')}
-                  className="text-[11px] font-semibold text-[#2563EB] hover:underline flex items-center gap-0.5"
-                >
-                  <span>Ver todas (5)</span>
-                  <ChevronRight className="w-3 h-3" />
-                </button>
+          {/* TERMÔMETRO DE CLIMA (eNPS RÁPIDO) */}
+          {isWidgetEnabled('mood_tracker') && (
+            <Card
+              className="lg:col-span-1"
+              header={
+                <div className="flex items-center justify-between">
+                  <span>Termômetro de Clima Hoje</span>
+                  <span className="text-[11px] font-mono text-ink-muted">Anônimo</span>
+                </div>
+              }
+            >
+              <p className="text-xs text-ink-muted mb-4">
+                Como você está se sentindo no seu dia de trabalho hoje?
+              </p>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {MOOD_OPTIONS.map((mood) => {
+                  const Icon = mood.icon;
+                  const isSelected = selectedMood === mood.id;
+                  return (
+                    <button
+                      key={mood.id}
+                      onClick={() => handleMoodSelect(mood.id)}
+                      className={`p-2 rounded border flex flex-col items-center justify-center gap-1 transition-all ${
+                        isSelected
+                          ? mood.activeColor
+                          : `border-line bg-app-surface text-ink-muted ${mood.bgColor}`
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                      <span className="text-[9.5px] font-semibold">{mood.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
+              {moodSubmitted && (
+                <div className="mt-4 p-2.5 bg-ok-soft border border-ok/20 rounded text-xs text-ok flex items-center gap-2">
+                  <Check className="w-4 h-4 text-ok flex-shrink-0" />
+                  <span>Obrigado pelo feedback! Seu humor foi computado com sucesso.</span>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* CENTRAL DE APROVAÇÕES PENDENTES */}
+          {isWidgetEnabled('pending_approvals') && (
+            <Card
+              className="lg:col-span-2"
+              header={
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span>Central de Aprovações Rápidas</span>
+                    <Badge variant="warning" size="sm">
+                      {PENDING_REQUESTS.filter((r) => !approvedPendingIds.includes(r.id)).length} Pendentes
+                    </Badge>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onTabChange('aprovacoes')}
+                    rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
+                  >
+                    Ver Todas
+                  </Button>
+                </div>
+              }
+            >
               <div className="space-y-3">
                 {PENDING_REQUESTS.map((req) => {
                   const isApproved = approvedPendingIds.includes(req.id);
-
                   return (
                     <div
                       key={req.id}
-                      className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2 text-xs transition-all hover:bg-slate-50"
+                      className={`p-3 rounded border transition-all flex items-center justify-between gap-3 ${
+                        isApproved
+                          ? 'bg-ok-soft/40 border-ok/30 opacity-60'
+                          : 'bg-app-raised border-line hover:border-line-strong'
+                      }`}
                     >
-                      <div className="flex justify-between items-start gap-2">
-                        <div className="flex items-center gap-2">
-                          <img
-                            src={req.avatar}
-                            alt={req.user}
-                            className="w-7 h-7 rounded-full object-cover border border-slate-300"
-                          />
-                          <div>
-                            <span className="font-semibold text-slate-800 block">{req.user}</span>
-                            <span className="text-[10px] text-slate-500 block">{req.role} &bull; {req.type}</span>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={req.avatar}
+                          alt={req.user}
+                          className="w-9 h-9 rounded-full object-cover border border-line flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-ink truncate">{req.user}</span>
+                            <span className="text-[10px] text-ink-faint hidden sm:inline font-mono">
+                              ({req.role})
+                            </span>
                           </div>
+                          <p className="text-[11px] text-ink-muted truncate mt-0.5">{req.detail}</p>
                         </div>
-                        <span className="text-[10px] font-mono text-slate-400">{req.date}</span>
                       </div>
 
-                      <p className="text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-slate-200/60 font-normal">
-                        {req.detail}
-                      </p>
-
-                      <div className="flex justify-end gap-2 pt-1">
+                      <div className="flex items-center gap-2 flex-shrink-0">
                         {isApproved ? (
-                          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 flex items-center gap-1">
-                            <Check className="w-3 h-3 text-emerald-600" />
+                          <Badge variant="success" size="sm">
                             Aprovado
-                          </span>
+                          </Badge>
                         ) : (
                           <>
-                            <button
+                            <Button
+                              variant="outline"
+                              size="sm"
                               onClick={() => onTabChange('aprovacoes')}
-                              className="px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 rounded-lg transition-colors"
                             >
                               Detalhes
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="success"
+                              size="sm"
                               onClick={() => handleQuickApprove(req.id)}
-                              className="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-1 shadow-2xs"
                             >
-                              <Check className="w-3 h-3" />
                               Aprovar
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -590,94 +370,131 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
                 })}
               </div>
             </Card>
+          )}
 
-            {/* B. ANIVERSARIANTES & BOAS-VINDAS DO MÊS */}
-            <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h2 className="text-[11px] font-medium text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                  <UserPlus className="w-4 h-4 text-indigo-600" />
-                  <span>Comunidade & Onboarding</span>
-                </h2>
-              </div>
+        </div>
 
+        {/* 4. INSIGHTS PREDITIVOS DE IA & ANÁLISE DE HORAS EXTRAS */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+          {/* INSIGHTS DE IA */}
+          {isWidgetEnabled('ai_insights') && (
+            <div className="lg:col-span-2">
+              <AIPredictiveInsightsCard onTabChange={onTabChange} />
+            </div>
+          )}
+
+          {/* ANIVERSARIANTES & COMUNICADOS */}
+          {isWidgetEnabled('birthdays_announcements') && (
+            <Card
+              className="lg:col-span-1"
+              header={
+                <div className="flex items-center justify-between">
+                  <span>Destaques da Equipe</span>
+                  <Calendar className="w-4 h-4 text-ink-muted" />
+                </div>
+              }
+            >
               <div className="space-y-3">
                 {TEAM_EVENTS.map((evt, idx) => (
-                  <div key={idx} className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl flex items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2.5">
+                  <div key={idx} className="flex items-center justify-between gap-3 p-2.5 rounded bg-app-raised border border-line">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <img
                         src={evt.avatar}
                         alt={evt.name}
-                        className="w-7 h-7 rounded-full object-cover border border-slate-300"
+                        className="w-8 h-8 rounded-full object-cover border border-line flex-shrink-0"
                       />
-                      <div>
-                        <span className="font-semibold text-slate-800 block">{evt.name}</span>
-                        <span className="text-[10px] text-slate-500 block">{evt.role}</span>
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-ink block truncate">{evt.name}</span>
+                        <span className="text-[11px] text-ink-muted block truncate">{evt.desc}</span>
                       </div>
                     </div>
-                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${evt.tagColor}`}>
-                      {evt.desc}
-                    </span>
+                    <Badge variant={evt.badgeVariant} size="sm">
+                      {evt.role.split(' ')[0]}
+                    </Badge>
                   </div>
                 ))}
               </div>
             </Card>
+          )}
 
-            {/* C. TERMÔMETRO DE HUMOR INTERATIVO DO DIA */}
-            <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs space-y-4 bg-gradient-to-br from-white to-blue-50/20">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h2 className="text-[11px] font-medium text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                  <Smile className="w-4 h-4 text-[#2563EB]" />
-                  <span>Termômetro de Humor do Dia</span>
-                </h2>
-              </div>
+        </div>
 
-              <div className="space-y-1">
-                <p className="text-xs text-slate-600 font-normal">
-                  Como você está se sentindo no trabalho hoje?
-                </p>
-                <p className="text-[10px] text-slate-400 font-mono">
-                  88% da equipe está se sentindo Bem ou Excelente hoje.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-5 gap-1.5">
-                {MOOD_OPTIONS.map((item) => {
-                  const Icon = item.icon;
-                  const isSelected = selectedMood === item.id;
-
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => handleMoodSelect(item.id)}
-                      className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
-                        isSelected ? item.activeColor : `bg-white border-slate-200 text-slate-600 ${item.bgColor}`
-                      }`}
-                      title={item.label}
-                    >
-                      <Icon className="w-5 h-5" />
-                      <span className="text-[9px] font-medium tracking-tight truncate w-full text-center">
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {moodSubmitted && (
-                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-[11px] font-medium text-center flex items-center justify-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Obrigado! Seu registro diário de humor foi salvo.</span>
+        {/* 5. DISTRIBUIÇÃO DE HORAS EXTRAS POR DEPARTAMENTO */}
+        <Card
+          header={
+            <div className="flex items-center justify-between">
+              <span>Distribuição de Horas Extras & Absenteísmo</span>
+              <span className="text-xs font-mono text-ink-muted">Mês Atual (Agosto 2026)</span>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            {OVERTIME_DATA.map((d, idx) => (
+              <div key={idx} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-ink">{d.dept}</span>
+                  <div className="flex items-center gap-4 text-[11px] font-mono tabular-nums text-ink-muted">
+                    <span className="text-warn font-semibold">+{d.hours}h extras</span>
+                    <span>{d.absences} ausências</span>
+                  </div>
                 </div>
-              )}
-            </Card>
-
+                <div className="w-full bg-app-raised h-2 rounded-full overflow-hidden flex">
+                  <div
+                    className="bg-warn h-full transition-all"
+                    style={{ width: `${d.percentOvertime}%` }}
+                    title={`${d.hours}h extras`}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
-
-        </section>
+        </Card>
 
       </div>
+
+      {/* MODAL DE PERSONALIZAÇÃO DE WIDGETS */}
+      {isCustomizeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-md bg-app-surface border border-line rounded-2xl p-6 shadow-lg space-y-5">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <div>
+                <h3 className="text-base font-bold text-ink">Personalizar Painel Executivo</h3>
+                <p className="text-xs text-ink-muted">Selecione os blocos visíveis na sua tela inicial</p>
+              </div>
+              <button
+                onClick={() => setIsCustomizeModalOpen(false)}
+                className="text-ink-faint hover:text-ink p-1 rounded"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {dashboardWidgets.map((w) => (
+                <label
+                  key={w.id}
+                  className="flex items-center justify-between p-3 bg-app-raised border border-line rounded cursor-pointer hover:border-line-strong transition-colors"
+                >
+                  <span className="text-xs font-semibold text-ink">{w.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={w.enabled}
+                    onChange={() => toggleWidget(w.id)}
+                    className="w-4 h-4 rounded text-accent focus:ring-accent border-line"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-line flex justify-end">
+              <Button variant="primary" size="sm" onClick={() => setIsCustomizeModalOpen(false)}>
+                Concluir
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
-
-export default ExecutiveHomeDashboard;

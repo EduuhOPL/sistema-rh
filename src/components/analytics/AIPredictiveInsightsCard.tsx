@@ -1,113 +1,119 @@
 import React from 'react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
-import { Sparkles, Bot } from 'lucide-react';
+import { ShieldCheck, Scale, ArrowRight } from 'lucide-react';
+import { BusinessRuleAlertEngine, EmployeeRiskProfile } from '../../services/businessRuleAlertEngine';
 
-export interface BurnoutRiskAlert {
-  id: string;
-  employeeName: string;
-  department: string;
-  overtimeHoursThisMonth: number;
-  riskLevel: 'ALTO' | 'MEDIO' | 'BAIXO';
-  reason: string;
+export interface AIPredictiveInsightsCardProps {
+  onTabChange?: (tab: any) => void;
 }
 
-export const AIPredictiveInsightsCard: React.FC = () => {
-  const alerts: BurnoutRiskAlert[] = [
+export const AIPredictiveInsightsCard: React.FC<AIPredictiveInsightsCardProps> = ({ onTabChange }) => {
+  const sampleEmployees: EmployeeRiskProfile[] = [
     {
-      id: 'alert-1',
-      employeeName: 'Eduardo Souza',
-      department: 'Tecnologia da Informação',
-      overtimeHoursThisMonth: 34,
-      riskLevel: 'ALTO',
-      reason: 'Excesso de 34 horas extras no mês acumuladas sem folga compensatória nas últimas 3 semanas.',
+      id: 'emp-01',
+      nome: 'Eduardo Souza',
+      departamento: 'Tecnologia da Informação',
+      cargo: 'Engenheiro de Software',
+      horasExtrasUltimoMes: 34,
+      mesesSemPromocaoOuReajuste: 12,
+      notaAvaliacaoPerformance: 4.8,
+      diasParaVencerPeriodoConcessivoFerias: 180,
+      totalAtrasosNoMes: 0,
+      totalAtestadosNoMes: 0,
+      salarioAtual: 9500,
+      mediaSalarialCargo: 9500,
     },
     {
-      id: 'alert-2',
-      employeeName: 'Mariana Oliveira',
-      department: 'Recursos Humanos',
-      overtimeHoursThisMonth: 18,
-      riskLevel: 'MEDIO',
-      reason: 'Tendência de acúmulo de jornadas estendidas em dias consecutivos de fechamento.',
+      id: 'emp-02',
+      nome: 'Mariana Oliveira',
+      departamento: 'Recursos Humanos',
+      cargo: 'Analista de DP',
+      horasExtrasUltimoMes: 18,
+      mesesSemPromocaoOuReajuste: 30,
+      notaAvaliacaoPerformance: 2.8,
+      diasParaVencerPeriodoConcessivoFerias: 22,
+      totalAtrasosNoMes: 1,
+      totalAtestadosNoMes: 0,
+      salarioAtual: 5200,
+      mediaSalarialCargo: 5400,
     },
   ];
+
+  const alerts = BusinessRuleAlertEngine.evaluateCompanyHeadcount(sampleEmployees);
 
   return (
     <Card
       header={
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600 font-semibold">
-              <Sparkles className="w-4 h-4" />
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-accent-soft border border-accent/20 flex items-center justify-center text-accent">
+              <Scale className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                Copilot IA - Análise Preditiva de People Analytics
-                <span className="text-[10px] bg-indigo-100 text-indigo-700 font-semibold px-2 py-0.5 rounded-full border border-indigo-200">
-                  Modelo Ativo
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                Motor de Regras & Alertas Preventivos de RH
+                <span className="text-[10px] bg-accent-soft text-accent font-bold px-2 py-0.5 rounded border border-accent/20">
+                  Auditável (CLT / MTP)
                 </span>
               </h3>
-              <p className="text-xs text-slate-500 font-normal">
-                Diagnóstico em tempo real sobre Risco de Burnout, Turnover e Sobrecarga de Jornada
+              <p className="text-xs text-ink-muted font-normal">
+                Alertas preditivos matemáticos e explicáveis sobre Burnout, Turnover e Férias em Dobro
               </p>
             </div>
           </div>
 
           <Badge variant="info" size="sm">
-            2 Alertas Preditivos
+            {alerts.length} Alertas Ativos
           </Badge>
         </div>
       }
     >
       <div className="space-y-4">
-        {/* Banner de Sumário Inteligente */}
-        <div className="p-3.5 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-lg text-xs text-slate-700 flex items-center justify-between gap-4">
+        {/* Banner de Governança & Explicabilidade */}
+        <div className="p-3.5 bg-app-raised border border-line rounded-xl text-xs text-ink flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Bot className="w-5 h-5 text-indigo-600 flex-shrink-0" />
+            <ShieldCheck className="w-5 h-5 text-accent flex-shrink-0" />
             <div>
-              <span className="text-slate-800 font-semibold">Insights Gerados pela IA:</span>
-              <p className="text-slate-600 mt-0.5 font-normal">
-                Identificamos uma variação de <span className="font-semibold text-indigo-700">+12% de horas extras</span> no departamento de TI em comparação com o mês anterior. Recomendamos redistribuição de demandas para evitar retenção de talentos.
+              <span className="text-ink font-bold">Critérios Transparentes e Determinísticos:</span>
+              <p className="text-ink-muted mt-0.5 font-normal">
+                Cada alerta do Grid RH é disparado por regras determinísticas baseadas na legislação trabalhista (Art. 59 e 137 da CLT) com fórmulas matemáticas comprováveis.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Lista de Alertas Preditivos por Colaborador */}
-        <div className="space-y-2.5">
-          <h4 className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
-            Colaboradores com Risco de Sobrecarga (Burnout / Turnover)
-          </h4>
-
+        {/* Lista de Alertas por Regra */}
+        <div className="space-y-3">
           {alerts.map((alert) => (
             <div
               key={alert.id}
-              className="p-3.5 bg-white border border-slate-200 rounded-lg shadow-2xs hover:border-slate-300 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+              className="p-4 bg-app-surface border border-line rounded-xl shadow-sm hover:border-line-strong transition-all space-y-2"
             >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    alert.riskLevel === 'ALTO'
-                      ? 'bg-rose-500 animate-pulse'
-                      : 'bg-amber-500'
-                  }`}
-                />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-800">{alert.employeeName}</span>
-                    <span className="text-[11px] text-slate-400">({alert.department})</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-0.5 font-normal">{alert.reason}</p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Badge variant={alert.severity === 'CRITICA' ? 'danger' : alert.severity === 'ALTA' ? 'warning' : 'info'} size="sm">
+                    {alert.severity}
+                  </Badge>
+                  <span className="text-xs font-bold text-ink">{alert.titulo}</span>
+                </div>
+                <span className="text-[11px] font-bold text-accent">{alert.employeeName} &bull; {alert.department}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                <div className="p-2.5 bg-app-raised rounded border border-line">
+                  <span className="text-[10px] font-bold text-ink-faint uppercase block">Critério Matemático:</span>
+                  <span className="text-ink font-medium">{alert.criterioMatematico}</span>
+                </div>
+                <div className="p-2.5 bg-app-raised rounded border border-line">
+                  <span className="text-[10px] font-bold text-ink-faint uppercase block">Base Legal / Política:</span>
+                  <span className="text-ink font-medium">{alert.baseLegalOuPolitica}</span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-end sm:self-center">
-                <Badge
-                  variant={alert.riskLevel === 'ALTO' ? 'danger' : 'warning'}
-                  size="sm"
-                >
-                  Risco {alert.riskLevel}: {alert.overtimeHoursThisMonth}h extras
-                </Badge>
+              <div className="pt-1.5 flex items-center gap-2 text-xs font-semibold text-accent">
+                <ArrowRight className="w-3.5 h-3.5 text-accent" />
+                <span>Ação Recomendada: {alert.acaoRecomendada}</span>
               </div>
             </div>
           ))}
@@ -116,3 +122,5 @@ export const AIPredictiveInsightsCard: React.FC = () => {
     </Card>
   );
 };
+
+export default AIPredictiveInsightsCard;

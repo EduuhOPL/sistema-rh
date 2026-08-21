@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catálogo Visual Completo - Grid RH (Gestão Integrativa de Pessoas)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      background: rgba(37, 99, 235, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(37, 99, 235, 0.3);
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    h1 span {
+      color: var(--primary);
+    }
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+      max-width: 700px;
+      margin: 0 auto 20px;
+    }
+    .stats-bar {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      margin-top: 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+    .stats-item {
+      background: var(--card-bg);
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .stats-item strong {
+      color: #38bdf8;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 40px;
+    }
+    .btn-filter {
+      padding: 8px 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-filter:hover, .btn-filter.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 28px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.5);
+      border-color: #3b82f6;
+    }
+    .card-img-wrapper {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .card-img-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+      transition: transform 0.3s;
+    }
+    .card:hover .card-img-wrapper img {
+      transform: scale(1.03);
+    }
+    .card-content {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .card-category {
+      font-size: 11px;
+      font-weight: 700;
+      color: #38bdf8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      flex: 1;
+    }
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+    }
+    .btn-view {
+      color: #60a5fa;
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-view:hover {
+      text-decoration: underline;
+    }
+    /* Lightbox Modal */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      z-index: 1000;
+      padding: 40px;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    .lightbox.active {
+      display: flex;
+    }
+    .lightbox img {
+      max-width: 95%;
+      max-height: 85vh;
+      border-radius: 8px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.8);
+      border: 1px solid var(--border);
+    }
+    .lightbox-caption {
+      margin-top: 16px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 24px;
+      right: 30px;
+      font-size: 32px;
+      color: #fff;
+      cursor: pointer;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="badge">Relatório Fotográfico Oficial</div>
+    <h1>Catálogo Visual do <span>Grid RH</span></h1>
+    <p class="subtitle">
+      Registro visual de alta resolução de todas as 25 telas, fluxos operacionais, modais in-app, modo escuro e responsividade mobile do <strong>Grid RH - Gestão Integrativa de Pessoas</strong>.
+    </p>
+
+    <div class="stats-bar">
+      <div class="stats-item">Telas Capturadas: <strong>29 Screenshots</strong></div>
+      <div class="stats-item">Resolução Desktop: <strong>1440 x 950 px</strong></div>
+      <div class="stats-item">Resolução Mobile: <strong>390 x 844 px</strong></div>
+    </div>
+  </header>
+
+  <div class="grid" id="galleryGrid">
+    <!-- Imagens renderizadas dinamicamente via JS -->
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <span class="lightbox-close">&times;</span>
+  <img id="lightboxImg" src="" alt="" />
+  <div class="lightbox-caption" id="lightboxCaption"></div>
+</div>
+
+<script>
+  const ITEMS = [
+    { title: "00. Tela de Acesso & Login", category: "Autenticação", src: "docs/screenshots/00_login_screen.png", desc: "Acesso institucional com atalhos de troca de perfil (Colaborador, Gestor, Admin RH)." },
+    { title: "01. Visão Geral Executiva", category: "Gestão & Métricas", src: "docs/screenshots/01_dashboard.png", desc: "Painel executivo com métricas de presença, pendências, eNPS e diagnóstico preventivo." },
+    { title: "02. Registrar Ponto REP-P", category: "Controle de Jornada", src: "docs/screenshots/02_ponto_repp.png", desc: "Ponto sem fotos: PIN 4 dígitos, Device Fingerprint, Geofencing e assinatura SHA-256." },
+    { title: "03. Espelho de Ponto em Tempo Real", category: "Controle de Jornada", src: "docs/screenshots/03_espelho_ponto.png", desc: "Grade mensal com cálculo de jornada, horas extras, DSR e push WebSocket." },
+    { title: "04. People Analytics & Diagnóstico", category: "Gestão & Métricas", src: "docs/screenshots/04_analytics.png", desc: "Motor de regras determinístico CLT para riscos de Burnout, Turnover e Férias." },
+    { title: "05. Benchmarking & BI Data Warehouse", category: "Gestão & Métricas", src: "docs/screenshots/05_benchmarking.png", desc: "Comparativo entre filiais e exportação Star Schema para Power BI e Metabase." },
+    { title: "06. Folha de Pagamento & eSocial", category: "Departamento Pessoal", src: "docs/screenshots/06_folha_pagamento.png", desc: "Cálculo de INSS progressivo, IRRF, FGTS e holerite digital em formato A4." },
+    { title: "07. Gestão de Benefícios", category: "Departamento Pessoal", src: "docs/screenshots/07_beneficios.png", desc: "Catálogo corporativo com rateio de custos entre Empresa e Colaborador." },
+    { title: "08. Recrutamento & Seleção (ATS)", category: "Atração & Carreira", src: "docs/screenshots/08_recrutamento.png", desc: "Kanban com 6 etapas de triagem, entrevistas e admissão integrada." },
+    { title: "09. Plano de Carreira & Sucessão", category: "Atração & Carreira", src: "docs/screenshots/09_carreira_sucessao.png", desc: "Trilhas de carreira em Y e mapeamento da matriz de sucessão imediata." },
+    { title: "10. Diversidade & Inclusão (D&I)", category: "Gestão de Pessoas", src: "docs/screenshots/10_diversidade_inclusao.png", desc: "Indicadores de representatividade e paridade salarial (Lei 14.611/2023)." },
+    { title: "11. Portal do Candidato", category: "Atração & Carreira", src: "docs/screenshots/11_portal_candidato.png", desc: "Portal público de vagas abertas e autosserviço de acompanhamento." },
+    { title: "12. Prontuário Digital", category: "Gestão de Pessoas", src: "docs/screenshots/12_prontuario_digital.png", desc: "Dossiê eletrônico com contratos assinados, termos LGPD e histórico funcional." },
+    { title: "13. Pesquisa de Clima & eNPS", category: "Gestão de Pessoas", src: "docs/screenshots/13_clima_enps.png", desc: "Pesquisa anônima anti-duplicidade com token efêmero cego." },
+    { title: "14. Avaliação 9-Box & Metas PDI", category: "Gestão de Pessoas", src: "docs/screenshots/14_avaliacao_pdi.png", desc: "Matriz Desempenho x Potencial e planos individuais de desenvolvimento." },
+    { title: "15. Organograma Corporativo", category: "Gestão de Pessoas", src: "docs/screenshots/15_organograma.png", desc: "Árvore hierárquica corporativa com busca instantânea de colaboradores." },
+    { title: "16. Gestão de Férias & Ausências", category: "Gestão de Pessoas", src: "docs/screenshots/16_gestao_ferias.png", desc: "Controle de períodos aquisitivos/concessivos e alertas de Férias em Dobro." },
+    { title: "17. Treinamentos LMS Corporativo", category: "Desenvolvimento", src: "docs/screenshots/17_treinamentos_lms.png", desc: "Catálogo de cursos com suporte a SCORM 1.2/2004 e eventos xAPI." },
+    { title: "18. Central de Aprovações", category: "Gestão de Equipe", src: "docs/screenshots/18_central_aprovacoes.png", desc: "Aprovação em lote de atestados médicos, ajustes de ponto e férias." },
+    { title: "19. Admissão Digital & Leitor PDF417", category: "Onboarding & Documentos", src: "docs/screenshots/19_admissao_digital_pdf417.png", desc: "Leitura matemática do verso da CNH e formulário com auto-tabulação e CPF." },
+    { title: "20. Mesa de Validação RH", category: "Onboarding & Documentos", src: "docs/screenshots/20_validacao_rh.png", desc: "Painel de homologação de admissões e conferência documental pelo RH." },
+    { title: "21. Relatório Fiscal AEJ", category: "Governança & Auditoria", src: "docs/screenshots/21_relatorio_aej.png", desc: "Arquivo Eletrônico de Jornada oficial da Portaria MTP nº 671/2021." },
+    { title: "22. Trilha de Auditoria & LGPD", category: "Governança & Auditoria", src: "docs/screenshots/22_auditoria_lgpd.png", desc: "Logs de auditoria e conformidade com a Lei Geral de Proteção de Dados." },
+    { title: "23. Hub de Integrações & Ecossistema", category: "Governança & Auditoria", src: "docs/screenshots/23_integracoes_hub.png", desc: "Conexão oficial com eSocial, TOTVS, SAP, CNAB 240, Google Calendar e AFD." },
+    { title: "24. Configurações da Empresa", category: "Sistema", src: "docs/screenshots/24_configuracoes_empresa.png", desc: "Parâmetros multi-filial, regras de tolerância CLT e configurações gerais." },
+    { title: "25. Central de Ajuda In-App", category: "Suporte & Tutoriais", src: "docs/screenshots/25_help_center_modal.png", desc: "Modal com vídeos tutoriais interativos, FAQ inteligente e abertura de chamados." },
+    { title: "26. Dashboard em Modo Escuro", category: "Dark Mode", src: "docs/screenshots/26_dark_mode_dashboard.png", desc: "Visão executiva com tema escuro (Dark Slate) de alto contraste." },
+    { title: "27. Ponto REP-P em Modo Escuro", category: "Dark Mode", src: "docs/screenshots/27_dark_mode_ponto.png", desc: "Tela de registro de ponto com PIN e geofencing sob o tema escuro." },
+    { title: "28. Visão Mobile PWA (iPhone)", category: "Mobile First", src: "docs/screenshots/28_mobile_view_ponto.png", desc: "Interface responsiva mobile com botões táteis e navegação fluida." }
+  ];
+
+  const grid = document.getElementById('galleryGrid');
+
+  ITEMS.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-img-wrapper" onclick="openLightbox('${item.src}', '${item.title}')">
+        <img src="${item.src}" alt="${item.title}" loading="lazy" />
+      </div>
+      <div class="card-content">
+        <span class="card-category">${item.category}</span>
+        <h3 class="card-title">${item.title}</h3>
+        <p class="card-desc">${item.desc}</p>
+        <div class="card-footer">
+          <a href="${item.src}" target="_blank" class="btn-view">Abrir Imagem em Alta &rarr;</a>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  function openLightbox(src, title) {
+    const lightbox = document.getElementById('lightbox');
+    const img = document.getElementById('lightboxImg');
+    const caption = document.getElementById('lightboxCaption');
+    img.src = src;
+    caption.textContent = title;
+    lightbox.classList.add('active');
+  }
+
+  function closeLightbox(e) {
+    if (e.target.id === 'lightbox' || e.target.className === 'lightbox-close') {
+      document.getElementById('lightbox').classList.remove('active');
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.getElementById('lightbox').classList.remove('active');
+    }
+  });
+</script>
+
+</body>
+</html>

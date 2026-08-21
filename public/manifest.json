@@ -1,7 +1,7 @@
 {
-  "short_name": "EnterpriseRH",
-  "name": "Enterprise HR & Ponto Digital",
-  "description": "Plataforma de Gestão de RH Corporativo, Ponto Digital Portaria 671 MTP e People Analytics.",
+  "short_name": "Grid RH",
+  "name": "Grid RH - Gestão Integrativa de Pessoas",
+  "description": "Plataforma corporativa de Gestão Integrativa de Pessoas, Ponto Digital REP-P (Portaria 671 MTP), DP, Atração e People Analytics.",
   "icons": [
     {
       "src": "/favicon.svg",

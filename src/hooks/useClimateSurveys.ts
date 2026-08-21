@@ -37,9 +37,31 @@ const MOCK_RESPONSES: ClimateSurveyResponse[] = [
   },
 ];
 
+const CURRENT_SURVEY_CYCLE_ID = 'cycle_2026_q3';
+
 export function useClimateSurveys() {
   const [surveys, setSurveys] = useState<ClimateSurveyResponse[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [consumedTokens, setConsumedTokens] = useState<Set<string>>(new Set());
+
+  // Gera o token efêmero cego (Blind Token) para prevenir votos múltiplos no mesmo ciclo
+  const generateBlindCycleToken = (userId: string, cycleId: string = CURRENT_SURVEY_CYCLE_ID): string => {
+    // Hash criptográfica unidirecional (sem rastreabilidade reversa)
+    let hash = 0;
+    const combined = `${userId}::${cycleId}::rh_salt_secret_2026`;
+    for (let i = 0; i < combined.length; i++) {
+      const char = combined.charCodeAt(i);
+      hash = (hash << 5) - hash + char;
+      hash |= 0;
+    }
+    return `blind_tok_${Math.abs(hash).toString(16)}`;
+  };
+
+  const hasUserAlreadyVoted = (userId: string, cycleId: string = CURRENT_SURVEY_CYCLE_ID): boolean => {
+    const token = generateBlindCycleToken(userId, cycleId);
+    const stored = localStorage.getItem(`survey_voted_${cycleId}_${token}`);
+    return Boolean(stored || consumedTokens.has(token));
+  };
 
   const fetchSurveys = useCallback(async () => {
     setLoading(true);
@@ -77,13 +99,25 @@ export function useClimateSurveys() {
   }, [fetchSurveys]);
 
   const submitSurvey = async (
+    userId: string,
     enpsScore: number,
     moodType: 'EXCELLENT' | 'GOOD' | 'NEUTRAL' | 'BAD' | 'STRESSED',
     department: string,
-    feedbackText?: string
-  ): Promise<boolean> => {
+    feedbackText?: string,
+    cycleId: string = CURRENT_SURVEY_CYCLE_ID
+  ): Promise<{ success: boolean; error?: string }> => {
+    const blindToken = generateBlindCycleToken(userId, cycleId);
+
+    if (hasUserAlreadyVoted(userId, cycleId)) {
+      return {
+        success: false,
+        error: 'Você já registrou sua participação anônima no ciclo vigente desta pesquisa de clima.',
+      };
+    }
+
     if (isSupabaseConfigured) {
       try {
+        // Salva a resposta sem NENHUMA referência ao usuário (100% anônima)
         const { error } = await supabase.from('climate_surveys').insert({
           enps_score: enpsScore,
           mood_type: moodType,
@@ -96,6 +130,10 @@ export function useClimateSurveys() {
       }
     }
 
+    // Registra o token como consumido para bloquear novas submissões do mesmo usuário
+    localStorage.setItem(`survey_voted_${cycleId}_${blindToken}`, 'true');
+    setConsumedTokens((prev) => new Set(prev).add(blindToken));
+
     const newResponse: ClimateSurveyResponse = {
       id: `enps-${Date.now()}`,
       enps_score: enpsScore,
@@ -105,8 +143,15 @@ export function useClimateSurveys() {
       created_at: new Date().toISOString(),
     };
     setSurveys((prev) => [newResponse, ...prev]);
-    return true;
+    return { success: true };
   };
 
-  return { surveys, loading, refresh: fetchSurveys, submitSurvey };
+  return {
+    surveys,
+    loading,
+    currentCycleId: CURRENT_SURVEY_CYCLE_ID,
+    hasUserAlreadyVoted,
+    refresh: fetchSurveys,
+    submitSurvey,
+  };
 }

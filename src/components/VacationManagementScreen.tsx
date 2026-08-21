@@ -292,19 +292,19 @@ export const VacationManagementScreen: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6 font-sans text-slate-900 selection:bg-[#2563EB] selection:text-white pb-16">
+    <div className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white pb-16">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* 1. HEADER EXECUTA E KPIS ESTRATÉGICOS */}
-        <header className="bg-white border border-slate-200/80 rounded-xl p-6 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <header className="bg-app-surface border border-line rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-xl sm:text-2xl font-semibold text-[#1E1B4B] tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-indigo-50 text-[#2563EB] rounded-lg border border-indigo-100">
+            <h1 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight flex items-center gap-2.5">
+              <span className="p-2 bg-accent-soft text-accent rounded-lg border border-accent/20">
                 <Palmtree className="w-5 h-5" />
               </span>
               <span>Gestão de Férias & Ausências</span>
             </h1>
-            <p className="text-xs text-slate-500 font-normal">
+            <p className="text-xs text-ink-muted font-normal">
               Controle de períodos aquisitivos, linha do tempo da equipe e conformidade com a CLT brasileira (Art. 134 e 143).
             </p>
           </div>
@@ -313,7 +313,7 @@ export const VacationManagementScreen: React.FC = () => {
             variant="primary"
             size="md"
             onClick={() => setRequestModalOpen(true)}
-            className="font-semibold flex items-center gap-2 shadow-2xs"
+            className="font-semibold flex items-center gap-2 shadow-sm"
           >
             <Plus className="w-4 h-4" />
             <span>Solicitar Férias</span>
@@ -323,7 +323,7 @@ export const VacationManagementScreen: React.FC = () => {
         {/* TOAST DE FEEDBACK */}
         {toast && (
           <div
-            className={`p-4 rounded-xl border text-xs font-semibold flex justify-between items-center shadow-2xs ${
+            className={`p-4 rounded-xl border text-xs font-semibold flex justify-between items-center shadow-sm ${
               toast.type === 'error'
                 ? 'bg-rose-50 border-rose-200 text-rose-800'
                 : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -345,17 +345,17 @@ export const VacationManagementScreen: React.FC = () => {
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           
           {/* KPI 1: MEU SALDO ATUAL */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs space-y-3">
+          <Card className="p-5 border-slate-200/80 rounded-xl shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
                 Meu Saldo de Férias
               </span>
-              <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                <Sun className="w-4 h-4" />
+              <span className="p-2 bg-app-raised text-ink-muted rounded-lg border border-line">
+                <Sun className="w-4 h-4 text-current" />
               </span>
             </div>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#1E1B4B] tabular-nums tracking-tight">
+              <span className="text-2xl font-bold text-ink tabular-nums tracking-tight">
                 20 Dias
               </span>
               <Badge variant="success" size="sm" className="font-mono font-medium">
@@ -368,7 +368,7 @@ export const VacationManagementScreen: React.FC = () => {
           </Card>
 
           {/* KPI 2: ALERTAS DE RISCO DE DOBRA */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs space-y-3">
+          <Card className="p-5 border-slate-200/80 rounded-xl shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
                 Risco de Férias em Dobro
@@ -391,7 +391,7 @@ export const VacationManagementScreen: React.FC = () => {
           </Card>
 
           {/* KPI 3: AUSENTES HOJE */}
-          <Card className="p-5 border-slate-200/80 rounded-xl shadow-2xs space-y-3">
+          <Card className="p-5 border-slate-200/80 rounded-xl shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
                 Ausentes Hoje em Férias
@@ -401,7 +401,7 @@ export const VacationManagementScreen: React.FC = () => {
               </span>
             </div>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-[#1E1B4B] tabular-nums tracking-tight">
+              <span className="text-2xl font-bold text-ink tabular-nums tracking-tight">
                 2 Pessoas
               </span>
               <span className="text-xs font-mono font-medium text-slate-500">
@@ -416,17 +416,17 @@ export const VacationManagementScreen: React.FC = () => {
         </section>
 
         {/* 2. NAVEGAÇÃO EM SUB-ABAS (TABS INTERNAS - ZERO EMOJI) */}
-        <div className="bg-white border border-slate-200/80 rounded-xl p-1.5 shadow-2xs flex items-center gap-1 overflow-x-auto text-xs font-medium">
+        <div className="bg-app-surface border border-line rounded-xl p-1.5 shadow-sm flex items-center gap-1 overflow-x-auto text-xs font-medium">
           
           <button
             onClick={() => setActiveTab('MINHAS_FERIAS')}
             className={`px-4 py-2.5 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'MINHAS_FERIAS'
-                ? 'bg-[#1E1B4B] text-white shadow-2xs font-semibold'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-accent text-accent-on shadow-sm font-semibold'
+                : 'text-ink-muted hover:bg-app-raised hover:text-ink'
             }`}
           >
-            <Sun className="w-4 h-4 text-amber-400" />
+            <Sun className="w-4 h-4 text-warn" />
             <span>Minhas Férias</span>
           </button>
 
@@ -434,11 +434,11 @@ export const VacationManagementScreen: React.FC = () => {
             onClick={() => setActiveTab('CALENDARIO_EQUIPE')}
             className={`px-4 py-2.5 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'CALENDARIO_EQUIPE'
-                ? 'bg-[#1E1B4B] text-white shadow-2xs font-semibold'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-accent text-accent-on shadow-sm font-semibold'
+                : 'text-ink-muted hover:bg-app-raised hover:text-ink'
             }`}
           >
-            <Calendar className="w-4 h-4 text-blue-400" />
+            <Calendar className="w-4 h-4 text-accent" />
             <span>Calendário & Gantt da Equipe</span>
           </button>
 
@@ -447,11 +447,11 @@ export const VacationManagementScreen: React.FC = () => {
               onClick={() => setActiveTab('GESTAO_RISCOS')}
               className={`px-4 py-2.5 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap ${
                 activeTab === 'GESTAO_RISCOS'
-                  ? 'bg-[#1E1B4B] text-white shadow-2xs font-semibold'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-accent text-accent-on shadow-sm font-semibold'
+                  : 'text-ink-muted hover:bg-app-raised hover:text-ink'
               }`}
             >
-              <ShieldAlert className="w-4 h-4 text-rose-400" />
+              <ShieldAlert className="w-4 h-4 text-crit" />
               <span>Gestão de Riscos & Aprovações (RH / DP)</span>
             </button>
           )}
@@ -465,10 +465,10 @@ export const VacationManagementScreen: React.FC = () => {
           <div className="space-y-6">
             
             {/* CARD DE PROGRESSO DO PERÍODO AQUISITIVO */}
-            <Card className="p-6 border-slate-200/80 rounded-xl shadow-2xs space-y-4">
+            <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#1E1B4B]">
+                  <h2 className="text-sm font-semibold text-ink">
                     Progresso do Período Aquisitivo Vigente
                   </h2>
                   <p className="text-xs text-slate-500 font-normal mt-0.5">
@@ -484,19 +484,19 @@ export const VacationManagementScreen: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-semibold text-slate-700">
                   <span>8 Meses Concluídos (66.7%)</span>
-                  <span className="font-mono text-[#2563EB]">20 Dias Adquiridos de 30</span>
+                  <span className="font-mono text-accent">20 Dias Adquiridos de 30</span>
                 </div>
                 <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
-                  <div className="h-full bg-[#2563EB] rounded-full transition-all duration-500" style={{ width: '66.7%' }} />
+                  <div className="h-full bg-accent rounded-full transition-all duration-500" style={{ width: '66.7%' }} />
                 </div>
               </div>
             </Card>
 
             {/* TABELA DE HISTÓRICO DE SOLICITAÇÕES */}
-            <Card className="p-6 border-slate-200/80 rounded-xl shadow-2xs space-y-4">
+            <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h2 className="text-sm font-semibold text-[#1E1B4B] flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#2563EB]" />
+                <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-accent" />
                   <span>Histórico das Minhas Solicitações</span>
                 </h2>
               </div>
@@ -565,11 +565,11 @@ export const VacationManagementScreen: React.FC = () => {
         {/* ========================================================================= */}
         {activeTab === 'CALENDARIO_EQUIPE' && (
           <div className="space-y-6">
-            <Card className="p-6 border-slate-200/80 rounded-xl shadow-2xs space-y-6">
+            <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#1E1B4B] flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[#2563EB]" />
+                  <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-accent" />
                     <span>Linha do Tempo Visual de Férias da Equipe (Agosto 2026)</span>
                   </h2>
                   <p className="text-xs text-slate-500 font-normal mt-0.5">
@@ -618,7 +618,7 @@ export const VacationManagementScreen: React.FC = () => {
 
                   {/* Barra de Tempo Visual */}
                   <div className="w-full h-3 bg-slate-200/60 rounded-full relative overflow-hidden">
-                    <div className="absolute left-0 w-1/2 h-full bg-[#10B981] rounded-full" title="01 a 15 de Agosto" />
+                    <div className="absolute left-0 w-1/2 h-full bg-ok rounded-full" title="01 a 15 de Agosto" />
                   </div>
                 </div>
 
@@ -641,7 +641,7 @@ export const VacationManagementScreen: React.FC = () => {
 
                   {/* Barra de Tempo Visual */}
                   <div className="w-full h-3 bg-slate-200/60 rounded-full relative overflow-hidden">
-                    <div className="absolute left-[55%] w-[35%] h-full bg-[#2563EB] rounded-full" title="18 a 28 de Agosto" />
+                    <div className="absolute left-[55%] w-[35%] h-full bg-accent rounded-full" title="18 a 28 de Agosto" />
                   </div>
                 </div>
 
@@ -680,10 +680,10 @@ export const VacationManagementScreen: React.FC = () => {
           <div className="space-y-6">
             
             {/* PAINEL DE FILTROS E APROVAÇÃO DE RISCOS */}
-            <Card className="p-6 border-slate-200/80 rounded-xl shadow-2xs space-y-6">
+            <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#1E1B4B] flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4 text-rose-500" />
                     <span>Controle de Riscos de Vencimento CLT e Aprovações</span>
                   </h2>
@@ -697,7 +697,7 @@ export const VacationManagementScreen: React.FC = () => {
                   <select
                     value={riskFilter}
                     onChange={(e) => setRiskFilter(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value="TODOS">Todos os Riscos</option>
                     <option value="NORMAL">Status Normal</option>
@@ -709,7 +709,7 @@ export const VacationManagementScreen: React.FC = () => {
                   <select
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
-                    className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value="TODOS">Todos os Setores</option>
                     <option value="Tecnologia da Informação">Tecnologia da Informação</option>
@@ -750,7 +750,7 @@ export const VacationManagementScreen: React.FC = () => {
                         </td>
                         <td className="py-3 px-3 font-mono">{item.periodoAquisitivoInicio}</td>
                         <td className="py-3 px-3 font-mono text-slate-800 font-medium">{item.periodoConcessivoFim}</td>
-                        <td className="py-3 px-3 font-mono font-bold text-[#2563EB]">{item.diasSaldo} dias</td>
+                        <td className="py-3 px-3 font-mono font-bold text-accent">{item.diasSaldo} dias</td>
                         <td className="py-3 px-3">
                           {item.riskStatus === 'VENCIDO_DOBRO' && (
                             <Badge variant="danger" size="sm" className="font-medium">
@@ -785,9 +785,9 @@ export const VacationManagementScreen: React.FC = () => {
             </Card>
 
             {/* FILA DE APROVAÇÃO DE SOLICITAÇÕES PENDENTES DA EQUIPE */}
-            <Card className="p-6 border-slate-200/80 rounded-xl shadow-2xs space-y-4">
+            <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h2 className="text-sm font-semibold text-[#1E1B4B] flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
                   <UserCheck className="w-4 h-4 text-emerald-600" />
                   <span>Central de Aprovação de Solicitações da Equipe</span>
                 </h2>
@@ -810,7 +810,7 @@ export const VacationManagementScreen: React.FC = () => {
                         <div>
                           <span className="font-semibold text-slate-800 text-sm block">{req.employeeName}</span>
                           <span className="text-[11px] text-slate-500 block">{req.department}</span>
-                          <span className="text-[11px] font-mono text-[#2563EB] font-medium block mt-0.5">
+                          <span className="text-[11px] font-mono text-accent font-medium block mt-0.5">
                             Período: {req.startDate} a {req.endDate} ({req.daysCount} dias)
                           </span>
                         </div>
@@ -843,14 +843,14 @@ export const VacationManagementScreen: React.FC = () => {
 
         {/* MODAL INTELIGENTE DE SOLICITAÇÃO DE FÉRIAS (COM SIMULADOR E REGRAS CLT) */}
         {requestModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <form
               onSubmit={handleValidateAndSubmitRequest}
               className="bg-white border border-slate-200 w-full max-w-lg rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800"
             >
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-                <h3 className="text-base font-bold text-[#1E1B4B] flex items-center gap-2">
-                  <Palmtree className="w-5 h-5 text-[#2563EB]" />
+                <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                  <Palmtree className="w-5 h-5 text-accent" />
                   <span>Simulador e Solicitação de Férias CLT</span>
                 </h3>
                 <button type="button" onClick={() => setRequestModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
@@ -868,7 +868,7 @@ export const VacationManagementScreen: React.FC = () => {
                     required
                     value={formData.startDate}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-accent"
                   />
                   <span className="text-[10px] text-slate-500 mt-1 block">
                     Obs: Pela CLT (Art. 134, § 3º), o início não pode ser na Quinta ou Sexta-feira.
@@ -883,7 +883,7 @@ export const VacationManagementScreen: React.FC = () => {
                   <select
                     value={formData.durationDays}
                     onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value) })}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value={30}>30 Dias Corridos (Período Integral)</option>
                     <option value={20}>20 Dias Corridos</option>
@@ -905,7 +905,7 @@ export const VacationManagementScreen: React.FC = () => {
                       type="checkbox"
                       checked={formData.abonoPecuniario}
                       onChange={(e) => setFormData({ ...formData, abonoPecuniario: e.target.checked })}
-                      className="w-4 h-4 text-[#2563EB] rounded focus:ring-blue-500"
+                      className="w-4 h-4 text-accent rounded focus:ring-blue-500"
                     />
                   </div>
 
@@ -919,7 +919,7 @@ export const VacationManagementScreen: React.FC = () => {
                       type="checkbox"
                       checked={formData.advanceThirteenth}
                       onChange={(e) => setFormData({ ...formData, advanceThirteenth: e.target.checked })}
-                      className="w-4 h-4 text-[#2563EB] rounded focus:ring-blue-500"
+                      className="w-4 h-4 text-accent rounded focus:ring-blue-500"
                     />
                   </div>
 
@@ -947,7 +947,7 @@ export const VacationManagementScreen: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#2563EB] hover:bg-blue-700 shadow-sm flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
                   <span>Enviar Solicitação ao Gestor</span>
@@ -959,10 +959,10 @@ export const VacationManagementScreen: React.FC = () => {
 
         {/* MODAL DE VISUALIZAÇÃO / SIMULAÇÃO DE PDF DE RECIBO */}
         {pdfNoticeModalOpen && selectedPdfDoc && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-lg rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
-                <h3 className="text-base font-bold text-[#1E1B4B] flex items-center gap-2">
+                <h3 className="text-base font-bold text-ink flex items-center gap-2">
                   <FileText className="w-5 h-5 text-indigo-600" />
                   <span>Documento Oficial de Férias CLT (PDF)</span>
                 </h3>
@@ -988,7 +988,7 @@ export const VacationManagementScreen: React.FC = () => {
                     setPdfNoticeModalOpen(false);
                     showToast('Download do PDF do Recibo iniciado!', 'success');
                   }}
-                  className="px-4 py-2 bg-[#2563EB] text-white text-xs font-bold rounded-xl hover:bg-blue-700 flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 bg-accent text-white text-xs font-bold rounded-xl hover:bg-accent-hover flex items-center gap-1.5 shadow-sm"
                 >
                   <Download className="w-4 h-4" />
                   <span>Baixar Documento (PDF)</span>

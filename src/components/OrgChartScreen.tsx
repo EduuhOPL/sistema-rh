@@ -579,15 +579,15 @@ export const OrgChartScreen: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#2563EB] selection:text-white">
+    <div className="space-y-6 font-sans text-slate-800 selection:bg-accent selection:text-white">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* HEADER E BARRA DE CONTROLES DO RH */}
         <header className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                <Network className="w-5 h-5 text-[#2563EB]" />
+              <span className="p-2 bg-app-raised text-ink-muted rounded-lg border border-line">
+                <Network className="w-5 h-5 text-current" />
               </span>
               Organograma Canvas Livre (Estilo Figma & n8n)
             </h1>
@@ -606,7 +606,7 @@ export const OrgChartScreen: React.FC = () => {
                   onClick={() => setIsEditMode(!isEditMode)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
                     isEditMode
-                      ? 'bg-[#2563EB] text-white shadow-sm'
+                      ? 'bg-accent text-white shadow-sm'
                       : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                   }`}
                 >
@@ -619,7 +619,7 @@ export const OrgChartScreen: React.FC = () => {
                   className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 transition-all flex items-center gap-1.5"
                   title="Alinhar Nós Automaticamente"
                 >
-                  <LayoutGrid className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <LayoutGrid className="w-3.5 h-3.5 text-accent" />
                   <span>Organizar Árvore</span>
                 </button>
 
@@ -643,7 +643,7 @@ export const OrgChartScreen: React.FC = () => {
                 placeholder="Buscar colaborador ou cargo..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] transition-colors"
+                className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-800 focus:outline-none focus:border-accent transition-colors"
               />
             </div>
           </div>
@@ -651,8 +651,8 @@ export const OrgChartScreen: React.FC = () => {
 
         {/* INSTRUÇÃO DE ARRASTO LIVRE PARA O USUÁRIO */}
         {isRH && isEditMode && (
-          <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center gap-3 text-blue-900 text-xs shadow-xs">
-            <Sparkles className="w-5 h-5 text-[#2563EB] flex-shrink-0 animate-pulse" />
+          <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center gap-3 text-blue-900 text-xs shadow-sm">
+            <Sparkles className="w-5 h-5 text-accent flex-shrink-0 animate-pulse" />
             <div>
               <strong className="block text-blue-900 font-bold">Modo Canvas Livre com Curvas SVG Ativado</strong>
               Clique e arraste qualquer card para qualquer lugar no espaço do canvas. As linhas azuis continuarão conectadas em tempo real. Solte sobre outro colaborador para alterar o gestor.
@@ -689,7 +689,7 @@ export const OrgChartScreen: React.FC = () => {
           className="relative bg-slate-50 border border-slate-200 rounded-xl p-6 overflow-auto min-h-[480px] shadow-sm select-none bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:20px_20px]"
         >
           {/* BARRA FLUTUANTE DE CONTROLE DE ZOOM DO CANVAS */}
-          <div className="absolute bottom-4 right-4 z-40 flex items-center gap-1 bg-white/95 backdrop-blur-xs p-1.5 rounded-xl border border-slate-200 shadow-md text-xs">
+          <div className="absolute bottom-4 right-4 z-40 flex items-center gap-1 bg-white/95 backdrop-blur-sm p-1.5 rounded-xl border border-slate-200 shadow-md text-xs">
             <button
               onClick={handleZoomOut}
               className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-700 font-bold transition-colors"
@@ -781,18 +781,18 @@ export const OrgChartScreen: React.FC = () => {
                     }}
                     className={`absolute rounded-xl bg-white border shadow-sm transition-shadow cursor-pointer z-10 ${
                       isBeingDragged
-                        ? 'opacity-85 shadow-2xl ring-4 ring-[#2563EB]/40 z-50 cursor-grabbing scale-105'
+                        ? 'opacity-85 shadow-2xl ring-4 ring-accent/40 z-50 cursor-grabbing scale-105'
                         : isHoveredTarget
                         ? 'border-emerald-500 ring-4 ring-emerald-500/30 scale-105 z-40 shadow-xl bg-emerald-50/20'
                         : isMatched
-                        ? 'bg-blue-50 border-[#2563EB] ring-2 ring-[#2563EB] z-20'
-                        : 'border-slate-200 hover:border-[#2563EB] hover:shadow-md'
+                        ? 'bg-blue-50 border-accent ring-2 ring-accent z-20'
+                        : 'border-slate-200 hover:border-accent hover:shadow-md'
                     }`}
                   >
                     {/* OVERLAY VISUAL AO SOBREVOAR GESTOR ALVO */}
                     {isHoveredTarget && (
                       <div className="absolute inset-0 rounded-xl bg-emerald-500/10 border-2 border-dashed border-emerald-600 backdrop-blur-[1px] flex flex-col items-center justify-center p-2 z-30 pointer-events-none animate-pulse">
-                        <span className="text-[11px] font-extrabold text-emerald-900 bg-white/95 px-2.5 py-1 rounded-lg shadow-xs flex items-center gap-1.5 border border-emerald-300">
+                        <span className="text-[11px] font-extrabold text-emerald-900 bg-white/95 px-2.5 py-1 rounded-lg shadow-sm flex items-center gap-1.5 border border-emerald-300">
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
                           <span>Soltar para definir como Gestor</span>
                         </span>
@@ -801,11 +801,11 @@ export const OrgChartScreen: React.FC = () => {
 
                     {/* PIN HANDLES VISUAIS (ESTILO FIGMA / N8N) */}
                     {node.gestorId && (
-                      <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#2563EB] border-2 border-white shadow-xs z-20" />
+                      <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-accent border-2 border-white shadow-sm z-20" />
                     )}
 
                     {hasChildren && (
-                      <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-xs z-20" />
+                      <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-sm z-20" />
                     )}
 
                     {/* CONTEÚDO DO CARD DO COLABORADOR */}
@@ -813,7 +813,7 @@ export const OrgChartScreen: React.FC = () => {
                       <div className="flex items-center gap-2.5">
                         {isRH && isEditMode && (
                           <div
-                            className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-[#2563EB] transition-colors p-0.5"
+                            className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-accent transition-colors p-0.5"
                             title="Clique e arraste para qualquer lugar no canvas"
                           >
                             <GripVertical className="w-4 h-4" />
@@ -823,15 +823,15 @@ export const OrgChartScreen: React.FC = () => {
                         <img
                           src={node.avatarUrl}
                           alt={node.fullName}
-                          className="w-10 h-10 rounded-full object-cover border border-slate-300 shadow-xs flex-shrink-0"
+                          className="w-10 h-10 rounded-full object-cover border border-slate-300 shadow-sm flex-shrink-0"
                         />
 
                         <div className="truncate flex-1">
-                          <h3 className="text-xs font-bold text-slate-800 hover:text-[#2563EB] transition-colors truncate">
+                          <h3 className="text-xs font-bold text-slate-800 hover:text-accent transition-colors truncate">
                             {node.fullName}
                           </h3>
                           <p className="text-[11px] text-slate-500 truncate">{node.cargo}</p>
-                          <span className="inline-block mt-0.5 text-[9px] font-bold text-[#2563EB] bg-blue-50 px-1.5 py-0.2 rounded-md border border-blue-100">
+                          <span className="inline-block mt-0.5 text-[9px] font-bold text-accent bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100">
                             {node.departamento}
                           </span>
                         </div>
@@ -845,7 +845,7 @@ export const OrgChartScreen: React.FC = () => {
                         >
                           <button
                             onClick={() => handleOpenAddModal(node.id)}
-                            className="p-1.5 rounded-lg bg-blue-50 text-[#2563EB] hover:bg-blue-100 border border-blue-200 transition-colors"
+                            className="p-1.5 rounded-lg bg-blue-50 text-accent hover:bg-blue-100 border border-blue-200 transition-colors"
                             title="Adicionar Subordinado Direto"
                           >
                             <UserPlus className="w-3.5 h-3.5" />
@@ -886,7 +886,7 @@ export const OrgChartScreen: React.FC = () => {
 
         {/* MODAL DE DETALHES DO COLABORADOR */}
         {selectedNode && !formModalOpen && !moveModalOpen && !deleteModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-md rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
               <div className="flex justify-between items-start">
                 <div className="flex items-center gap-3">
@@ -898,7 +898,7 @@ export const OrgChartScreen: React.FC = () => {
                   <div>
                     <h3 className="text-base font-bold text-slate-800">{selectedNode.fullName}</h3>
                     <p className="text-xs text-slate-500">{selectedNode.cargo}</p>
-                    <span className="inline-block mt-0.5 text-[10px] font-bold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                    <span className="inline-block mt-0.5 text-[10px] font-bold text-accent bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
                       {selectedNode.departamento}
                     </span>
                   </div>
@@ -911,7 +911,7 @@ export const OrgChartScreen: React.FC = () => {
                 <div>ID Único: <strong className="text-slate-500">{selectedNode.id}</strong></div>
                 <div>
                   Gestor Direto:{' '}
-                  <strong className="text-[#2563EB]">
+                  <strong className="text-accent">
                     {flatProfiles.find((p) => p.id === selectedNode.gestorId)?.fullName || 'Diretoria Executiva (Raíz)'}
                   </strong>
                 </div>
@@ -921,7 +921,7 @@ export const OrgChartScreen: React.FC = () => {
                 {isRH && isEditMode && (
                   <button
                     onClick={() => handleOpenEditModal(selectedNode)}
-                    className="px-4 py-2 bg-[#2563EB] text-white text-xs font-bold rounded-xl hover:bg-blue-700 flex items-center gap-1.5"
+                    className="px-4 py-2 bg-accent text-white text-xs font-bold rounded-xl hover:bg-accent-hover flex items-center gap-1.5"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     <span>Editar Informações</span>
@@ -940,14 +940,14 @@ export const OrgChartScreen: React.FC = () => {
 
         {/* MODAL DE ADICIONAR / EDITAR NÓ */}
         {formModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <form
               onSubmit={handleSaveNode}
               className="bg-white border border-slate-200 w-full max-w-lg rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800"
             >
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                 <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                  <UserPlus className="w-5 h-5 text-[#2563EB]" />
+                  <UserPlus className="w-5 h-5 text-accent" />
                   <span>{editingNode ? 'Editar Integrante do Organograma' : 'Adicionar Novo Colaborador'}</span>
                 </h3>
                 <button type="button" onClick={() => setFormModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
@@ -964,7 +964,7 @@ export const OrgChartScreen: React.FC = () => {
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="Ex: Mariana Oliveira"
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -979,7 +979,7 @@ export const OrgChartScreen: React.FC = () => {
                       value={formData.cargo}
                       onChange={(e) => setFormData({ ...formData, cargo: e.target.value })}
                       placeholder="Ex: Gerente de TI"
-                      className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                     />
                   </div>
 
@@ -993,7 +993,7 @@ export const OrgChartScreen: React.FC = () => {
                       value={formData.departamento}
                       onChange={(e) => setFormData({ ...formData, departamento: e.target.value })}
                       placeholder="Ex: Tecnologia da Informação"
-                      className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                     />
                   </div>
                 </div>
@@ -1007,7 +1007,7 @@ export const OrgChartScreen: React.FC = () => {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="colaborador@empresa.com"
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -1018,7 +1018,7 @@ export const OrgChartScreen: React.FC = () => {
                   <select
                     value={formData.gestorId}
                     onChange={(e) => setFormData({ ...formData, gestorId: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value="">Nenhum / Diretoria Executiva (Nó Raíz)</option>
                     {flatProfiles
@@ -1042,7 +1042,7 @@ export const OrgChartScreen: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#2563EB] hover:bg-blue-700 shadow-sm flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
                   <span>{editingNode ? 'Salvar Alterações' : 'Cadastrar no Organograma'}</span>
@@ -1054,7 +1054,7 @@ export const OrgChartScreen: React.FC = () => {
 
         {/* MODAL DE REATRIBUIÇÃO DE GESTOR */}
         {moveModalOpen && movingNode && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-md rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                 <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -1078,7 +1078,7 @@ export const OrgChartScreen: React.FC = () => {
                   <select
                     value={targetGestorId}
                     onChange={(e) => setTargetGestorId(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value="">Sem Gestor / Promover a Nó Raíz (Diretoria)</option>
                     {flatProfiles
@@ -1119,7 +1119,7 @@ export const OrgChartScreen: React.FC = () => {
 
         {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
         {deleteModalOpen && deletingNode && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-md rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                 <h3 className="text-base font-bold text-rose-600 flex items-center gap-2">

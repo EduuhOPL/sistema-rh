@@ -178,29 +178,29 @@ export const PerformancePDIScreen: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#20a8d8] selection:text-white">
+    <div className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* HEADER DO MÓDULO */}
-        <header className="bg-white border border-slate-200 rounded p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <header className="bg-app-surface border border-line rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
-            <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-blue-50 text-[#2563EB] rounded-lg border border-blue-100">
-                <BarChart3 className="w-5 h-5 text-[#2563EB]" />
+            <h1 className="text-xl font-bold text-ink tracking-tight flex items-center gap-2.5">
+              <span className="p-2 bg-accent-soft text-accent rounded-lg border border-accent/20">
+                <BarChart3 className="w-5 h-5" />
               </span>
               Avaliação de Desempenho, Matriz 9-Box & PDI
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-ink-muted mt-1">
               Mapeamento de talentos, ciclos de avaliação 360° e Plano de Desenvolvimento Individual.
             </p>
           </div>
 
           {/* Abas Alternadoras das Visões */}
-          <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-2 bg-app-raised p-1.5 rounded-xl border border-line">
             <button
               onClick={() => setActiveSubTab('9BOX')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeSubTab === '9BOX' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                activeSubTab === '9BOX' ? 'bg-accent text-accent-on shadow-sm' : 'text-ink-muted hover:text-ink'
               }`}
             >
               Matriz 9-Box
@@ -209,7 +209,7 @@ export const PerformancePDIScreen: React.FC = () => {
             <button
               onClick={() => setActiveSubTab('EVALUATION')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeSubTab === 'EVALUATION' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                activeSubTab === 'EVALUATION' ? 'bg-accent text-accent-on shadow-sm' : 'text-ink-muted hover:text-ink'
               }`}
             >
               Nova Avaliação
@@ -218,7 +218,7 @@ export const PerformancePDIScreen: React.FC = () => {
             <button
               onClick={() => setActiveSubTab('PDI')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeSubTab === 'PDI' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                activeSubTab === 'PDI' ? 'bg-accent text-accent-on shadow-sm' : 'text-ink-muted hover:text-ink'
               }`}
             >
               Meu PDI
@@ -247,7 +247,7 @@ export const PerformancePDIScreen: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label className="block text-xs font-bold text-ink-muted mb-1">
                   Nome do Ciclo de Avaliação *
                 </label>
                 <input
@@ -255,18 +255,18 @@ export const PerformancePDIScreen: React.FC = () => {
                   required
                   value={evalForm.cycleName}
                   onChange={(e) => setEvalForm({ ...evalForm, cycleName: e.target.value })}
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label className="block text-xs font-bold text-ink-muted mb-1">
                   Tipo de Avaliação *
                 </label>
                 <select
                   value={evalForm.evalType}
                   onChange={(e) => setEvalForm({ ...evalForm, evalType: e.target.value as EvaluationType })}
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
                 >
                   <option value="AUTOAVALIACAO">Autoavaliação do Colaborador</option>
                   <option value="GESTOR">Avaliação pelo Gestor Direto</option>
@@ -275,10 +275,10 @@ export const PerformancePDIScreen: React.FC = () => {
               </div>
 
               {/* Slider de Desempenho */}
-              <div className="bg-slate-50 p-4 rounded border border-slate-200 space-y-2">
+              <div className="bg-app-raised p-4 rounded-xl border border-line space-y-2">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="font-bold text-slate-700 uppercase">Nota de Desempenho</span>
-                  <span className="font-mono font-bold text-[#20a8d8] text-sm">{evalForm.performance}.0 / 5.0</span>
+                  <span className="font-bold text-ink uppercase">Nota de Desempenho</span>
+                  <span className="font-mono font-bold text-accent text-sm tabular-nums">{evalForm.performance}.0 / 5.0</span>
                 </div>
                 <input
                   type="range"
@@ -287,15 +287,15 @@ export const PerformancePDIScreen: React.FC = () => {
                   step="1"
                   value={evalForm.performance}
                   onChange={(e) => setEvalForm({ ...evalForm, performance: Number(e.target.value) })}
-                  className="w-full accent-[#20a8d8] cursor-pointer"
+                  className="w-full accent-accent cursor-pointer"
                 />
               </div>
 
               {/* Slider de Potencial */}
-              <div className="bg-slate-50 p-4 rounded border border-slate-200 space-y-2">
+              <div className="bg-app-raised p-4 rounded-xl border border-line space-y-2">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="font-bold text-slate-700 uppercase">Nota de Potencial</span>
-                  <span className="font-mono font-bold text-emerald-600 text-sm">{evalForm.potential}.0 / 5.0</span>
+                  <span className="font-bold text-ink uppercase">Nota de Potencial</span>
+                  <span className="font-mono font-bold text-ok text-sm tabular-nums">{evalForm.potential}.0 / 5.0</span>
                 </div>
                 <input
                   type="range"
@@ -304,12 +304,12 @@ export const PerformancePDIScreen: React.FC = () => {
                   step="1"
                   value={evalForm.potential}
                   onChange={(e) => setEvalForm({ ...evalForm, potential: Number(e.target.value) })}
-                  className="w-full accent-emerald-600 cursor-pointer"
+                  className="w-full accent-ok cursor-pointer"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label className="block text-xs font-bold text-ink-muted mb-1">
                   Parecer Qualitativo e Feedback *
                 </label>
                 <textarea
@@ -318,7 +318,7 @@ export const PerformancePDIScreen: React.FC = () => {
                   value={evalForm.comments}
                   onChange={(e) => setEvalForm({ ...evalForm, comments: e.target.value })}
                   placeholder="Comentários sobre entregas, comportamento e oportunidades..."
-                  className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
+                  className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink resize-none focus:outline-none focus:border-accent"
                 />
               </div>
             </div>
@@ -326,7 +326,7 @@ export const PerformancePDIScreen: React.FC = () => {
             <div className="pt-2 flex justify-end">
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#2563EB] hover:bg-blue-700 shadow-sm transition-all"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm transition-all"
               >
                 Salvar Avaliação
               </button>
@@ -346,7 +346,7 @@ export const PerformancePDIScreen: React.FC = () => {
 
               <button
                 onClick={() => setIsGoalModalOpen(true)}
-                className="px-4 py-2 bg-[#2563EB] hover:bg-blue-700 rounded-xl text-xs font-bold text-white shadow-sm"
+                className="px-4 py-2 bg-accent hover:bg-accent-hover rounded-xl text-xs font-bold text-white shadow-sm"
               >
                 + Adicionar Nova Meta de PDI
               </button>
@@ -358,7 +358,7 @@ export const PerformancePDIScreen: React.FC = () => {
                 <div key={goal.id} className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3 hover:border-slate-300 transition-all">
                   <div className="flex justify-between items-start">
                     <div>
-                      <span className="text-[10px] font-bold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                      <span className="text-[10px] font-bold text-accent bg-accent-soft px-2 py-0.5 rounded border border-accent/20">
                         {goal.category}
                       </span>
                       <h3 className="text-sm font-bold text-slate-800 mt-1">{goal.title}</h3>
@@ -382,9 +382,9 @@ export const PerformancePDIScreen: React.FC = () => {
 
                     <div className="flex items-center gap-3 w-48">
                       <div className="flex-1 h-2 bg-slate-200 rounded overflow-hidden">
-                        <div className="h-full bg-[#2563EB] transition-all" style={{ width: `${goal.progressPercent}%` }} />
+                        <div className="h-full bg-accent transition-all" style={{ width: `${goal.progressPercent}%` }} />
                       </div>
-                      <span className="text-xs font-mono font-bold text-[#2563EB]">{goal.progressPercent}%</span>
+                      <span className="text-xs font-mono font-bold text-accent">{goal.progressPercent}%</span>
                     </div>
                   </div>
                 </div>
@@ -396,7 +396,7 @@ export const PerformancePDIScreen: React.FC = () => {
 
         {/* MODAL DE CADASTRO DE META DE PDI */}
         {isGoalModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white border border-slate-200 w-full max-w-lg rounded-xl p-6 shadow-lg space-y-4 text-slate-800">
               <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                 <h3 className="text-base font-bold text-slate-800">Cadastrar Nova Meta de PDI</h3>
@@ -412,7 +412,7 @@ export const PerformancePDIScreen: React.FC = () => {
                     value={goalForm.title}
                     onChange={(e) => setGoalForm({ ...goalForm, title: e.target.value })}
                     placeholder="Ex: Certificação AWS ou Curso de Liderança..."
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -421,7 +421,7 @@ export const PerformancePDIScreen: React.FC = () => {
                   <select
                     value={goalForm.category}
                     onChange={(e) => setGoalForm({ ...goalForm, category: e.target.value as any })}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
                   >
                     <option value="Técnica">Técnica</option>
                     <option value="Comportamental">Comportamental</option>
@@ -438,7 +438,7 @@ export const PerformancePDIScreen: React.FC = () => {
                     value={goalForm.description}
                     onChange={(e) => setGoalForm({ ...goalForm, description: e.target.value })}
                     placeholder="Descreva as etapas para conclusão..."
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -449,7 +449,7 @@ export const PerformancePDIScreen: React.FC = () => {
                     required
                     value={goalForm.dueDate}
                     onChange={(e) => setGoalForm({ ...goalForm, dueDate: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 font-mono focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -457,7 +457,7 @@ export const PerformancePDIScreen: React.FC = () => {
                   <button onClick={() => setIsGoalModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">
                     Cancelar
                   </button>
-                  <button type="submit" className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#2563EB] hover:bg-blue-700 shadow-sm">
+                  <button type="submit" className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm">
                     Salvar Meta
                   </button>
                 </div>

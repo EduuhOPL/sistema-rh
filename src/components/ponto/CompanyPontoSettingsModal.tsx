@@ -52,10 +52,10 @@ export const CompanyPontoSettingsModal: React.FC<CompanyPontoSettingsModalProps>
       description="Defina se o reconhecimento facial e geolocalização são obrigatórios"
       size="md"
     >
-      <div className="flex flex-col gap-5 py-1">
+      <div className="flex flex-col gap-5 py-1 font-sans text-ink">
         {/* Opção de Biometria Facial */}
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-800">
+          <label className="text-xs font-bold text-ink">
             Reconhecimento Facial (Validação por Foto)
           </label>
 
@@ -71,12 +71,12 @@ export const CompanyPontoSettingsModal: React.FC<CompanyPontoSettingsModalProps>
                 onClick={() => setFacialMode(option.id as any)}
                 className={`p-3 rounded-lg border text-left flex flex-col gap-1 transition-all ${
                   facialMode === option.id
-                    ? 'border-[#20a8d8] bg-blue-50/60 ring-2 ring-[#20a8d8]/20'
-                    : 'border-slate-200 hover:bg-slate-50'
+                    ? 'border-accent bg-accent-soft ring-1 ring-accent'
+                    : 'border-line hover:bg-app-raised'
                 }`}
               >
-                <span className="text-xs font-bold text-slate-800">{option.label}</span>
-                <span className="text-[10px] text-slate-500 leading-tight">{option.desc}</span>
+                <span className="text-xs font-bold text-ink">{option.label}</span>
+                <span className="text-[10px] text-ink-muted leading-tight">{option.desc}</span>
               </button>
             ))}
           </div>
@@ -84,25 +84,25 @@ export const CompanyPontoSettingsModal: React.FC<CompanyPontoSettingsModalProps>
 
         {/* Tolerância de GPS */}
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-800">
+          <label className="text-xs font-bold text-ink">
             Tolerância de Geolocalização (GPS em Metros)
           </label>
           <input
             type="number"
             value={gpsTolerance}
             onChange={(e) => setGpsTolerance(Number(e.target.value))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#20a8d8]/20"
+            className="w-full rounded border border-line bg-app-surface px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
           />
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-ink-faint">
             Distância máxima permitida em relação ao endereço cadastrado da empresa.
           </span>
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-          <Button variant="outline" onClick={onClose}>
+        <div className="flex justify-end gap-2 pt-3 border-t border-line">
+          <Button variant="outline" size="sm" onClick={onClose}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={handleSave}>
+          <Button variant="primary" size="sm" onClick={handleSave}>
             Salvar Política
           </Button>
         </div>

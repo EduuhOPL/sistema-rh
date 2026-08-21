@@ -5,6 +5,8 @@ export interface CardProps {
   className?: string;
   header?: React.ReactNode;
   footer?: React.ReactNode;
+  noPadding?: boolean;
+  onClick?: () => void;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -12,12 +14,25 @@ export const Card: React.FC<CardProps> = ({
   className = '',
   header,
   footer,
+  noPadding = false,
+  onClick,
 }) => {
   return (
-    <div className={`bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden flex flex-col transition-all duration-200 ${className}`}>
-      {header && <div className="px-6 py-4.5 border-b border-slate-100 bg-slate-50/50">{header}</div>}
-      <div className="p-6 flex-1">{children}</div>
-      {footer && <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50">{footer}</div>}
+    <div
+      onClick={onClick}
+      className={`bg-app-surface border border-line rounded-xl shadow-sm overflow-hidden flex flex-col text-ink transition-all ${className}`}
+    >
+      {header && (
+        <div className="px-[18px] py-3.5 border-b border-line bg-app-raised font-sans text-ink font-semibold text-sm">
+          {header}
+        </div>
+      )}
+      <div className={noPadding ? 'flex-1' : 'p-[18px] flex-1'}>{children}</div>
+      {footer && (
+        <div className="px-[18px] py-3.5 border-t border-line bg-app-raised text-xs text-ink-muted">
+          {footer}
+        </div>
+      )}
     </div>
   );
 };

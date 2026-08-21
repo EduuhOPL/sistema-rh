@@ -54,44 +54,14 @@ export interface EmployeeProfileSummary {
 // Badges de Status do Espelho de Ponto
 const STATUS_BADGES: Record<
   DayTimesheet['status'],
-  { label: string; bg: string; text: string; border: string }
+  { label: string; variant: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
 > = {
-  OK: {
-    label: 'Normal',
-    bg: 'bg-emerald-500/10',
-    text: 'text-emerald-400',
-    border: 'border-emerald-500/20',
-  },
-  ODD_LOGS: {
-    label: 'Batida Ímpar',
-    bg: 'bg-amber-500/10',
-    text: 'text-amber-400',
-    border: 'border-amber-500/30',
-  },
-  MISSING: {
-    label: 'Sem Registro',
-    bg: 'bg-rose-500/10',
-    text: 'text-rose-400',
-    border: 'border-rose-500/30',
-  },
-  PENDING_ADJUSTMENT: {
-    label: 'Tratamento Pendente',
-    bg: 'bg-indigo-500/10',
-    text: 'text-indigo-400',
-    border: 'border-indigo-500/30',
-  },
-  APPROVED_ADJUSTMENT: {
-    label: 'Tratado (Portaria 671)',
-    bg: 'bg-blue-500/10',
-    text: 'text-blue-400',
-    border: 'border-blue-500/30',
-  },
-  WEEKEND: {
-    label: 'Folga',
-    bg: 'bg-slate-800/50',
-    text: 'text-slate-400',
-    border: 'border-slate-700/50',
-  },
+  OK: { label: 'Normal', variant: 'success' },
+  ODD_LOGS: { label: 'Batida Ímpar', variant: 'warning' },
+  MISSING: { label: 'Sem Registro', variant: 'danger' },
+  PENDING_ADJUSTMENT: { label: 'Tratamento Pendente', variant: 'warning' },
+  APPROVED_ADJUSTMENT: { label: 'Tratado (Portaria 671)', variant: 'info' },
+  WEEKEND: { label: 'Folga', variant: 'neutral' },
 };
 
 // Mapeamento legível de turnos/slots
@@ -208,6 +178,13 @@ export const TimesheetScreen: React.FC = () => {
       setSelectedEmployeeId(profile.id);
     }
   }, [profile, selectedEmployeeId]);
+
+  // Notificação Push em Tempo Real via WebSocket (Supabase Realtime)
+  const [realtimeNotification, setRealtimeNotification] = useState<{
+    status: 'APPROVED' | 'REJECTED';
+    message: string;
+    timestamp: string;
+  } | null>(null);
 
   // ----------------------------------------------------------------------------
   // 1. CARREGAR LISTA DE COLABORADORES (PARA GESTORES E RH ADMIN)
@@ -350,6 +327,42 @@ export const TimesheetScreen: React.FC = () => {
   useEffect(() => {
     fetchMonthData();
   }, [fetchMonthData]);
+
+  // Inscrição em canal WebSocket para escutar aprovações/rejeições do gestor em tempo real
+  useEffect(() => {
+    if (!profile?.id || !isSupabaseConfigured) return;
+
+    const channel = supabase
+      .channel(`timesheet_user_${profile.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'time_adjustments',
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload: any) => {
+          const newStatus = payload.new?.status;
+          if (newStatus === 'APPROVED' || newStatus === 'REJECTED') {
+            setRealtimeNotification({
+              status: newStatus,
+              message:
+                newStatus === 'APPROVED'
+                  ? 'Seu ajuste de ponto foi APROVADO pelo gestor! O espelho foi recalculado em tempo real.'
+                  : 'Seu ajuste de ponto foi REJEITADO pelo gestor.',
+              timestamp: new Date().toLocaleTimeString(),
+            });
+            fetchMonthData();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.id, fetchMonthData]);
 
   // ----------------------------------------------------------------------------
   // 3. CONSOLIDAÇÃO DO ESPELHO DE PONTO (PORTARIA 671/MTP)
@@ -690,82 +703,93 @@ export const TimesheetScreen: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-[#20a8d8] selection:text-white">
+    <div className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
       <div className="max-w-6xl w-full mx-auto space-y-6">
+
+        {/* NOTIFICAÇÃO PUSH EM TEMPO REAL VIA WEBSOCKET */}
+        {realtimeNotification && (
+          <div
+            className={`p-4 rounded-xl border flex items-center justify-between gap-4 shadow-md ${
+              realtimeNotification.status === 'APPROVED'
+                ? 'bg-ok-soft border-ok/30 text-ok'
+                : 'bg-crit-soft border-crit/30 text-crit'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-3 h-3 rounded-full bg-ok animate-ping" />
+              <div>
+                <strong className="text-xs font-bold block">
+                  {realtimeNotification.status === 'APPROVED' ? '✓ Atualização em Tempo Real (Aprovado)' : '✕ Atualização em Tempo Real (Rejeitado)'}
+                </strong>
+                <p className="text-xs">{realtimeNotification.message}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono text-ink-muted">{realtimeNotification.timestamp}</span>
+              <button
+                onClick={() => setRealtimeNotification(null)}
+                className="text-xs font-bold px-2 py-1 bg-app-surface hover:bg-app-raised rounded border border-line"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* BUSCA DE FUNCIONÁRIOS (PAINEL PARA GESTORES E RH ADMIN) */}
         {isManagerOrAdmin && (
-          <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border border-slate-700/60 rounded p-5 shadow-md text-white space-y-4">
+          <div className="bg-nav-bg border border-nav-line rounded-xl p-5 shadow-sm text-nav-text space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#20a8d8] bg-[#20a8d8]/10 px-2.5 py-1 rounded border border-[#20a8d8]/20">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-accent bg-accent-soft px-2.5 py-1 rounded border border-accent/20">
                   Gestão de Espelho de Ponto (Portaria 671/MTP)
                 </span>
-                <h2 className="text-base font-bold mt-2 flex items-center gap-2">
-                  <svg className="w-5 h-5 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <h2 className="text-base font-bold mt-2 flex items-center gap-2 text-white">
+                  <svg className="w-5 h-5 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
-                  Consultar Espelho por Colaborador
+                  Painel de Supervisão e Auditoria de Ponto
                 </h2>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  Clique diretamente sobre qualquer célula de horário para tratar ou corrigir uma marcação específica.
+                <p className="text-xs text-nav-text mt-1">
+                  Selecione qualquer colaborador da organização para inspecionar, auditar ou tratar inconsistências.
                 </p>
               </div>
 
-              {/* Botão de retorno rápido para o próprio espelho */}
-              {selectedEmployeeId !== profile?.id && (
+              {selectedEmployeeId && selectedEmployeeId !== profile?.id && (
                 <button
-                  onClick={() => {
-                    setSelectedEmployeeId(profile?.id || '');
-                    setEmployeeSearchQuery('');
-                  }}
-                  className="text-xs font-semibold text-[#20a8d8] hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-1.5 rounded transition-all flex items-center gap-1.5 self-start sm:self-auto"
+                  onClick={() => setSelectedEmployeeId(profile?.id || '')}
+                  className="text-xs font-semibold text-accent hover:text-white bg-nav-active hover:bg-nav-active/80 border border-nav-line px-3 py-1.5 rounded transition-all flex items-center gap-1.5 self-start sm:self-auto"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                  Ver Meu Próprio Espelho
+                  <span>✕ Limpar seleção</span>
                 </button>
               )}
             </div>
 
-            {/* SELETOR E CAMPO DE BUSCA DE COLABORADOR */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Buscar Funcionário (Nome / CPF / Cargo)
-                </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-nav-text">Filtrar Colaborador por Nome, CPF ou Matrícula:</label>
                 <div className="relative">
                   <input
                     type="text"
                     value={employeeSearchQuery}
                     onChange={(e) => setEmployeeSearchQuery(e.target.value)}
-                    placeholder="Digite para filtrar..."
-                    className="w-full bg-slate-800/90 border border-slate-600 rounded px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#20a8d8]"
+                    placeholder="Digite o nome, CPF ou cargo..."
+                    className="w-full bg-nav-active border border-nav-line rounded px-3 py-2 text-xs text-white placeholder-nav-group focus:outline-none focus:border-accent"
                   />
-                  {employeeSearchQuery && (
-                    <button
-                      onClick={() => setEmployeeSearchQuery('')}
-                      className="absolute right-2.5 top-2 text-xs text-slate-400 hover:text-white"
-                    >
-                      ✕
-                    </button>
-                  )}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
-                  Selecionar Funcionário ({filteredEmployees.length})
-                </label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-nav-text">Ou selecione diretamente na listagem ({employeesList.length} colaboradores):</label>
                 <select
-                  value={selectedEmployeeId}
-                  onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-600 rounded px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-[#20a8d8] cursor-pointer"
+                  value={selectedEmployeeId || ''}
+                  onChange={(e) => setSelectedEmployeeId(e.target.value || null)}
+                  className="w-full bg-nav-active border border-nav-line rounded px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-accent cursor-pointer"
                 >
-                  {filteredEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id} className="bg-slate-800 text-white">
-                      {emp.fullName} - {emp.cargo} ({emp.departamento})
+                  <option value="">-- Meu Próprio Espelho de Ponto --</option>
+                  {employeesList.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.fullName} ({emp.cargo} • {emp.departamento})
                     </option>
                   ))}
                 </select>
@@ -779,7 +803,7 @@ export const TimesheetScreen: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-                <svg className="w-6 h-6 text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-6 h-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 Espelho de Ponto {selectedEmployeeProfile?.fullName ? `- ${selectedEmployeeProfile.fullName}` : 'Individual'}
@@ -830,7 +854,7 @@ export const TimesheetScreen: React.FC = () => {
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="bg-transparent text-xs font-bold text-[#20a8d8] focus:outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-bold text-accent focus:outline-none cursor-pointer"
                 >
                   {[2024, 2025, 2026, 2027].map((yr) => (
                     <option key={yr} value={yr} className="bg-white text-slate-800">
@@ -928,39 +952,45 @@ export const TimesheetScreen: React.FC = () => {
                                   onClick={() => handleOpenModalForSlot(day, slotKey, value)}
                                   className={`group w-full py-1.5 px-2 rounded font-mono font-bold text-xs transition-all flex items-center justify-center gap-1 border ${
                                     value
-                                      ? 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-[#20a8d8]/10 hover:border-[#20a8d8] hover:text-[#20a8d8] shadow-2xs'
-                                      : 'bg-slate-50/40 border-dashed border-slate-300 text-slate-400 hover:bg-[#20a8d8]/10 hover:border-[#20a8d8] hover:text-[#20a8d8]'
+                                      ? 'bg-app-raised border-line text-ink hover:bg-accent-soft hover:border-accent hover:text-accent shadow-sm'
+                                      : 'bg-app-surface border-dashed border-line text-ink-faint hover:bg-accent-soft hover:border-accent hover:text-accent'
                                   }`}
                                   title={value ? `Clique para tratar ${SLOT_LABELS[slotKey]} (${value})` : `Clique para incluir ${SLOT_LABELS[slotKey]}`}
                                 >
                                   <span>{value || '--:--'}</span>
-                                  <svg className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-[#20a8d8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <svg className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                                   </svg>
                                 </button>
                               ) : (
-                                <span className="font-mono text-slate-400">--:--</span>
+                                <span className="font-mono text-ink-faint">--:--</span>
                               )}
                             </td>
                           );
                         })}
 
-                        <td className="py-3 px-3 text-center font-mono font-bold text-slate-800">
+                        <td className="py-3 px-3 text-center font-mono font-bold text-ink tabular-nums">
                           {day.totalWorkedMinutes > 0
                             ? `${String(Math.floor(day.totalWorkedMinutes / 60)).padStart(2, '0')}:${String(day.totalWorkedMinutes % 60).padStart(2, '0')}`
                             : '00:00'}
                         </td>
-                        <td className="py-3 px-3 text-center font-mono font-bold">
+                        <td className="py-3 px-3 text-center font-mono font-bold tabular-nums">
                           {day.isWeekend ? (
-                            <span className="text-slate-400">00:00</span>
+                            <span className="text-ink-faint">00:00</span>
                           ) : (
-                            <span className={day.balanceMinutes >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                            <span className={day.balanceMinutes >= 0 ? 'text-ok' : 'text-crit'}>
                               {formatMinutesToHHMM(day.balanceMinutes)}
                             </span>
                           )}
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
+                            badge.variant === 'success' ? 'bg-ok-soft text-ok border border-ok/20' :
+                            badge.variant === 'warning' ? 'bg-warn-soft text-warn border border-warn/20' :
+                            badge.variant === 'danger' ? 'bg-crit-soft text-crit border border-crit/20' :
+                            badge.variant === 'info' ? 'bg-accent-soft text-accent border border-accent/20' :
+                            'bg-app-raised text-ink-muted border border-line'
+                          }`}>
                             {badge.label}
                           </span>
                         </td>
@@ -971,14 +1001,14 @@ export const TimesheetScreen: React.FC = () => {
                               <>
                                 <button
                                   onClick={() => handleQuickReviewAdjustment(day.adjustmentId!, 'APPROVED')}
-                                  className="px-2 py-1 bg-emerald-600 text-white rounded text-[11px] font-bold hover:bg-emerald-700 shadow-xs"
+                                  className="px-2 py-1 bg-ok text-white rounded text-[11px] font-bold hover:opacity-90 shadow-sm"
                                   title="Aprovar Tratamento"
                                 >
                                   Aprovar
                                 </button>
                                 <button
                                   onClick={() => handleQuickReviewAdjustment(day.adjustmentId!, 'REJECTED')}
-                                  className="px-2 py-1 bg-red-600 text-white rounded text-[11px] font-bold hover:bg-red-700 shadow-xs"
+                                  className="px-2 py-1 bg-crit text-white rounded text-[11px] font-bold hover:opacity-90 shadow-sm"
                                   title="Recusar Tratamento"
                                 >
                                   Recusar
@@ -992,10 +1022,10 @@ export const TimesheetScreen: React.FC = () => {
                                 onClick={() => handleOpenModalForSlot(day, 'ENTRADA_1', day.entrada1)}
                                 className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
                                   isManagerOrAdmin
-                                    ? 'bg-slate-800 text-white hover:bg-slate-900 border-slate-700 shadow-xs'
+                                    ? 'bg-nav-bg text-white hover:bg-nav-active border-nav-line shadow-sm'
                                     : day.status === 'PENDING_ADJUSTMENT'
-                                    ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                    : 'bg-[#20a8d8] text-white hover:bg-[#1b93be] border-transparent'
+                                    ? 'bg-app-raised text-ink-faint border-line cursor-not-allowed'
+                                    : 'bg-accent text-accent-on hover:bg-accent-hover border-transparent'
                                 }`}
                               >
                                 {isManagerOrAdmin
@@ -1018,26 +1048,26 @@ export const TimesheetScreen: React.FC = () => {
 
         {/* MODAL DE TRATAMENTO DE PONTO (CONFORMIDADE PORTARIA 671) */}
         {isModalOpen && selectedDayForAdjustment && (
-          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white border border-slate-200 w-full max-w-md rounded-lg shadow-xl overflow-hidden p-6 space-y-4 text-slate-800">
+          <div className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-app-surface border border-line w-full max-w-md rounded-2xl shadow-lg overflow-hidden p-6 space-y-4 text-ink">
               
               {/* CABEÇALHO DO MODAL */}
-              <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <div className="flex justify-between items-center pb-3 border-b border-line">
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#20a8d8] bg-[#20a8d8]/10 px-2 py-0.5 rounded border border-[#20a8d8]/20">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-accent bg-accent-soft px-2 py-0.5 rounded border border-accent/20">
                     Portaria 671/MTP - {SLOT_LABELS[formData.slot]}
                   </span>
-                  <h3 className="text-base font-bold text-slate-900 mt-1 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-ink mt-1 flex items-center gap-2">
                     Tratamento de Ponto Eletrônico
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Colaborador: <strong className="text-slate-700">{selectedEmployeeProfile?.fullName}</strong> | 
-                    Data: <strong className="text-slate-700">{selectedDayForAdjustment.date}</strong>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Colaborador: <strong className="text-ink">{selectedEmployeeProfile?.fullName}</strong> | 
+                    Data: <strong className="text-ink">{selectedDayForAdjustment.date}</strong>
                   </p>
                 </div>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 text-sm p-1 rounded hover:bg-slate-100"
+                  className="text-ink-faint hover:text-ink text-sm p-1 rounded hover:bg-app-raised"
                 >
                   ✕
                 </button>
@@ -1046,8 +1076,8 @@ export const TimesheetScreen: React.FC = () => {
               <form onSubmit={handleSubmitAdjustment} className="space-y-4">
                 
                 {/* CAMPO DE HORÁRIO TRATADO (SEM PADRÃO HARDCODED) */}
-                <div className="bg-slate-50 p-4 rounded-md border border-slate-200 space-y-2">
-                  <label className="block text-xs font-bold text-slate-700 text-center uppercase">
+                <div className="bg-app-raised p-4 rounded-xl border border-line space-y-2">
+                  <label className="block text-xs font-bold text-ink text-center uppercase">
                     Informe / Altere a Hora de {SLOT_LABELS[formData.slot]}
                   </label>
                   <input
@@ -1056,19 +1086,19 @@ export const TimesheetScreen: React.FC = () => {
                     autoFocus
                     value={formData.targetTime}
                     onChange={(e) => setFormData({ ...formData, targetTime: e.target.value })}
-                    className="w-full text-center text-2xl font-mono font-extrabold text-slate-900 bg-white border border-slate-300 rounded p-3 focus:outline-none focus:border-[#20a8d8] shadow-inner"
+                    className="w-full text-center text-2xl font-mono font-extrabold text-ink bg-app-surface border border-line rounded p-3 focus:outline-none focus:border-accent shadow-inner"
                   />
-                  <span className="text-[11px] text-slate-500 block text-center">
+                  <span className="text-[11px] text-ink-muted block text-center">
                     Insira as horas e minutos exatos para o tratamento legal desta marcação.
                   </span>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Motivo / Tipo de Tratamento *</label>
+                  <label className="block text-xs font-bold text-ink mb-1">Motivo / Tipo de Tratamento *</label>
                   <select
                     value={formData.adjustmentType}
                     onChange={(e) => setFormData({ ...formData, adjustmentType: e.target.value as AdjustmentType })}
-                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#20a8d8]"
+                    className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
                   >
                     <option value="ESQUECIMENTO_PONTO">Esquecimento de Marcação</option>
                     <option value="ATESTADO_MEDICO">Atestado Médico / Licença</option>
@@ -1079,7 +1109,7 @@ export const TimesheetScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-ink mb-1">
                     Justificativa Exigida pela Portaria 671 *
                   </label>
                   <textarea
@@ -1088,48 +1118,48 @@ export const TimesheetScreen: React.FC = () => {
                     value={formData.justificativa}
                     onChange={(e) => setFormData({ ...formData, justificativa: e.target.value })}
                     placeholder="Descreva a justificativa legal detalhada do tratamento..."
-                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-[#20a8d8]"
+                    className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink resize-none focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 {/* Opção exclusiva para Gestor / RH Admin */}
                 {isManagerOrAdmin && (
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded flex items-center gap-3">
+                  <div className="p-3 bg-app-raised border border-line rounded flex items-center gap-3">
                     <input
                       type="checkbox"
                       id="approveImmediately"
                       checked={formData.approveImmediately}
                       onChange={(e) => setFormData({ ...formData, approveImmediately: e.target.checked })}
-                      className="w-4 h-4 text-[#20a8d8] rounded focus:ring-[#20a8d8] cursor-pointer"
+                      className="w-4 h-4 text-accent rounded focus:ring-accent cursor-pointer"
                     />
-                    <label htmlFor="approveImmediately" className="text-xs font-bold text-slate-700 cursor-pointer">
+                    <label htmlFor="approveImmediately" className="text-xs font-bold text-ink cursor-pointer">
                       Aprovar e atualizar este horário no espelho imediatamente
                     </label>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Anexar Comprovante / Atestado (Opcional)</label>
+                  <label className="block text-xs font-bold text-ink mb-1">Anexar Comprovante / Atestado (Opcional)</label>
                   <input
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg"
                     onChange={(e) => setFormData({ ...formData, file: e.target.files?.[0] || null })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-xs text-slate-700"
+                    className="w-full bg-app-raised border border-line rounded p-2 text-xs text-ink-muted"
                   />
                 </div>
 
-                <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                <div className="flex justify-end gap-3 pt-3 border-t border-line">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                    className="px-4 py-2 rounded text-xs font-semibold text-ink-muted hover:bg-app-raised"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-4 py-2 rounded text-xs font-bold text-white bg-[#20a8d8] hover:bg-[#1b93be] shadow-sm"
+                    className="px-4 py-2 rounded text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm"
                   >
                     {isSubmitting
                       ? 'Processando...'
