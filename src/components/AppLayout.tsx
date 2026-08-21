@@ -14,7 +14,6 @@ import {
   Users,
   HeartHandshake,
   ShieldCheck,
-  Settings,
   Search,
   LogOut,
   HelpCircle,
@@ -23,50 +22,49 @@ import {
   ChevronRight,
 } from 'lucide-react';
 
-export type ActiveTab =
-  | 'dashboard'
-  | 'ponto'
-  | 'espelho'
-  | 'analytics'
-  | 'benchmarking'
-  | 'folha-pagamento'
-  | 'recrutamento'
-  | 'carreira-sucessao'
-  | 'beneficios'
-  | 'diversidade-inclusao'
-  | 'portal-candidato'
-  | 'documentos'
-  | 'clima-enps'
-  | 'desempenho-pdi'
-  | 'organograma'
-  | 'ferias'
-  | 'treinamentos'
-  | 'aprovacoes'
-  | 'relatorios'
-  | 'onboarding'
-  | 'validacao-rh'
-  | 'auditoria'
-  | 'integracoes'
-  | 'configuracoes'
-  | 'acessibilidade';
-
 export type DomainId =
   | 'estrategia'
   | 'ponto'
   | 'dp'
   | 'carreira'
   | 'gente'
-  | 'governanca'
-  | 'configuracoes';
+  | 'governanca';
 
-interface NavSubItem {
+export type ActiveTab =
+  | 'dashboard'
+  | 'analytics'
+  | 'benchmarking'
+  | 'ponto'
+  | 'espelho'
+  | 'aprovacoes'
+  | 'folha-pagamento'
+  | 'beneficios'
+  | 'ferias'
+  | 'recrutamento'
+  | 'portal-candidato'
+  | 'onboarding'
+  | 'validacao-rh'
+  | 'carreira-sucessao'
+  | 'desempenho-pdi'
+  | 'clima-enps'
+  | 'diversidade-inclusao'
+  | 'organograma'
+  | 'documentos'
+  | 'treinamentos'
+  | 'relatorios'
+  | 'auditoria'
+  | 'integracoes'
+  | 'configuracoes'
+  | 'acessibilidade';
+
+export interface NavSubItem {
   id: ActiveTab;
   label: string;
   requiredRole?: 'GESTOR' | 'RH_ADMIN';
   badge?: number;
 }
 
-interface DomainConfig {
+export interface DomainConfig {
   id: DomainId;
   title: string;
   shortLabel: string;
@@ -76,34 +74,45 @@ interface DomainConfig {
 }
 
 export const TAB_DOMAIN: Record<ActiveTab, DomainId> = {
+  // Estratégia
   dashboard: 'estrategia',
   analytics: 'estrategia',
   benchmarking: 'estrategia',
+
+  // Ponto
   ponto: 'ponto',
   espelho: 'ponto',
   aprovacoes: 'ponto',
+
+  // DP
   'folha-pagamento': 'dp',
   beneficios: 'dp',
   ferias: 'dp',
+
+  // Carreira
   recrutamento: 'carreira',
   'portal-candidato': 'carreira',
   onboarding: 'carreira',
   'validacao-rh': 'carreira',
   'carreira-sucessao': 'carreira',
+
+  // Gente
   'desempenho-pdi': 'gente',
   'clima-enps': 'gente',
   'diversidade-inclusao': 'gente',
   organograma: 'gente',
   documentos: 'gente',
   treinamentos: 'gente',
+
+  // Governança
   relatorios: 'governanca',
   auditoria: 'governanca',
   integracoes: 'governanca',
-  configuracoes: 'configuracoes',
-  acessibilidade: 'configuracoes',
+  configuracoes: 'governanca',
+  acessibilidade: 'governanca',
 };
 
-const DOMAINS: DomainConfig[] = [
+export const DOMAINS: DomainConfig[] = [
   {
     id: 'estrategia',
     title: 'Estratégia & Analytics',
@@ -173,21 +182,12 @@ const DOMAINS: DomainConfig[] = [
     id: 'governanca',
     title: 'Governança & Integrações',
     shortLabel: 'Governança',
-    subtitle: 'Relatório AEJ, auditoria LGPD e hub',
+    subtitle: 'Relatório AEJ, auditoria, hub e configurações',
     icon: ShieldCheck,
     items: [
       { id: 'relatorios', label: 'Relatório Fiscal AEJ', requiredRole: 'RH_ADMIN' },
       { id: 'auditoria', label: 'Trilha de Auditoria & LGPD', requiredRole: 'RH_ADMIN' },
       { id: 'integracoes', label: 'Integrações & Ecossistema', requiredRole: 'RH_ADMIN' },
-    ],
-  },
-  {
-    id: 'configuracoes',
-    title: 'Configurações do Sistema',
-    shortLabel: 'Configurações',
-    subtitle: 'Parâmetros, permissões e acessibilidade',
-    icon: Settings,
-    items: [
       { id: 'configuracoes', label: 'Configurações da Empresa', requiredRole: 'RH_ADMIN' },
       { id: 'acessibilidade', label: 'Acessibilidade & Inclusão' },
     ],
@@ -215,7 +215,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const {
     isCommandPaletteOpen,
     toggleCommandPalette,
-    toggleAccessibilityBar,
     isHelpCenterOpen,
     toggleHelpCenter,
   } = useUIStore();
@@ -285,7 +284,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       <AccessibilityControlBar />
 
       {/* ========================================================================= */}
-      {/* 1. RAIL DE NAVEGAÇÃO FIXO (104px) */}
+      {/* 1. RAIL DE NAVEGAÇÃO FIXO (104px, bg-nav-bg) */}
       {/* ========================================================================= */}
       <aside
         aria-label="Barra Principal de Domínios"
@@ -321,7 +320,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 }`}
               >
                 <Icon className="w-[18px] h-[18px] flex-shrink-0 transition-transform group-hover:scale-105" />
-                <span className="text-[9px] tracking-tight text-center leading-tight">
+                <span className="text-[9.5px] tracking-tight text-center leading-tight">
                   {dom.shortLabel}
                 </span>
               </button>
@@ -334,7 +333,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           <button
             onClick={() => toggleHelpCenter(true)}
             title="Central de Ajuda & Guia"
-            className="w-[92px] py-2 px-2 rounded-sm text-[10.5px] flex items-center justify-center gap-1.5 text-nav-text hover:bg-nav-active/60 hover:text-white transition-colors font-medium"
+            className="w-[92px] py-2 px-2 rounded-sm text-[10.5px] flex items-center justify-center gap-1.5 text-nav-text hover:bg-nav-active/60 hover:text-white transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <HelpCircle className="w-4 h-4" />
             <span>Ajuda</span>
@@ -343,7 +342,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       </aside>
 
       {/* ========================================================================= */}
-      {/* 2. SUBMENU CONTEXTUAL FIXO (206px) */}
+      {/* 2. SUBMENU CONTEXTUAL FIXO (206px, bg-app-surface) */}
       {/* ========================================================================= */}
       <aside
         aria-label={`Seções de ${currentDomain.title}`}
@@ -361,7 +360,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
         {/* ITENS DO SUBMENU */}
         <nav
-          aria-label={`Itens de ${currentDomain.title}`}
+          aria-label={`Seções de ${currentDomain.title}`}
           className="flex-1 p-2 space-y-0.5 overflow-y-auto"
         >
           {currentDomain.allowedItems.map((item) => {
@@ -371,7 +370,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 key={item.id}
                 onClick={() => handleSubItemClick(item.id)}
                 aria-current={isItemActive ? 'page' : undefined}
-                className={`w-full min-h-[32px] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-1.5 text-left text-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`w-full min-h-[38px] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-1.5 text-left text-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isItemActive
                     ? 'bg-accent-soft text-accent font-semibold'
                     : 'text-ink-muted hover:bg-app-raised hover:text-ink'
@@ -390,7 +389,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
         {/* RODAPÉ DO SUBMENU */}
         <div className="p-2.5 border-t border-line bg-app-raised text-[10px] text-ink-faint text-center font-sans flex-shrink-0">
-          Grid RH &bull; Gestão Integrativa
+          Grid RH &bull; Sinal
         </div>
       </aside>
 
@@ -461,7 +460,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             <button
               onClick={() => signOut()}
               title="Sair do Sistema"
-              className="p-1.5 text-ink-faint hover:text-crit rounded hover:bg-app-raised transition-colors ml-1"
+              className="p-1.5 text-ink-faint hover:text-crit rounded hover:bg-app-raised transition-colors ml-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -499,7 +498,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         })}
       </nav>
 
-      {/* MOBILE DRAWER SUBMENU */}
+      {/* MOBILE BOTTOM SHEET SUBMENU */}
       {mobileDrawerOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-ink/60 backdrop-blur-sm animate-fadeIn">
           <div
@@ -519,13 +518,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               </button>
             </div>
 
-            <div className="p-3 space-y-1 overflow-y-auto">
+            <nav
+              aria-label={`Seções de ${currentDomain.title}`}
+              className="p-3 space-y-1 overflow-y-auto"
+            >
               {currentDomain.allowedItems.map((item) => {
                 const isItemActive = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     onClick={() => handleSubItemClick(item.id)}
+                    aria-current={isItemActive ? 'page' : undefined}
                     className={`w-full min-h-[44px] px-3 py-2 rounded-sm flex items-center justify-between text-left text-sm transition-colors ${
                       isItemActive
                         ? 'bg-accent-soft text-accent font-semibold'
@@ -541,7 +544,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                   </button>
                 );
               })}
-            </div>
+            </nav>
           </div>
         </div>
       )}
@@ -553,3 +556,5 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     </div>
   );
 };
+
+export default AppLayout;
