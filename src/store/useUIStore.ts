@@ -30,6 +30,7 @@ const DEFAULT_WIDGETS: UserDashboardWidgetConfig[] = [
 interface UIState {
   theme: AppTheme;
   fontSizeScale: FontSizeScale;
+  reducedMotion: boolean;
   isCommandPaletteOpen: boolean;
   isTourOpen: boolean;
   isAccessibilityBarOpen: boolean;
@@ -41,6 +42,7 @@ interface UIState {
   // Ações
   setTheme: (theme: AppTheme) => void;
   setFontSizeScale: (scale: FontSizeScale) => void;
+  setReducedMotion: (reduced: boolean) => void;
   toggleCommandPalette: (open?: boolean) => void;
   toggleTour: (open?: boolean) => void;
   toggleAccessibilityBar: (open?: boolean) => void;
@@ -74,7 +76,8 @@ const applyFontSizeToDOM = (scale: FontSizeScale) => {
 // Inicialização segura com localStorage (tratando 'dark' legado como 'light')
 const rawStoredTheme = typeof window !== 'undefined' ? localStorage.getItem('rh_theme') : null;
 const initialTheme: AppTheme = rawStoredTheme === 'high-contrast' ? 'high-contrast' : 'light';
-const initialFontSize = (typeof window !== 'undefined' ? localStorage.getItem('rh_font_size') as FontSizeScale : null) || 'normal';
+const initialFontSize = (typeof window !== 'undefined' ? (localStorage.getItem('rh_font_size') as FontSizeScale) : null) || 'normal';
+const initialReducedMotion = typeof window !== 'undefined' ? localStorage.getItem('rh_reduced_motion') === 'true' : false;
 const savedWidgets = typeof window !== 'undefined' ? localStorage.getItem('rh_dashboard_widgets') : null;
 const initialWidgets = savedWidgets ? JSON.parse(savedWidgets) : DEFAULT_WIDGETS;
 
@@ -86,6 +89,7 @@ if (typeof window !== 'undefined') {
 export const useUIStore = create<UIState>((set) => ({
   theme: initialTheme,
   fontSizeScale: initialFontSize,
+  reducedMotion: initialReducedMotion,
   isCommandPaletteOpen: false,
   isTourOpen: false,
   isAccessibilityBarOpen: false,
@@ -104,6 +108,11 @@ export const useUIStore = create<UIState>((set) => ({
     localStorage.setItem('rh_font_size', fontSizeScale);
     applyFontSizeToDOM(fontSizeScale);
     set({ fontSizeScale });
+  },
+
+  setReducedMotion: (reducedMotion) => {
+    localStorage.setItem('rh_reduced_motion', String(reducedMotion));
+    set({ reducedMotion });
   },
 
   toggleCommandPalette: (open) =>

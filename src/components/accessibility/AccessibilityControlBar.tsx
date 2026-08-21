@@ -1,14 +1,16 @@
 import React from 'react';
 import { useUIStore } from '../../store/useUIStore';
-import { Eye, Contrast, Type, HelpCircle, X } from 'lucide-react';
+import { Eye, Contrast, Type, Sparkles, HelpCircle, X } from 'lucide-react';
 
 export const AccessibilityControlBar: React.FC = () => {
   const {
     theme,
     fontSizeScale,
+    reducedMotion,
     isAccessibilityBarOpen,
     setTheme,
     setFontSizeScale,
+    setReducedMotion,
     toggleAccessibilityBar,
     toggleTour,
   } = useUIStore();
@@ -74,6 +76,7 @@ export const AccessibilityControlBar: React.FC = () => {
 
         {/* Seletor de Contraste WCAG */}
         <div className="flex items-center gap-1.5" role="group" aria-label="Seletor de contraste">
+          <Contrast className="w-3.5 h-3.5 text-nav-group" aria-hidden="true" />
           <span className="text-[11px] text-nav-text mr-1">Contraste:</span>
 
           <button
@@ -99,8 +102,39 @@ export const AccessibilityControlBar: React.FC = () => {
             }`}
             aria-pressed={theme === 'high-contrast'}
           >
-            <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Alto Contraste</span>
+          </button>
+        </div>
+
+        {/* Seletor de Redução de Movimento */}
+        <div className="flex items-center gap-1.5" role="group" aria-label="Ajuste de movimento e animações">
+          <Sparkles className="w-3.5 h-3.5 text-nav-group" aria-hidden="true" />
+          <span className="text-[11px] text-nav-text mr-1">Movimento:</span>
+
+          <button
+            type="button"
+            onClick={() => setReducedMotion(false)}
+            className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-all ${
+              !reducedMotion
+                ? 'bg-accent text-accent-on shadow-sm'
+                : 'bg-nav-active text-nav-text hover:bg-nav-active/80'
+            }`}
+            aria-pressed={!reducedMotion}
+          >
+            <span>Padrão</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setReducedMotion(true)}
+            className={`px-2 py-1 rounded text-xs font-bold flex items-center gap-1 transition-all ${
+              reducedMotion
+                ? 'bg-warn text-black border border-white shadow-sm'
+                : 'bg-nav-active text-nav-text hover:bg-nav-active/80'
+            }`}
+            aria-pressed={reducedMotion}
+          >
+            <span>Reduzido</span>
           </button>
         </div>
 

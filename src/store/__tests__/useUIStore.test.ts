@@ -84,4 +84,14 @@ describe('Zustand UI Store (useUIStore)', () => {
     useUIStore.getState().toggleTour(false);
     expect(useUIStore.getState().isTourOpen).toBe(false);
   });
+
+  it('deve alternar a preferência de movimento reduzido (reducedMotion)', () => {
+    expect(useUIStore.getState().reducedMotion).toBe(false);
+    useUIStore.getState().setReducedMotion(true);
+    expect(useUIStore.getState().reducedMotion).toBe(true);
+    expect(localStorage.getItem('rh_reduced_motion')).toBe('true');
+    useUIStore.getState().setReducedMotion(false);
+    expect(useUIStore.getState().reducedMotion).toBe(false);
+    expect(localStorage.getItem('rh_reduced_motion')).toBe('false');
+  });
 });

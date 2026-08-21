@@ -7,6 +7,7 @@ import { AccessibilityControlBar } from './accessibility/AccessibilityControlBar
 import { UserOnboardingTour } from './onboarding/UserOnboardingTour';
 import { HelpCenterModal } from './help/HelpCenterModal';
 import { Badge } from './ui/Badge';
+import { m } from 'motion/react';
 import {
   LayoutDashboard,
   Clock,
@@ -303,7 +304,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           </span>
         </div>
 
-        {/* 6 DOMÍNIOS NO RAIL */}
+        {/* 6 DOMÍNIOS NO RAIL COM INDICADOR DESLIZANTE (layoutId) */}
         <nav aria-label="Domínios" className="flex-1 w-full flex flex-col items-center gap-1 px-1.5">
           {visibleDomains.map((dom) => {
             const Icon = dom.icon;
@@ -313,14 +314,21 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 key={dom.id}
                 onClick={() => handleDomainClick(dom)}
                 aria-current={isActive ? 'true' : undefined}
-                className={`w-[92px] py-2.5 px-1 rounded-sm flex flex-col items-center justify-center gap-1 transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`relative w-[92px] py-2.5 px-1 rounded-sm flex flex-col items-center justify-center gap-1 transition-colors group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isActive
-                    ? 'bg-nav-active text-nav-active-text font-semibold shadow-sm'
-                    : 'text-nav-text hover:bg-nav-active/60 hover:text-white'
+                    ? 'text-nav-active-text font-semibold'
+                    : 'text-nav-text hover:text-white'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px] flex-shrink-0 transition-transform group-hover:scale-105" />
-                <span className="text-[9.5px] tracking-tight text-center leading-tight">
+                {isActive && (
+                  <m.div
+                    layoutId="active-rail-indicator"
+                    className="absolute inset-0 bg-nav-active rounded-sm shadow-sm"
+                    transition={{ type: 'spring', stiffness: 500, damping: 35, duration: 0.25 }}
+                  />
+                )}
+                <Icon className="relative z-10 w-[18px] h-[18px] flex-shrink-0 transition-transform group-hover:scale-105" />
+                <span className="relative z-10 text-[9.5px] tracking-tight text-center leading-tight">
                   {dom.shortLabel}
                 </span>
               </button>
@@ -358,7 +366,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           </p>
         </div>
 
-        {/* ITENS DO SUBMENU */}
+        {/* ITENS DO SUBMENU COM INDICADOR DESLIZANTE (layoutId) */}
         <nav
           aria-label={`Seções de ${currentDomain.title}`}
           className="flex-1 p-2 space-y-0.5 overflow-y-auto"
@@ -370,15 +378,22 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 key={item.id}
                 onClick={() => handleSubItemClick(item.id)}
                 aria-current={isItemActive ? 'page' : undefined}
-                className={`w-full min-h-[38px] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-1.5 text-left text-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`relative w-full min-h-[38px] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-1.5 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isItemActive
-                    ? 'bg-accent-soft text-accent font-semibold'
+                    ? 'text-accent font-semibold'
                     : 'text-ink-muted hover:bg-app-raised hover:text-ink'
                 }`}
               >
-                <span className="truncate font-sans">{item.label}</span>
+                {isItemActive && (
+                  <m.div
+                    layoutId="active-submenu-indicator"
+                    className="absolute inset-0 bg-accent-soft rounded-sm"
+                    transition={{ type: 'spring', stiffness: 500, damping: 35, duration: 0.25 }}
+                  />
+                )}
+                <span className="relative z-10 truncate font-sans">{item.label}</span>
                 {item.badge !== undefined && (
-                  <span className="bg-warn-soft text-warn rounded-full px-1.5 py-0.5 text-[10px] font-bold flex-shrink-0 tabular-nums">
+                  <span className="relative z-10 bg-warn-soft text-warn rounded-full px-1.5 py-0.5 text-[10px] font-bold flex-shrink-0 tabular-nums">
                     {item.badge}
                   </span>
                 )}

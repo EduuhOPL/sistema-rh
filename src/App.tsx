@@ -6,6 +6,11 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppLayout, ActiveTab } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
 import { TimeClockScreen } from './components/TimeClockScreen';
+import { LazyMotion, MotionConfig } from 'motion/react';
+import { useUIStore } from './store/useUIStore';
+
+// Carregamento sob demanda do domAnimation para manter o bundle inicial enxuto (~4.6 kB)
+const loadFeatures = () => import('motion/react').then((res) => res.domAnimation);
 
 // Carregamento Preguiçoso (Code-Splitting / Lazy Loading) de telas secundárias
 const TimesheetScreen = lazy(() => import('./components/TimesheetScreen').then((m) => ({ default: m.TimesheetScreen })));
@@ -41,6 +46,7 @@ const PageLoader: React.FC = () => (
 
 const MainNavigationContent: React.FC = () => {
   const { profile } = useAuth();
+  const { reducedMotion } = useUIStore();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
 
   React.useEffect(() => {
@@ -61,105 +67,109 @@ const MainNavigationContent: React.FC = () => {
   }
 
   return (
-    <AppLayout activeTab={activeTab} onTabChange={setActiveTab}>
-      <Suspense fallback={<PageLoader />}>
-        {activeTab === 'dashboard' && <ExecutiveHomeDashboard onTabChange={setActiveTab} />}
+    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+      <LazyMotion features={loadFeatures} strict>
+        <AppLayout activeTab={activeTab} onTabChange={setActiveTab}>
+          <Suspense fallback={<PageLoader />}>
+            {activeTab === 'dashboard' && <ExecutiveHomeDashboard onTabChange={setActiveTab} />}
 
-        {activeTab === 'analytics' && (
-          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-            <PeopleAnalyticsDashboard />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'analytics' && (
+              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                <PeopleAnalyticsDashboard />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'benchmarking' && (
-          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-            <InternalBenchmarkingScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'benchmarking' && (
+              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                <InternalBenchmarkingScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'folha-pagamento' && (
-          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-            <PayrollScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'folha-pagamento' && (
+              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                <PayrollScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'beneficios' && <BenefitsManagementScreen />}
+            {activeTab === 'beneficios' && <BenefitsManagementScreen />}
 
-        {activeTab === 'recrutamento' && (
-          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-            <RecruitmentScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'recrutamento' && (
+              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                <RecruitmentScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'carreira-sucessao' && <CareerSuccessionScreen />}
+            {activeTab === 'carreira-sucessao' && <CareerSuccessionScreen />}
 
-        {activeTab === 'diversidade-inclusao' && (
-          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-            <DiversityInclusionScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'diversidade-inclusao' && (
+              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                <DiversityInclusionScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'portal-candidato' && <CandidatePortalScreen />}
+            {activeTab === 'portal-candidato' && <CandidatePortalScreen />}
 
-        {activeTab === 'ponto' && <TimeClockScreen />}
+            {activeTab === 'ponto' && <TimeClockScreen />}
 
-        {activeTab === 'espelho' && <TimesheetScreen />}
+            {activeTab === 'espelho' && <TimesheetScreen />}
 
-        {activeTab === 'clima-enps' && <ClimateNpsScreen />}
+            {activeTab === 'clima-enps' && <ClimateNpsScreen />}
 
-        {activeTab === 'documentos' && <DigitalDossierScreen />}
+            {activeTab === 'documentos' && <DigitalDossierScreen />}
 
-        {activeTab === 'desempenho-pdi' && <PerformancePDIScreen />}
+            {activeTab === 'desempenho-pdi' && <PerformancePDIScreen />}
 
-        {activeTab === 'organograma' && <OrgChartScreen />}
+            {activeTab === 'organograma' && <OrgChartScreen />}
 
-        {activeTab === 'ferias' && <VacationManagementScreen />}
+            {activeTab === 'ferias' && <VacationManagementScreen />}
 
-        {activeTab === 'treinamentos' && <LMSTrainingScreen />}
+            {activeTab === 'treinamentos' && <LMSTrainingScreen />}
 
-        {activeTab === 'onboarding' && <OnboardingScreen />}
+            {activeTab === 'onboarding' && <OnboardingScreen />}
 
-        {activeTab === 'validacao-rh' && (
-          <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-            <OnboardingValidationScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'validacao-rh' && (
+              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                <OnboardingValidationScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'aprovacoes' && (
-          <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-            <ApprovalsHubScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'aprovacoes' && (
+              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                <ApprovalsHubScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'relatorios' && (
-          <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-            <AEJReportView />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'relatorios' && (
+              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                <AEJReportView />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'auditoria' && (
-          <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-            <AuditTrailScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'auditoria' && (
+              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                <AuditTrailScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'integracoes' && (
-          <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-            <IntegrationsHubScreen />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'integracoes' && (
+              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                <IntegrationsHubScreen />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'configuracoes' && (
-          <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-            <CompanySettingsScreen initialTab="EMPRESA" />
-          </ProtectedRoute>
-        )}
+            {activeTab === 'configuracoes' && (
+              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                <CompanySettingsScreen initialTab="EMPRESA" />
+              </ProtectedRoute>
+            )}
 
-        {activeTab === 'acessibilidade' && (
-          <CompanySettingsScreen initialTab="ACESSIBILIDADE" />
-        )}
-      </Suspense>
-    </AppLayout>
+            {activeTab === 'acessibilidade' && (
+              <CompanySettingsScreen initialTab="ACESSIBILIDADE" />
+            )}
+          </Suspense>
+        </AppLayout>
+      </LazyMotion>
+    </MotionConfig>
   );
 };
 
