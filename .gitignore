@@ -24,4 +24,5 @@ build
 *.sln
 *.sw?
 
-.vercel
+# Documentação externa baixada (grande, mantida apenas local)
+docs/esocial-leiautes/
