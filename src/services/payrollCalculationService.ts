@@ -114,8 +114,9 @@ export class PayrollCalculationService {
     let totalEarnings = input.baseSalary;
 
     // 2. Provento: Horas Extras 50%
+    let overtimeAmount50 = 0;
     if (input.overtimeHours50 && input.overtimeHours50 > 0) {
-      const overtimeAmount50 = Number((hourlyRate * 1.5 * input.overtimeHours50).toFixed(2));
+      overtimeAmount50 = Number((hourlyRate * 1.5 * input.overtimeHours50).toFixed(2));
       items.push({
         rubric_code: '1010',
         description: 'Horas Extras 50%',
@@ -127,8 +128,9 @@ export class PayrollCalculationService {
     }
 
     // 3. Provento: Horas Extras 100% (Feriados/Domingos)
+    let overtimeAmount100 = 0;
     if (input.overtimeHours100 && input.overtimeHours100 > 0) {
-      const overtimeAmount100 = Number((hourlyRate * 2.0 * input.overtimeHours100).toFixed(2));
+      overtimeAmount100 = Number((hourlyRate * 2.0 * input.overtimeHours100).toFixed(2));
       items.push({
         rubric_code: '1020',
         description: 'Horas Extras 100%',
@@ -139,16 +141,44 @@ export class PayrollCalculationService {
       totalEarnings += overtimeAmount100;
     }
 
-    // 4. Provento: DSR sobre Horas Extras (Descanso Semanal Remunerado)
-    const totalOvertime = (input.overtimeHours50 || 0) + (input.overtimeHours100 || 0);
-    if (totalOvertime > 0) {
-      // Média aproximada de 25 dias úteis e 5 domingos/feriados
-      const dsrAmount = Number(((totalEarnings - input.baseSalary) / 25 * 5).toFixed(2));
+    // 3b. Provento: Adicional Noturno (mínimo de 20% s/ hora normal — CLT Art. 73)
+    let nightShiftAmount = 0;
+    if (input.nightShiftHours && input.nightShiftHours > 0) {
+      nightShiftAmount = Number((hourlyRate * 0.20 * input.nightShiftHours).toFixed(2));
+      items.push({
+        rubric_code: '1040',
+        description: 'Adicional Noturno (20%)',
+        item_type: 'PROVENTO',
+        reference_quantity: input.nightShiftHours,
+        amount: nightShiftAmount,
+      });
+      totalEarnings += nightShiftAmount;
+    }
+
+    // 4. Provento: DSR sobre Horas Extras e Adicional Noturno (Descanso Semanal
+    // Remunerado — Lei 605/1949). Calculado com o calendário real do mês de
+    // referência (dias úteis = dias do mês - domingos; dias de descanso =
+    // domingos do mês). Não considera feriados nacionais/estaduais/municipais,
+    // que exigiriam um calendário de feriados externo — fora do escopo deste
+    // cálculo.
+    const variableEarningsForDSR = overtimeAmount50 + overtimeAmount100 + nightShiftAmount;
+    if (variableEarningsForDSR > 0) {
+      const daysInMonth = new Date(year, month, 0).getDate();
+      let sundaysInMonth = 0;
+      for (let day = 1; day <= daysInMonth; day++) {
+        if (new Date(year, month - 1, day).getDay() === 0) sundaysInMonth++;
+      }
+      const businessDaysInMonth = daysInMonth - sundaysInMonth;
+
+      const dsrAmount = businessDaysInMonth > 0
+        ? Number(((variableEarningsForDSR / businessDaysInMonth) * sundaysInMonth).toFixed(2))
+        : 0;
+
       items.push({
         rubric_code: '1030',
-        description: 'D.S.R. sobre Horas Extras',
+        description: 'D.S.R. sobre Horas Extras e Adicional Noturno',
         item_type: 'PROVENTO',
-        reference_quantity: 5,
+        reference_quantity: sundaysInMonth,
         amount: dsrAmount,
       });
       totalEarnings += dsrAmount;
@@ -190,6 +220,17 @@ export class PayrollCalculationService {
         amount: vtAmount,
       });
       totalDeductions += vtAmount;
+    }
+
+    // 7b. Desconto: Assistência Médica / Plano de Saúde
+    if (input.medicalDeduction && input.medicalDeduction > 0) {
+      items.push({
+        rubric_code: '9030',
+        description: 'Desconto Assistência Médica',
+        item_type: 'DESCONTO',
+        amount: input.medicalDeduction,
+      });
+      totalDeductions += input.medicalDeduction;
     }
 
     // 8. Desconto: INSS Progressivo

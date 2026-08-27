@@ -38,4 +38,43 @@ describe('PayrollCalculationService', () => {
     expect(payslip.fgts_amount).toBeGreaterThan(800.00); // 8% do bruto
     expect(payslip.items.length).toBeGreaterThanOrEqual(4);
   });
+
+  it('deve aplicar o adicional noturno (20%) e refletir no DSR sobre horas variáveis', () => {
+    const payslip = PayrollCalculationService.computePayslip({
+      userId: 'user-456',
+      employeeName: 'Colaborador Noturno',
+      cpf: '111.222.333-44',
+      cargo: 'Operador',
+      departamento: 'Produção',
+      baseSalary: 4400.00, // hourlyRate = 4400 / 220 = 20.00
+      nightShiftHours: 10,
+    });
+
+    const nightShiftItem = payslip.items.find((i) => i.rubric_code === '1040');
+    expect(nightShiftItem).toBeDefined();
+    expect(nightShiftItem?.amount).toBe(40.00); // 20.00 * 0.20 * 10h
+
+    const dsrItem = payslip.items.find((i) => i.rubric_code === '1030');
+    expect(dsrItem).toBeDefined();
+    expect(dsrItem?.amount).toBeGreaterThan(0);
+
+    expect(payslip.total_earnings).toBeGreaterThan(4400.00 + 40.00);
+  });
+
+  it('deve descontar a assistência médica informada', () => {
+    const payslip = PayrollCalculationService.computePayslip({
+      userId: 'user-789',
+      employeeName: 'Colaborador Plano Saúde',
+      cpf: '555.666.777-88',
+      cargo: 'Analista',
+      departamento: 'RH',
+      baseSalary: 5000.00,
+      medicalDeduction: 150.00,
+    });
+
+    const medicalItem = payslip.items.find((i) => i.rubric_code === '9030');
+    expect(medicalItem).toBeDefined();
+    expect(medicalItem?.amount).toBe(150.00);
+    expect(payslip.total_deductions).toBeGreaterThanOrEqual(150.00);
+  });
 });
