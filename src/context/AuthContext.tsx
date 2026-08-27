@@ -27,7 +27,13 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
-// Perfils MOCK para testes rápidos em ambiente de desenvolvimento / MVP
+// Flag segura para identificação de ambiente de desenvolvimento/teste
+export const isDevEnvironment: boolean = Boolean(
+  (typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV) ||
+  (typeof process !== 'undefined' && (process.env?.NODE_ENV === 'development' || process.env?.NODE_ENV === 'test' || process.env?.VITEST))
+);
+
+// Perfis MOCK exclusivos para testes rápidos em ambiente de desenvolvimento / MVP
 const MOCK_PROFILES: Record<UserRole, UserProfile> = {
   COLABORADOR: {
     id: 'c3333333-3333-3333-3333-333333333333',
@@ -65,7 +71,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Carrega a sessão inicial do Supabase ou perfil armazenado no localStorage
+  // Carrega a sessão inicial do Supabase ou perfil armazenado no localStorage (apenas em DEV)
   useEffect(() => {
     const initializeAuth = async () => {
       if (isSupabaseConfigured) {
@@ -77,17 +83,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         } catch (err) {
           console.error('Erro ao conectar ao Supabase Auth:', err);
+          if (!isDevEnvironment) {
+            setUser(null);
+            setProfile(null);
+          }
         }
       } else {
-        // Fallback de desenvolvimento local via LocalStorage
-        const savedProfile = localStorage.getItem('rh_active_profile');
-        if (savedProfile) {
-          try {
-            const parsed = JSON.parse(savedProfile) as UserProfile;
-            setProfile(parsed);
-            setUser({ id: parsed.id, email: parsed.email });
-          } catch (e) {
-            console.error('Erro ao restaurar sessão local:', e);
+        // Fallback apenas em ambiente de desenvolvimento/teste via LocalStorage
+        if (isDevEnvironment) {
+          const savedProfile = localStorage.getItem('rh_active_profile');
+          if (savedProfile) {
+            try {
+              const parsed = JSON.parse(savedProfile) as UserProfile;
+              setProfile(parsed);
+              setUser({ id: parsed.id, email: parsed.email });
+            } catch (e) {
+              console.error('Erro ao restaurar sessão local:', e);
+            }
           }
         }
       }
@@ -123,15 +135,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single();
 
       if (error || !data) {
-        // Caso a trigger ainda não tenha rodado, cria um fallback básico
-        setProfile({
-          id: userId,
-          email: email || 'usuario@rh.com',
-          fullName: 'Novo Colaborador',
-          role: 'COLABORADOR',
-          cargo: 'Colaborador',
-          departamento: 'Geral',
-        });
+        if (isDevEnvironment) {
+          // Caso a trigger ainda não tenha rodado em ambiente de desenvolvimento, cria um fallback básico
+          setProfile({
+            id: userId,
+            email: email || 'usuario@rh.com',
+            fullName: 'Novo Colaborador (Dev)',
+            role: 'COLABORADOR',
+            cargo: 'Colaborador',
+            departamento: 'Geral',
+          });
+        } else {
+          // Em produção, se o profile não for encontrado no banco, não infere papel e bloqueia o acesso
+          console.error('Perfil de usuário não encontrado no Supabase (Produção):', error);
+          setProfile(null);
+          setUser(null);
+        }
       } else {
         setProfile({
           id: data.id,
@@ -145,53 +164,83 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err) {
       console.error('Erro ao buscar profile no banco:', err);
+      if (!isDevEnvironment) {
+        setProfile(null);
+        setUser(null);
+      }
     }
   };
 
-  // Login via E-mail e Senha no Supabase Auth (com fallback gracioso para contas de teste)
+  // Login via E-mail e Senha no Supabase Auth
   const signIn = async (email: string, pass: string): Promise<{ error: string | null }> => {
     setLoading(true);
 
     if (isSupabaseConfigured) {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password: pass,
-      });
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password: pass,
+        });
 
-      if (!error) {
+        if (!error && data?.user) {
+          setUser(data.user);
+          await fetchProfile(data.user.id, data.user.email);
+          setLoading(false);
+          return { error: null };
+        }
+
+        // Em produção, NUNCA deduzir papéis por e-mail: retorna erro explícito
+        if (!isDevEnvironment) {
+          setLoading(false);
+          return { error: error?.message || 'Falha de autenticação. Não foi possível validar as credenciais informadas.' };
+        }
+
+        // AMBIENTE DE DESENVOLVIMENTO / TESTES:
+        // Permite fallback rápido para contas de demonstração conhecidas
+        const emailLower = email.toLowerCase().trim();
+        let selectedDemo: UserProfile | null = null;
+        if (emailLower === 'admin@rh.com' || emailLower.startsWith('admin@')) {
+          selectedDemo = MOCK_PROFILES.RH_ADMIN;
+        } else if (emailLower === 'gestor@rh.com' || emailLower.startsWith('gestor@')) {
+          selectedDemo = MOCK_PROFILES.GESTOR;
+        } else if (emailLower === 'colaborador1@rh.com' || emailLower.startsWith('colaborador')) {
+          selectedDemo = MOCK_PROFILES.COLABORADOR;
+        }
+
+        if (selectedDemo) {
+          setProfile(selectedDemo);
+          setUser({ id: selectedDemo.id, email: selectedDemo.email });
+          localStorage.setItem('rh_active_profile', JSON.stringify(selectedDemo));
+          setLoading(false);
+          return { error: null };
+        }
+
         setLoading(false);
-        return { error: null };
-      }
-
-      // Se der erro no Supabase Auth (ex: conta de teste ainda nao criada no Auth Dashboard),
-      // fazemos o fallback automatico para os perfis de teste correspondentes
-      let selectedDemo: UserProfile | null = null;
-      if (email.includes('admin') || email.includes('rh')) {
-        selectedDemo = MOCK_PROFILES.RH_ADMIN;
-      } else if (email.includes('gestor')) {
-        selectedDemo = MOCK_PROFILES.GESTOR;
-      } else if (email.includes('colaborador')) {
-        selectedDemo = MOCK_PROFILES.COLABORADOR;
-      }
-
-      if (selectedDemo) {
-        setProfile(selectedDemo);
-        setUser({ id: selectedDemo.id, email: selectedDemo.email });
-        localStorage.setItem('rh_active_profile', JSON.stringify(selectedDemo));
+        return { error: error?.message || 'Credenciais inválidas.' };
+      } catch (err: any) {
         setLoading(false);
-        return { error: null };
+        if (!isDevEnvironment) {
+          return { error: err?.message || 'Não foi possível conectar ao serviço de autenticação.' };
+        }
+        return { error: err?.message || 'Erro inesperado no login.' };
       }
-
-      setLoading(false);
-      return { error: error.message };
     } else {
-      // Autenticação mock por e-mail em ambiente local
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      // Supabase NÃO configurado
+      if (!isDevEnvironment) {
+        setLoading(false);
+        return {
+          error: 'Serviço de autenticação não configurado no ambiente de produção. Contate o administrador do sistema.',
+        };
+      }
+
+      // Autenticação mock por e-mail exclusiva para ambiente de desenvolvimento local
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const emailLower = email.toLowerCase().trim();
       let selectedDemo: UserProfile = MOCK_PROFILES.COLABORADOR;
 
-      if (email.includes('gestor')) {
+      if (emailLower === 'gestor@rh.com' || emailLower.startsWith('gestor@')) {
         selectedDemo = MOCK_PROFILES.GESTOR;
-      } else if (email.includes('admin') || email.includes('rh')) {
+      } else if (emailLower === 'admin@rh.com' || emailLower.startsWith('admin@')) {
         selectedDemo = MOCK_PROFILES.RH_ADMIN;
       }
 
@@ -203,8 +252,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Login de Demonstração em 1-Clique (Troca de Papel Rápida no MVP)
+  // Login de Demonstração em 1-Clique (apenas em ambiente de desenvolvimento)
   const signInAsDemo = (role: UserRole) => {
+    if (!isDevEnvironment) {
+      console.warn('Login de demonstração (signInAsDemo) desabilitado em ambiente de produção por segurança.');
+      return;
+    }
     const demoProfile = MOCK_PROFILES[role];
     setProfile(demoProfile);
     setUser({ id: demoProfile.id, email: demoProfile.email });

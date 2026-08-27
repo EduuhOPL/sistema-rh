@@ -58,10 +58,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       setErrorMessage(result.error);
     } else {
       RateLimiter.reset(email.toLowerCase().trim(), 'LOGIN');
-      let role: UserRole = 'COLABORADOR';
-      if (email.includes('gestor')) role = 'GESTOR';
-      if (email.includes('admin') || email.includes('rh')) role = 'RH_ADMIN';
-      onLoginSuccess(role);
+      onLoginSuccess('COLABORADOR');
     }
   };
 
