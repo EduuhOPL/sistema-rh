@@ -1,0 +1,107 @@
+import { EmployeeVacationRisk, VacationRequest } from './types';
+
+export function createInitialMyRequests(employeeName: string): VacationRequest[] {
+  return [
+    {
+      id: 'req-v1',
+      employeeName,
+      department: 'Tecnologia da Informação',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+      startDate: '2026-09-01',
+      endDate: '2026-09-15',
+      daysCount: 15,
+      abonoPecuniario: true,
+      advanceThirteenth: false,
+      status: 'APROVADO',
+      requestedAt: '2026-08-01',
+    },
+    {
+      id: 'req-v2',
+      employeeName,
+      department: 'Tecnologia da Informação',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+      startDate: '2025-11-10',
+      endDate: '2025-11-24',
+      daysCount: 15,
+      abonoPecuniario: false,
+      advanceThirteenth: true,
+      status: 'CONCLUIDO',
+      requestedAt: '2025-10-05',
+    },
+  ];
+}
+
+export const INITIAL_TEAM_REQUESTS: VacationRequest[] = [
+  {
+    id: 'req-t1',
+    employeeName: 'Beatriz Lima',
+    department: 'Produto & Design',
+    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=250',
+    startDate: '2026-08-01',
+    endDate: '2026-08-15',
+    daysCount: 15,
+    abonoPecuniario: false,
+    advanceThirteenth: false,
+    status: 'EM_GOZO',
+    requestedAt: '2026-07-01',
+  },
+  {
+    id: 'req-t2',
+    employeeName: 'Lucas Mendes',
+    department: 'Financeiro',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250',
+    startDate: '2026-09-10',
+    endDate: '2026-09-30',
+    daysCount: 20,
+    abonoPecuniario: true,
+    advanceThirteenth: true,
+    status: 'PENDENTE',
+    requestedAt: '2026-08-10',
+  },
+  {
+    id: 'req-t3',
+    employeeName: 'Mariana Oliveira',
+    department: 'Recursos Humanos',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=250',
+    startDate: '2026-08-18',
+    endDate: '2026-08-28',
+    daysCount: 10,
+    abonoPecuniario: true,
+    advanceThirteenth: false,
+    status: 'EM_GOZO',
+    requestedAt: '2026-07-15',
+  },
+];
+
+export const INITIAL_EMPLOYEE_RISKS: EmployeeVacationRisk[] = [
+  {
+    id: 'rk-1',
+    employeeName: 'Carlos Eduardo Silva',
+    department: 'Tecnologia da Informação',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250',
+    periodoAquisitivoInicio: '2024-09-01',
+    periodoConcessivoFim: '2026-08-31',
+    diasSaldo: 30,
+    riskStatus: 'VENCIDO_DOBRO',
+  },
+  {
+    id: 'rk-2',
+    employeeName: 'Gabriel Torres',
+    department: 'Tecnologia da Informação',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250',
+    periodoAquisitivoInicio: '2024-10-15',
+    periodoConcessivoFim: '2026-10-14',
+    diasSaldo: 25,
+    riskStatus: 'ALERTA',
+  },
+  {
+    id: 'rk-3',
+    employeeName: 'Ana Carolina Dias',
+    department: 'Produto & Design',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=250',
+    periodoAquisitivoInicio: '2025-01-10',
+    periodoConcessivoFim: '2027-01-09',
+    diasSaldo: 15,
+    riskStatus: 'NORMAL',
+  },
+];
