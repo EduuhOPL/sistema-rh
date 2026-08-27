@@ -1,0 +1,50 @@
+import React from 'react';
+
+export type DomainId = 'estrategia' | 'ponto' | 'dp' | 'carreira' | 'gente' | 'governanca';
+
+export type ActiveTab =
+  | 'dashboard'
+  | 'analytics'
+  | 'benchmarking'
+  | 'ponto'
+  | 'espelho'
+  | 'aprovacoes'
+  | 'folha-pagamento'
+  | 'beneficios'
+  | 'ferias'
+  | 'recrutamento'
+  | 'portal-candidato'
+  | 'onboarding'
+  | 'validacao-rh'
+  | 'carreira-sucessao'
+  | 'desempenho-pdi'
+  | 'clima-enps'
+  | 'diversidade-inclusao'
+  | 'organograma'
+  | 'documentos'
+  | 'treinamentos'
+  | 'relatorios'
+  | 'auditoria'
+  | 'integracoes'
+  | 'configuracoes'
+  | 'acessibilidade';
+
+export interface NavSubItem {
+  id: ActiveTab;
+  label: string;
+  requiredRole?: 'GESTOR' | 'RH_ADMIN';
+  badge?: number;
+}
+
+export interface DomainConfig {
+  id: DomainId;
+  title: string;
+  shortLabel: string;
+  subtitle: string;
+  icon: React.ElementType;
+  items: NavSubItem[];
+}
+
+export interface VisibleDomain extends DomainConfig {
+  allowedItems: NavSubItem[];
+}
