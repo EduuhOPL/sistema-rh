@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { PdiGoal } from '../types/rh';
 
-const MOCK_PDI_GOALS: PdiGoal[] = [
+export const MOCK_PDI_GOALS: PdiGoal[] = [
   {
     id: 'pdi-01',
     user_id: 'usr-colab-101',
@@ -35,43 +35,37 @@ const MOCK_PDI_GOALS: PdiGoal[] = [
   },
 ];
 
-export function useEvaluations() {
-  const [goals, setGoals] = useState<PdiGoal[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  const fetchGoals = useCallback(async () => {
-    setLoading(true);
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.from('pdi_goals').select('*');
-        if (error) throw error;
-        if (data && data.length > 0) {
-          setGoals(
-            data.map((g: any) => ({
-              id: g.id,
-              user_id: g.user_id,
-              title: g.title,
-              description: g.description,
-              category: g.category,
-              due_date: g.due_date,
-              status: g.status,
-              created_at: g.created_at,
-            }))
-          );
-          setLoading(false);
-          return;
-        }
-      } catch (e) {
-        console.warn('Fallback MOCK para PDI:', e);
+async function fetchGoals(): Promise<PdiGoal[]> {
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabase.from('pdi_goals').select('*');
+      if (error) throw error;
+      if (data && data.length > 0) {
+        return data.map((g: any) => ({
+          id: g.id,
+          user_id: g.user_id,
+          title: g.title,
+          description: g.description,
+          category: g.category,
+          due_date: g.due_date,
+          status: g.status,
+          created_at: g.created_at,
+        }));
       }
+    } catch (e) {
+      console.warn('Fallback MOCK para PDI:', e);
     }
-    setGoals(MOCK_PDI_GOALS);
-    setLoading(false);
-  }, []);
+  }
+  return MOCK_PDI_GOALS;
+}
 
-  useEffect(() => {
-    fetchGoals();
-  }, [fetchGoals]);
+export function useEvaluations() {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, refetch } = useQuery<PdiGoal[]>({
+    queryKey: ['pdi_goals'],
+    queryFn: fetchGoals,
+  });
 
   const addGoal = (newGoal: Omit<PdiGoal, 'id' | 'created_at'>) => {
     const goalItem: PdiGoal = {
@@ -79,12 +73,13 @@ export function useEvaluations() {
       id: `pdi-${Date.now()}`,
       created_at: new Date().toISOString(),
     };
-    setGoals((prev) => [goalItem, ...prev]);
+    queryClient.setQueryData<PdiGoal[]>(['pdi_goals'], (old) => [goalItem, ...(old ?? MOCK_PDI_GOALS)]);
   };
 
   const toggleGoalStatus = (goalId: string) => {
-    setGoals((prev) =>
-      prev.map((item) => {
+    queryClient.setQueryData<PdiGoal[]>(['pdi_goals'], (old) => {
+      const list = old ?? MOCK_PDI_GOALS;
+      return list.map((item) => {
         if (item.id === goalId) {
           const nextStatus =
             item.status === 'NAO_INICIADO'
@@ -95,9 +90,15 @@ export function useEvaluations() {
           return { ...item, status: nextStatus };
         }
         return item;
-      })
-    );
+      });
+    });
   };
 
-  return { goals, loading, refresh: fetchGoals, addGoal, toggleGoalStatus };
+  return {
+    goals: data ?? MOCK_PDI_GOALS,
+    loading: isLoading,
+    refresh: () => refetch().then(() => {}),
+    addGoal,
+    toggleGoalStatus,
+  };
 }

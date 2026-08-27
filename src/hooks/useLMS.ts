@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { Training } from '../types/rh';
 
-const MOCK_TRAININGS: Training[] = [
+export const MOCK_TRAININGS: Training[] = [
   {
     id: 'tr-101',
     title: 'Onboarding & Cultura Corporativa 2026',
@@ -45,47 +45,42 @@ const MOCK_TRAININGS: Training[] = [
   },
 ];
 
-export function useLMS() {
-  const [trainings, setTrainings] = useState<Training[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  const fetchTrainings = useCallback(async () => {
-    setLoading(true);
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.from('trainings').select('*');
-        if (error) throw error;
-        if (data && data.length > 0) {
-          setTrainings(
-            data.map((t: any) => ({
-              id: t.id,
-              title: t.title,
-              description: t.description,
-              category: t.category,
-              workload_hours: t.workload_hours,
-              modulesCount: 4,
-              progressPercent: 0,
-              isCompleted: false,
-            }))
-          );
-          setLoading(false);
-          return;
-        }
-      } catch (e) {
-        console.warn('Fallback MOCK para LMS:', e);
+async function fetchTrainings(): Promise<Training[]> {
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabase.from('trainings').select('*');
+      if (error) throw error;
+      if (data && data.length > 0) {
+        return data.map((t: any) => ({
+          id: t.id,
+          title: t.title,
+          description: t.description,
+          category: t.category,
+          workload_hours: t.workload_hours,
+          modulesCount: 4,
+          progressPercent: 0,
+          isCompleted: false,
+        }));
       }
+    } catch (e) {
+      console.warn('Fallback MOCK para LMS:', e);
     }
-    setTrainings(MOCK_TRAININGS);
-    setLoading(false);
-  }, []);
+  }
+  return MOCK_TRAININGS;
+}
 
-  useEffect(() => {
-    fetchTrainings();
-  }, [fetchTrainings]);
+export function useLMS() {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, refetch } = useQuery<Training[]>({
+    queryKey: ['trainings'],
+    queryFn: fetchTrainings,
+  });
 
   const updateProgress = (trainingId: string, progress: number) => {
-    setTrainings((prev) =>
-      prev.map((item) =>
+    queryClient.setQueryData<Training[]>(['trainings'], (old) => {
+      const list = old ?? MOCK_TRAININGS;
+      return list.map((item) =>
         item.id === trainingId
           ? {
               ...item,
@@ -93,9 +88,14 @@ export function useLMS() {
               isCompleted: progress >= 100,
             }
           : item
-      )
-    );
+      );
+    });
   };
 
-  return { trainings, loading, refresh: fetchTrainings, updateProgress };
+  return {
+    trainings: data ?? MOCK_TRAININGS,
+    loading: isLoading,
+    refresh: () => refetch().then(() => {}),
+    updateProgress,
+  };
 }

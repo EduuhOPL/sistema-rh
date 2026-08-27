@@ -1,22 +1,36 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApprovalsHubScreen } from '../ApprovalsHubScreen';
 import { AuthProvider } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { ToastProvider } from '../ui/ToastProvider';
 import { useUIStore } from '../../store/useUIStore';
 
+const createTestQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
 // As notificações de "aprovado/recusado/desfeito" agora usam o toast global
 // (useUIStore + ToastProvider), o mesmo mecanismo do resto do app — em vez de
 // um toast local reimplementado só nesta tela.
-const renderScreen = () =>
-  render(
-    <AuthProvider>
-      <ApprovalsHubScreen />
-      <ToastProvider />
-    </AuthProvider>
+const renderScreen = () => {
+  const queryClient = createTestQueryClient();
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <ApprovalsHubScreen />
+        <ToastProvider />
+      </AuthProvider>
+    </QueryClientProvider>
   );
+};
 
 describe('ApprovalsHubScreen Component', () => {
   beforeEach(() => {

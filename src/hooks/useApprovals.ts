@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { TimeAdjustment, AdjustmentStatus } from '../types/rh';
 
-const MOCK_ADJUSTMENTS: TimeAdjustment[] = [
+export const MOCK_ADJUSTMENTS: TimeAdjustment[] = [
   {
     id: 'adj-001',
     user_id: 'usr-colab-101',
@@ -45,67 +45,66 @@ const MOCK_ADJUSTMENTS: TimeAdjustment[] = [
   },
 ];
 
-export function useApprovals() {
-  const [adjustments, setAdjustments] = useState<TimeAdjustment[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+async function fetchAdjustments(): Promise<TimeAdjustment[]> {
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error: err } = await supabase
+        .from('time_adjustments')
+        .select('*, profiles(full_name, cargo, departamento)')
+        .order('created_at', { ascending: false });
 
-  const fetchAdjustments = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+      if (err) throw err;
 
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error: err } = await supabase
-          .from('time_adjustments')
-          .select('*, profiles(full_name, cargo, departamento)')
-          .order('created_at', { ascending: false });
-
-        if (err) throw err;
-
-        if (data) {
-          const mapped: TimeAdjustment[] = data.map((item: any) => ({
-            id: item.id,
-            user_id: item.user_id,
-            userName: item.profiles?.full_name || 'Colaborador',
-            userRole: item.profiles?.cargo || 'Colaborador',
-            userDepartamento: item.profiles?.departamento || 'Geral',
-            time_log_id: item.time_log_id,
-            adjustment_type: item.adjustment_type,
-            status: item.status,
-            target_date: item.target_date,
-            target_time: item.target_time,
-            justificativa: item.justificativa,
-            comprovante_url: item.comprovante_url,
-            reviewed_by: item.reviewed_by,
-            reviewed_at: item.reviewed_at,
-            review_comment: item.review_comment,
-            created_at: item.created_at,
-          }));
-          setAdjustments(mapped);
-        }
-      } catch (err: any) {
-        console.warn('Fallback MOCK para aprovações:', err.message);
-        setAdjustments(MOCK_ADJUSTMENTS);
+      if (data && data.length > 0) {
+        return data.map((item: any) => ({
+          id: item.id,
+          user_id: item.user_id,
+          userName: item.profiles?.full_name || 'Colaborador',
+          userRole: item.profiles?.cargo || 'Colaborador',
+          userDepartamento: item.profiles?.departamento || 'Geral',
+          time_log_id: item.time_log_id,
+          adjustment_type: item.adjustment_type,
+          status: item.status,
+          target_date: item.target_date,
+          target_time: item.target_time,
+          justificativa: item.justificativa,
+          comprovante_url: item.comprovante_url,
+          reviewed_by: item.reviewed_by,
+          reviewed_at: item.reviewed_at,
+          review_comment: item.review_comment,
+          created_at: item.created_at,
+        }));
       }
-    } else {
-      setAdjustments(MOCK_ADJUSTMENTS);
+    } catch (err: any) {
+      console.warn('Fallback MOCK para aprovações:', err.message);
+      return MOCK_ADJUSTMENTS;
     }
-    setLoading(false);
-  }, []);
+  }
 
-  useEffect(() => {
-    fetchAdjustments();
-  }, [fetchAdjustments]);
+  return MOCK_ADJUSTMENTS;
+}
 
-  const updateStatus = async (
-    id: string,
-    newStatus: AdjustmentStatus,
-    reviewerId?: string,
-    comment?: string
-  ): Promise<boolean> => {
-    if (isSupabaseConfigured) {
-      try {
+export function useApprovals() {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, error, refetch } = useQuery<TimeAdjustment[]>({
+    queryKey: ['time_adjustments'],
+    queryFn: fetchAdjustments,
+  });
+
+  const mutation = useMutation({
+    mutationFn: async ({
+      id,
+      newStatus,
+      reviewerId,
+      comment,
+    }: {
+      id: string;
+      newStatus: AdjustmentStatus;
+      reviewerId?: string;
+      comment?: string;
+    }) => {
+      if (isSupabaseConfigured) {
         const { error: err } = await supabase
           .from('time_adjustments')
           .update({
@@ -117,26 +116,46 @@ export function useApprovals() {
           .eq('id', id);
 
         if (err) throw err;
-      } catch (err: any) {
-        console.error('Erro ao atualizar ajuste no Supabase:', err);
-        return false;
       }
-    }
+      return { id, newStatus, comment };
+    },
+    onSuccess: ({ id, newStatus, comment }) => {
+      queryClient.setQueryData<TimeAdjustment[]>(['time_adjustments'], (old) => {
+        const list = old ?? MOCK_ADJUSTMENTS;
+        return list.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: newStatus,
+                review_comment: comment || item.review_comment,
+                reviewed_at: new Date().toISOString(),
+              }
+            : item
+        );
+      });
+    },
+  });
 
-    setAdjustments((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              status: newStatus,
-              review_comment: comment || item.review_comment,
-              reviewed_at: new Date().toISOString(),
-            }
-          : item
-      )
-    );
-    return true;
+  const updateStatus = async (
+    id: string,
+    newStatus: AdjustmentStatus,
+    reviewerId?: string,
+    comment?: string
+  ): Promise<boolean> => {
+    try {
+      await mutation.mutateAsync({ id, newStatus, reviewerId, comment });
+      return true;
+    } catch (err: any) {
+      console.error('Erro ao atualizar ajuste no Supabase:', err);
+      return false;
+    }
   };
 
-  return { adjustments, loading, error, refresh: fetchAdjustments, updateStatus };
+  return {
+    adjustments: data ?? MOCK_ADJUSTMENTS,
+    loading: isLoading,
+    error: error ? (error as Error).message : null,
+    refresh: () => refetch().then(() => {}),
+    updateStatus,
+  };
 }
