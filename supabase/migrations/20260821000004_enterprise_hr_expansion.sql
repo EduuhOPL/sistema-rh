@@ -267,9 +267,9 @@ ALTER TABLE public.payslip_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.esocial_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diversity_demographics ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "job_openings_policy" ON public.job_openings FOR ALL USING (company_id = public.current_user_company_id() OR auth.uid() IS NULL);
-CREATE POLICY "candidate_applications_policy" ON public.candidate_applications FOR ALL USING (company_id = public.current_user_company_id() OR auth.uid() IS NULL);
-CREATE POLICY "payroll_runs_policy" ON public.payroll_runs FOR ALL USING (company_id = public.current_user_company_id() OR auth.uid() IS NULL);
-CREATE POLICY "payslips_policy" ON public.payslips FOR ALL USING (company_id = public.current_user_company_id() OR auth.uid() IS NULL);
-CREATE POLICY "benefits_policy" ON public.benefits_catalog FOR ALL USING (company_id = public.current_user_company_id() OR auth.uid() IS NULL);
-CREATE POLICY "diversity_policy" ON public.diversity_demographics FOR ALL USING (company_id = public.current_user_company_id() OR auth.uid() IS NULL);
+CREATE POLICY "job_openings_policy" ON public.job_openings FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "candidate_applications_policy" ON public.candidate_applications FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "payroll_runs_policy" ON public.payroll_runs FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "payslips_policy" ON public.payslips FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "benefits_policy" ON public.benefits_catalog FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "diversity_policy" ON public.diversity_demographics FOR ALL USING (company_id = public.current_user_company_id());

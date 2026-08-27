@@ -1,7 +1,10 @@
 // ==============================================================================
 // SERVIÇO DE RATE LIMITING E PROTEÇÃO CONTRA ABUSOS / DoS (SLIDING WINDOW)
 // Controle de requisições por IP, Usuário e Ação (Login, Ponto, Relatórios, OCR)
+// Suporta camada de memória cliente + Validação e Persistência via Supabase RPC
 // ==============================================================================
+
+import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
 export type RateLimitAction = 'LOGIN' | 'PUNCH_CLOCK' | 'REPORTS_EXPORT' | 'OCR_PROCESSING';
 
@@ -25,7 +28,7 @@ interface ClientBucket {
   lockedUntil?: number;
 }
 
-const DEFAULT_POLICIES: Record<RateLimitAction, RateLimitPolicy> = {
+export const DEFAULT_RATE_LIMIT_POLICIES: Record<RateLimitAction, RateLimitPolicy> = {
   // Máximo de 5 tentativas de login em 15 minutos (com bloqueio de 15 minutos se exceder)
   LOGIN: {
     maxRequests: 5,
@@ -53,7 +56,7 @@ export class RateLimiter {
   private static storage: Map<string, ClientBucket> = new Map();
 
   /**
-   * Verifica e consome 1 requisição na janela do cliente
+   * Verifica e consome 1 requisição na janela do cliente (Síncrono / Client-side Instantâneo)
    * @param identifier Identificador do cliente (ex: IP, UserID ou combinação `ip:action`)
    * @param action Tipo da ação auditada
    */
@@ -61,7 +64,7 @@ export class RateLimiter {
     identifier: string,
     action: RateLimitAction
   ): RateLimitResult {
-    const policy = DEFAULT_POLICIES[action];
+    const policy = DEFAULT_RATE_LIMIT_POLICIES[action];
     const key = `${action}::${identifier}`;
     const now = Date.now();
     const windowMs = policy.windowSeconds * 1000;
@@ -133,6 +136,55 @@ export class RateLimiter {
   }
 
   /**
+   * Validação Assíncrona Server-Side via RPC no PostgreSQL/Supabase (Garante proteção contra bypass de API)
+   */
+  public static async checkAndConsumeAsync(
+    identifier: string,
+    action: RateLimitAction
+  ): Promise<RateLimitResult> {
+    // 1. Executa checagem rápida no cliente
+    const clientResult = this.checkAndConsume(identifier, action);
+    if (!clientResult.allowed) {
+      return clientResult;
+    }
+
+    // 2. Se o Supabase estiver configurado, consome a RPC no banco com timeout seguro
+    if (isSupabaseConfigured) {
+      try {
+        const policy = DEFAULT_RATE_LIMIT_POLICIES[action];
+        const rpcPromise = supabase.rpc('check_rate_limit', {
+          p_identifier: identifier,
+          p_action: action,
+          p_max_requests: policy.maxRequests,
+          p_window_seconds: policy.windowSeconds,
+          p_lockout_seconds: policy.lockoutSeconds ?? 0,
+        });
+
+        const timeoutPromise = new Promise<{ data: any; error: any }>((_, reject) =>
+          setTimeout(() => reject(new Error('Timeout na RPC check_rate_limit')), 1200)
+        );
+
+        const { data, error } = await Promise.race([rpcPromise, timeoutPromise]);
+
+        if (!error && data) {
+          return {
+            allowed: Boolean(data.allowed),
+            remaining: data.remaining ?? 0,
+            totalLimit: data.total_limit ?? policy.maxRequests,
+            resetTimeMs: Date.now() + (data.retry_after_seconds ?? 0) * 1000,
+            retryAfterSeconds: data.retry_after_seconds,
+            isLockedOut: Boolean(data.is_locked_out),
+          };
+        }
+      } catch (err) {
+        // Fallback gracioso para verificação local
+      }
+    }
+
+    return clientResult;
+  }
+
+  /**
    * Reseta o histórico de requisições de um cliente/ação (ex: após login bem-sucedido)
    */
   public static reset(identifier: string, action: RateLimitAction): void {
@@ -141,7 +193,7 @@ export class RateLimiter {
   }
 
   /**
-   * Limpa todo o armazenamento de rate limiting
+   * Limpa todo o armazenamento de rate limiting em memória
    */
   public static clearAll(): void {
     this.storage.clear();

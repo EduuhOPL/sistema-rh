@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { signTimePunch, SignedTimeLog } from '../lib/crypto/pontoSignatureService';
 import { DeviceFingerprintService, DeviceInfo } from '../lib/security/deviceFingerprintService';
+import { RateLimiter } from '../lib/security/rateLimiter';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { usePontoStore } from '../store/usePontoStore';
 import { useUIStore } from '../store/useUIStore';
 import { Button, Badge, Card, PageHeader } from './ui';
@@ -85,6 +87,7 @@ export const TimeClockScreen: React.FC = () => {
   const [pinError, setPinError] = useState<boolean>(false);
 
   const [deviceInfo] = useState<DeviceInfo>(() => DeviceFingerprintService.generateFingerprint());
+  const [isDeviceTrusted, setIsDeviceTrusted] = useState<boolean>(deviceInfo.isTrusted);
   const [lastReceipt, setLastReceipt] = useState<SignedTimeLog | null>(null);
 
   const [location, setLocation] = useState<GeoLocationState>({
@@ -152,16 +155,58 @@ export const TimeClockScreen: React.FC = () => {
 
   useEffect(() => {
     captureLocation();
-    const storedLogs = localStorage.getItem(`time_logs_${profile?.id}_${new Date().toISOString().split('T')[0]}`);
-    if (storedLogs) {
-      try {
-        const parsed = JSON.parse(storedLogs);
-        setTodayLogs(parsed);
-      } catch (e) {
-        console.error(e);
+    if (!profile?.id) return;
+
+    const loadLocalFallbackLogs = () => {
+      const storedLogs = localStorage.getItem(`time_logs_${profile.id}_${new Date().toISOString().split('T')[0]}`);
+      if (storedLogs) {
+        try {
+          setTodayLogs(JSON.parse(storedLogs));
+        } catch (e) {
+          console.error(e);
+        }
       }
+    };
+
+    if (isSupabaseConfigured) {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+
+      supabase
+        .from('time_logs')
+        .select('*')
+        .eq('user_id', profile.id)
+        .gte('timestamp', startOfDay.toISOString())
+        .order('timestamp', { ascending: true })
+        .then(({ data, error }) => {
+          if (error) {
+            console.error(error);
+            loadLocalFallbackLogs();
+            return;
+          }
+          setTodayLogs(
+            (data ?? []).map((row) => ({
+              ...row,
+              hashSignature: row.signature_hash,
+              signedAt: row.created_at,
+              alg: 'SHA-256-SERVER',
+            }))
+          );
+        });
+    } else {
+      loadLocalFallbackLogs();
     }
   }, [profile?.id, captureLocation]);
+
+  // Confiabilidade do dispositivo é verificada de fato no servidor (tabela
+  // `user_trusted_devices`), não apenas no cache local — o cache local só serve
+  // de valor otimista imediato enquanto a checagem real está em andamento.
+  useEffect(() => {
+    if (!profile?.id) return;
+    DeviceFingerprintService.isDeviceTrustedServer(profile.id, deviceInfo.fingerprintHash).then(
+      setIsDeviceTrusted
+    );
+  }, [profile?.id, deviceInfo.fingerprintHash]);
 
   useEffect(() => {
     if (todayLogs.length > 0) {
@@ -203,17 +248,75 @@ export const TimeClockScreen: React.FC = () => {
       return;
     }
 
+    // Rate Limiting anti-spam / debounce (checagem server-side via RPC, com fallback local se offline)
+    const rateCheck = await RateLimiter.checkAndConsumeAsync(profile.id, 'PUNCH_CLOCK');
+    if (!rateCheck.allowed) {
+      const wait = rateCheck.retryAfterSeconds ?? 15;
+      useUIStore.getState().addNotification({
+        type: 'warning',
+        title: 'Intervalo Mínimo Não Respeitado',
+        message: `Aguarde ${wait}s antes de registrar uma nova batida de ponto.`,
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
       const coords = await captureLocation();
-      const nowISO = new Date().toISOString();
 
+      // Online: o servidor gera timestamp oficial, calcula o encadeamento de hash
+      // a partir do último registro em `time_logs` e assina com pgcrypto (RPC
+      // `register_and_sign_time_punch`). Isso é o que impede a forja da cadeia —
+      // por isso não há fallback silencioso para a assinatura local aqui: se a
+      // chamada falhar, o usuário precisa saber que a batida NÃO foi oficializada.
+      if (isSupabaseConfigured && !isOffline) {
+        const { data, error } = await supabase.rpc('register_and_sign_time_punch', {
+          p_type: selectedType,
+          p_latitude: coords.lat,
+          p_longitude: coords.lng,
+          p_device_info: deviceInfo.fingerprintHash,
+        });
+
+        if (error) throw error;
+
+        const signedPunch: SignedTimeLog = {
+          ...(data as TimeLog),
+          hashSignature: data.signature_hash,
+          signedAt: data.created_at,
+          alg: data.alg,
+        };
+
+        setTodayLogs((prev) => [...prev, signedPunch]);
+        setLastReceipt(signedPunch);
+        setPinCode('');
+
+        // Confiança no primeiro uso: um PIN + senha corretos já autenticaram o
+        // colaborador, então este dispositivo passa a ser reconhecido no servidor
+        // para os próximos acessos.
+        if (!isDeviceTrusted) {
+          DeviceFingerprintService.registerTrustedDeviceServer(deviceInfo).then(() =>
+            setIsDeviceTrusted(true)
+          );
+        }
+
+        useUIStore.getState().addNotification({
+          type: 'success',
+          title: 'Ponto Registrado com Sucesso!',
+          message: `${LOG_TYPE_CONFIG[selectedType].label} assinado digitalmente pelo servidor (Portaria 671).`,
+        });
+        return;
+      }
+
+      // Offline: sem rede não há como chamar a RPC segura. Mantemos o registro
+      // local (assinatura SHA-256 sem segredo) apenas como comprovante provisório
+      // — ele fica marcado como pendente de sincronização, não como oficial.
+      const nowISO = new Date().toISOString();
       const previousHash = todayLogs.length > 0
         ? todayLogs[todayLogs.length - 1].hashSignature
         : 'GENESIS_BLOCK_2026';
 
       const rawPunchItem: TimeLog = {
-        id: `punch-${Date.now()}`,
+        id: `offline-${Date.now()}`,
         user_id: profile.id,
         timestamp: nowISO,
         type: selectedType,
@@ -225,6 +328,7 @@ export const TimeClockScreen: React.FC = () => {
       };
 
       const signedPunch = await signTimePunch(rawPunchItem);
+      signedPunch.alg = 'SHA-256-LOCAL-PENDING-SYNC';
 
       const updatedLogs = [...todayLogs, signedPunch];
       setTodayLogs(updatedLogs);
@@ -235,12 +339,17 @@ export const TimeClockScreen: React.FC = () => {
       localStorage.setItem(`time_logs_${profile.id}_${startOfDayStr}`, JSON.stringify(updatedLogs));
 
       useUIStore.getState().addNotification({
-        type: 'success',
-        title: 'Ponto Registrado com Sucesso!',
-        message: `${LOG_TYPE_CONFIG[selectedType].label} assinado digitalmente com hash SHA-256.`,
+        type: 'warning',
+        title: 'Ponto Registrado Localmente (Offline)',
+        message: `${LOG_TYPE_CONFIG[selectedType].label} salvo neste dispositivo e pendente de sincronização — só é oficializado quando a conexão voltar.`,
       });
     } catch (err) {
       console.error(err);
+      useUIStore.getState().addNotification({
+        type: 'error',
+        title: 'Falha ao Registrar Ponto',
+        message: 'Não foi possível assinar a batida no servidor. Tente novamente.',
+      });
     } finally {
       setIsLoading(false);
     }
@@ -373,39 +482,46 @@ export const TimeClockScreen: React.FC = () => {
           </div>
 
           {/* RECIBO / CRPT DA ÚLTIMA BATIDA */}
-          {lastReceipt && (
-            <Card
-              className="border-ok/30 bg-ok-soft/30"
-              header={
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-ok font-bold text-xs">
-                    <CheckCircle2 className="w-4 h-4 text-ok" />
-                    <span>Comprovante de Registro de Ponto Emitido (Portaria 671)</span>
+          {lastReceipt && (() => {
+            const isServerSigned = lastReceipt.alg === 'SHA-256-SERVER';
+            return (
+              <Card
+                className={isServerSigned ? 'border-ok/30 bg-ok-soft/30' : 'border-warn/30 bg-warn-soft/30'}
+                header={
+                  <div className="flex items-center justify-between">
+                    <div className={`flex items-center gap-2 font-bold text-xs ${isServerSigned ? 'text-ok' : 'text-warn'}`}>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Comprovante de Registro de Ponto (Portaria 671)</span>
+                    </div>
+                    <Badge variant={isServerSigned ? 'success' : 'warning'} size="sm">
+                      {isServerSigned ? 'Válido & Assinado pelo Servidor' : 'Pendente de Sincronização'}
+                    </Badge>
                   </div>
-                  <Badge variant="success" size="sm">Válido & Assinado</Badge>
+                }
+              >
+                <div className="p-3 bg-app-surface border border-line rounded space-y-1.5 text-xs font-mono">
+                  <div className="flex justify-between text-ink-muted">
+                    <span>Trabalhador:</span>
+                    <span className="font-bold text-ink">{profile?.fullName}</span>
+                  </div>
+                  <div className="flex justify-between text-ink-muted">
+                    <span>Horário:</span>
+                    <span className="font-bold text-ink tabular-nums">{new Date(lastReceipt.timestamp).toLocaleString('pt-BR')}</span>
+                  </div>
+                  <div className="flex justify-between text-ink-muted">
+                    <span>Dispositivo:</span>
+                    <span className="text-accent font-semibold">{lastReceipt.device_info}</span>
+                  </div>
+                  <div className="pt-1.5 border-t border-line text-[10px] break-all text-ink-faint">
+                    <span className="text-ink-muted font-bold block">
+                      Assinatura Digital ({isServerSigned ? 'SHA-256 assinado no servidor' : 'SHA-256 local, ainda não oficializado'}):
+                    </span>
+                    {lastReceipt.signature_hash}
+                  </div>
                 </div>
-              }
-            >
-              <div className="p-3 bg-app-surface border border-line rounded space-y-1.5 text-xs font-mono">
-                <div className="flex justify-between text-ink-muted">
-                  <span>Trabalhador:</span>
-                  <span className="font-bold text-ink">{profile?.fullName}</span>
-                </div>
-                <div className="flex justify-between text-ink-muted">
-                  <span>Horário:</span>
-                  <span className="font-bold text-ink tabular-nums">{new Date(lastReceipt.timestamp).toLocaleString('pt-BR')}</span>
-                </div>
-                <div className="flex justify-between text-ink-muted">
-                  <span>Dispositivo:</span>
-                  <span className="text-accent font-semibold">{lastReceipt.device_info}</span>
-                </div>
-                <div className="pt-1.5 border-t border-line text-[10px] break-all text-ink-faint">
-                  <span className="text-ink-muted font-bold block">Assinatura Digital SHA-256:</span>
-                  {lastReceipt.signature_hash}
-                </div>
-              </div>
-            </Card>
-          )}
+              </Card>
+            );
+          })()}
         </div>
 
         {/* COLUNA 3: GEOFENCING, DISPOSITIVO E HISTÓRICO DE HOJE */}
@@ -430,7 +546,11 @@ export const TimeClockScreen: React.FC = () => {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-ink-muted">Status:</span>
-                <Badge variant="success" size="sm">Confiável ✓</Badge>
+                {isDeviceTrusted ? (
+                  <Badge variant="success" size="sm">Confiável ✓</Badge>
+                ) : (
+                  <Badge variant="warning" size="sm">Novo Dispositivo</Badge>
+                )}
               </div>
             </div>
           </Card>

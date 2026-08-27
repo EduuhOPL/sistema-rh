@@ -58,4 +58,11 @@ describe('Serviço de Rate Limiting (RateLimiter)', () => {
     const fresh = RateLimiter.checkAndConsume(ip, 'LOGIN');
     expect(fresh.remaining).toBe(4); // Resetou para a contagem inicial
   });
+
+  it('deve suportar validação assíncrona com fallback integrado', async () => {
+    const ip = '192.168.1.99';
+    const asyncResult = await RateLimiter.checkAndConsumeAsync(ip, 'LOGIN');
+    expect(asyncResult.allowed).toBe(true);
+    expect(asyncResult.remaining).toBe(4);
+  });
 });

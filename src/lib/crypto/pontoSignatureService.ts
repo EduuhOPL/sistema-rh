@@ -7,7 +7,15 @@ export interface SignedTimeLog extends TimeLog {
 }
 
 /**
- * Função utilitária para gerar hash SHA-256 no browser (Web Crypto API)
+ * Constrói o payload canônico da batida de ponto para encadeamento imutável (Portaria 671 MTP / REP-P)
+ * Estrutura: ID | UserID | Tipo | Timestamp | Latitude | Longitude | DeviceInfo | PreviousHash
+ */
+export function buildCanonicalPunchPayload(log: TimeLog): string {
+  return `${log.id}|${log.user_id}|${log.type}|${log.timestamp}|${log.latitude ?? 0}|${log.longitude ?? 0}|${log.device_info ?? 'DEV_DEFAULT'}|${log.previous_hash ?? 'GENESIS_BLOCK'}`;
+}
+
+/**
+ * Função utilitária para gerar hash SHA-256 no browser ou Node (Web Crypto API)
  */
 export async function generateSHA256Hash(message: string): Promise<string> {
   const msgUint8 = new TextEncoder().encode(message);
@@ -18,34 +26,60 @@ export async function generateSHA256Hash(message: string): Promise<string> {
 }
 
 /**
- * Assina digitalmente o registro de ponto com encadeamento de blocos (Portaria 671 MTP / REP-P)
- * Payload: ID + UserID + Tipo + Timestamp + Lat + Long + DeviceFingerprint + PreviousHash + SecretSalt
+ * Função utilitária para gerar assinatura HMAC-SHA-256 autenticada com chave segura
+ */
+export async function generateHMACSHA256(message: string, secretKey: string): Promise<string> {
+  const enc = new TextEncoder();
+  const keyData = enc.encode(secretKey);
+  const key = await crypto.subtle.importKey(
+    'raw',
+    keyData,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signatureBuffer = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  const hashArray = Array.from(new Uint8Array(signatureBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Assina digitalmente o registro de ponto com encadeamento de blocos (Portaria 671 MTP / REP-P).
+ * - Sem segredos hardcoded no frontend.
+ * - Caso uma chave secreta seja informada (em ambiente de backend / worker seguro), utiliza HMAC-SHA256.
+ * - Caso contrário, utiliza o hash determinístico canônico SHA-256 da cadeia de marcações.
  */
 export async function signTimePunch(
   log: TimeLog,
-  companySecretSalt: string = 'REP_P_SECRET_RH_KEY'
+  secretKey?: string
 ): Promise<SignedTimeLog> {
   const signedAt = new Date().toISOString();
-  const rawPayload = `${log.id}|${log.user_id}|${log.type}|${log.timestamp}|${log.latitude ?? 0}|${log.longitude ?? 0}|${log.device_info ?? 'DEV_DEFAULT'}|${log.previous_hash ?? 'GENESIS_BLOCK'}|${companySecretSalt}`;
-  const hashSignature = await generateSHA256Hash(rawPayload);
+  const rawPayload = buildCanonicalPunchPayload(log);
+  
+  const hashSignature = secretKey
+    ? await generateHMACSHA256(rawPayload, secretKey)
+    : await generateSHA256Hash(rawPayload);
 
   return {
     ...log,
     hashSignature,
     signature_hash: hashSignature,
     signedAt,
-    alg: 'SHA-256',
+    alg: secretKey ? 'HMAC-SHA-256' : 'SHA-256',
   };
 }
 
 /**
- * Valida a integridade da assinatura digital de um registro de ponto
+ * Valida a integridade da assinatura digital de um registro de ponto.
  */
 export async function verifyTimePunchSignature(
   signedLog: SignedTimeLog,
-  companySecretSalt: string = 'REP_P_SECRET_RH_KEY'
+  secretKey?: string
 ): Promise<boolean> {
-  const rawPayload = `${signedLog.id}|${signedLog.user_id}|${signedLog.type}|${signedLog.timestamp}|${signedLog.latitude ?? 0}|${signedLog.longitude ?? 0}|${signedLog.device_info ?? 'DEV_DEFAULT'}|${signedLog.previous_hash ?? 'GENESIS_BLOCK'}|${companySecretSalt}`;
-  const recomputedHash = await generateSHA256Hash(rawPayload);
-  return recomputedHash === signedLog.hashSignature;
+  const rawPayload = buildCanonicalPunchPayload(signedLog);
+  const recomputedHash = secretKey
+    ? await generateHMACSHA256(rawPayload, secretKey)
+    : await generateSHA256Hash(rawPayload);
+
+  return recomputedHash === (signedLog.hashSignature || signedLog.signature_hash);
 }

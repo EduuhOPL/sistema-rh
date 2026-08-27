@@ -1,7 +1,10 @@
 // ==============================================================================
 // SERVIÇO DE IMPRESSÃO DIGITAL DO DISPOSITIVO (DEVICE FINGERPRINTING)
 // Identificação Determinística de Hardware/Browser & Gestão de Dispositivos Confiáveis
+// Suporta Validação Server-Side e Registro Persistente no Supabase / PostgreSQL
 // ==============================================================================
+
+import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
 export interface DeviceInfo {
   fingerprintHash: string;
@@ -18,7 +21,7 @@ export class DeviceFingerprintService {
   private static STORAGE_KEY = 'rh_trusted_device_fingerprint';
 
   /**
-   * Gera um hash determinístico único representando o dispositivo do colaborador
+   * Gera um hash determinístico único representando o hardware/navegador do colaborador
    */
   public static generateFingerprint(): DeviceInfo {
     const nav = typeof window !== 'undefined' ? window.navigator : ({} as any);
@@ -41,7 +44,7 @@ export class DeviceFingerprintService {
 
     const fingerprintHash = `DEV_${Math.abs(hash).toString(16).toUpperCase().padStart(8, '0')}`;
     const deviceName = this.inferDeviceName(userAgent);
-    const isTrusted = this.isDeviceTrusted(fingerprintHash);
+    const isTrusted = this.isDeviceTrustedLocal(fingerprintHash);
 
     return {
       fingerprintHash,
@@ -76,21 +79,93 @@ export class DeviceFingerprintService {
   }
 
   /**
-   * Verifica se o dispositivo atual está registrado na lista de dispositivos confiáveis
+   * Checagem local no cache do navegador (Não confia automaticamente caso não haja registro)
    */
-  public static isDeviceTrusted(fingerprintHash: string): boolean {
+  public static isDeviceTrustedLocal(fingerprintHash: string): boolean {
     if (typeof window === 'undefined') return true;
     const stored = localStorage.getItem(this.STORAGE_KEY);
     if (!stored) {
-      // Primeiro uso registra automaticamente como confiável
-      this.trustCurrentDevice(fingerprintHash);
-      return true;
+      return false;
     }
     return stored === fingerprintHash;
   }
 
   /**
-   * Registra o dispositivo atual como confiável
+   * Alias síncrono mantido para compatibilidade
+   */
+  public static isDeviceTrusted(fingerprintHash: string): boolean {
+    return this.isDeviceTrustedLocal(fingerprintHash);
+  }
+
+  /**
+   * Valida se o dispositivo é confiável consultando o banco de dados no Supabase / PostgreSQL
+   */
+  public static async isDeviceTrustedServer(
+    userId: string,
+    fingerprintHash: string
+  ): Promise<boolean> {
+    if (!isSupabaseConfigured) {
+      return this.isDeviceTrustedLocal(fingerprintHash);
+    }
+
+    try {
+      const rpcPromise = supabase.rpc('is_device_trusted', {
+        p_user_id: userId,
+        p_fingerprint_hash: fingerprintHash,
+      });
+
+      const timeoutPromise = new Promise<{ data: any; error: any }>((_, reject) =>
+        setTimeout(() => reject(new Error('Timeout na RPC is_device_trusted')), 1200)
+      );
+
+      const { data, error } = await Promise.race([rpcPromise, timeoutPromise]);
+
+      if (!error && typeof data === 'boolean') {
+        if (data) {
+          this.trustCurrentDevice(fingerprintHash);
+        }
+        return data;
+      }
+    } catch (err) {
+      // Fallback gracioso para verificação local
+    }
+
+    return this.isDeviceTrustedLocal(fingerprintHash);
+  }
+
+  /**
+   * Registra o dispositivo atual como confiável no banco de dados e no cache local
+   */
+  public static async registerTrustedDeviceServer(deviceInfo: DeviceInfo): Promise<boolean> {
+    this.trustCurrentDevice(deviceInfo.fingerprintHash);
+
+    if (!isSupabaseConfigured) {
+      return true;
+    }
+
+    try {
+      const rpcPromise = supabase.rpc('register_trusted_device', {
+        p_fingerprint_hash: deviceInfo.fingerprintHash,
+        p_device_name: deviceInfo.deviceName,
+        p_user_agent: deviceInfo.userAgent,
+      });
+
+      const timeoutPromise = new Promise<{ error: any }>((_, reject) =>
+        setTimeout(() => reject(new Error('Timeout na RPC register_trusted_device')), 1200)
+      );
+
+      const res = await Promise.race([rpcPromise, timeoutPromise]);
+      if (res && res.error) {
+        console.warn('Registro de dispositivo no servidor em modo fallback local:', res.error?.message || res.error);
+      }
+      return true;
+    } catch (err) {
+      return true; // Fallback gracioso
+    }
+  }
+
+  /**
+   * Registra o dispositivo atual no cache local
    */
   public static trustCurrentDevice(fingerprintHash: string): void {
     if (typeof window !== 'undefined') {

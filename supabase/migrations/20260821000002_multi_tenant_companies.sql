@@ -247,34 +247,29 @@ $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
 -- Políticas de Isolamento Multi-Tenant
 CREATE POLICY "companies_tenant_policy" ON public.companies
-    FOR SELECT USING (id = public.current_user_company_id() OR auth.uid() IS NULL);
+    FOR SELECT USING (id = public.current_user_company_id());
 
 CREATE POLICY "profiles_tenant_policy" ON public.profiles
     FOR SELECT USING (
         company_id = public.current_user_company_id()
-        OR auth.uid() IS NULL
     );
 
 CREATE POLICY "time_logs_tenant_policy" ON public.time_logs
     FOR ALL USING (
         company_id = public.current_user_company_id()
-        OR auth.uid() IS NULL
     );
 
 CREATE POLICY "documents_tenant_policy" ON public.documents
     FOR ALL USING (
         company_id = public.current_user_company_id()
-        OR auth.uid() IS NULL
     );
 
 CREATE POLICY "time_adjustments_tenant_policy" ON public.time_adjustments
     FOR ALL USING (
         company_id = public.current_user_company_id()
-        OR auth.uid() IS NULL
     );
 
 CREATE POLICY "climate_surveys_tenant_policy" ON public.climate_surveys
     FOR SELECT USING (
         company_id = public.current_user_company_id()
-        OR auth.uid() IS NULL
     );

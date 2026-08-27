@@ -63,7 +63,6 @@ CREATE POLICY "time_logs_select_policy"
         user_id = auth.uid() 
         OR public.is_gestor_of(user_id) 
         OR public.is_admin_rh()
-        OR auth.uid() IS NULL
     );
 
 -- 4.2 INSERÇÃO (INSERT)
@@ -74,21 +73,20 @@ CREATE POLICY "time_logs_insert_policy"
         user_id = auth.uid() 
         OR public.is_gestor_of(user_id)
         OR public.is_admin_rh()
-        OR auth.uid() IS NULL
     );
 
 -- 4.3 ATUALIZAÇÃO (UPDATE)
 CREATE POLICY "time_logs_update_policy"
     ON public.time_logs
     FOR UPDATE
-    USING (public.is_admin_rh() OR public.is_gestor_of(user_id) OR auth.uid() IS NULL)
-    WITH CHECK (public.is_admin_rh() OR public.is_gestor_of(user_id) OR auth.uid() IS NULL);
+    USING (public.is_admin_rh() OR public.is_gestor_of(user_id))
+    WITH CHECK (public.is_admin_rh() OR public.is_gestor_of(user_id));
 
 -- 4.4 EXCLUSÃO (DELETE)
 CREATE POLICY "time_logs_delete_policy"
     ON public.time_logs
     FOR DELETE
-    USING (public.is_admin_rh() OR auth.uid() IS NULL);
+    USING (public.is_admin_rh());
 
 
 -- ==============================================================================
@@ -103,7 +101,6 @@ CREATE POLICY "documents_select_policy"
         user_id = auth.uid() 
         OR public.is_gestor_of(user_id) 
         OR public.is_admin_rh()
-        OR auth.uid() IS NULL
     );
 
 -- 5.2 INSERÇÃO (INSERT)
@@ -113,18 +110,17 @@ CREATE POLICY "documents_insert_policy"
     WITH CHECK (
         user_id = auth.uid() 
         OR public.is_admin_rh()
-        OR auth.uid() IS NULL
     );
 
 -- 5.3 ATUALIZAÇÃO (UPDATE)
 CREATE POLICY "documents_update_policy"
     ON public.documents
     FOR UPDATE
-    USING (public.is_admin_rh() OR auth.uid() IS NULL)
-    WITH CHECK (public.is_admin_rh() OR auth.uid() IS NULL);
+    USING (public.is_admin_rh())
+    WITH CHECK (public.is_admin_rh());
 
 -- 5.4 EXCLUSÃO (DELETE)
 CREATE POLICY "documents_delete_policy"
     ON public.documents
     FOR DELETE
-    USING (public.is_admin_rh() OR auth.uid() IS NULL);
+    USING (public.is_admin_rh());

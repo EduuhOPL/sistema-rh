@@ -11,8 +11,8 @@ describe('Serviço de Device Fingerprinting (DeviceFingerprintService)', () => {
 
     expect(info.fingerprintHash).toBeDefined();
     expect(info.fingerprintHash).toContain('DEV_');
-    expect(info.isTrusted).toBe(true);
     expect(info.deviceName).toBeDefined();
+    expect(info.screenResolution).toBeDefined();
   });
 
   it('deve inferir o nome correto do sistema operacional e navegador', () => {
@@ -25,11 +25,20 @@ describe('Serviço de Device Fingerprinting (DeviceFingerprintService)', () => {
     expect(nameIPhone).toBe('Apple iPhone (Safari)');
   });
 
-  it('deve registrar e validar dispositivos confiáveis', () => {
+  it('não deve confiar automaticamente em dispositivos sem registro prévio', () => {
+    expect(DeviceFingerprintService.isDeviceTrustedLocal('DEV_UNKNOWN')).toBe(false);
+  });
+
+  it('deve registrar e validar dispositivos confiáveis', async () => {
     const fp1 = 'DEV_1A2B3C4D';
     DeviceFingerprintService.trustCurrentDevice(fp1);
 
     expect(DeviceFingerprintService.isDeviceTrusted(fp1)).toBe(true);
     expect(DeviceFingerprintService.isDeviceTrusted('DEV_UNKNOWN')).toBe(false);
+
+    const info = DeviceFingerprintService.generateFingerprint();
+    const registered = await DeviceFingerprintService.registerTrustedDeviceServer(info);
+    expect(registered).toBe(true);
+    expect(DeviceFingerprintService.isDeviceTrusted(info.fingerprintHash)).toBe(true);
   });
 });

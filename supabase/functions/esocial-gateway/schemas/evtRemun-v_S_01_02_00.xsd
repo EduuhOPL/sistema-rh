@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" 
+           targetNamespace="http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00" 
+           xmlns="http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00" 
+           elementFormDefault="qualified" 
+           attributeFormDefault="unqualified">
+
+  <xs:element name="eSocial">
+    <xs:annotation>
+      <xs:documentation>eSocial - Evento S-1200: Remuneração de Trabalhador vinculado ao Regime Geral de Previdência Social</xs:documentation>
+    </xs:annotation>
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="evtRemun">
+          <xs:complexType>
+            <xs:sequence>
+              <!-- Identificação do Evento -->
+              <xs:element name="ideEvento">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="indRetif" type="xs:integer" />
+                    <xs:element name="nrRecibo" type="xs:string" minOccurs="0" />
+                    <xs:element name="perApur" type="xs:string" />
+                    <xs:element name="tpAmb" type="xs:integer" />
+                    <xs:element name="procEmi" type="xs:integer" />
+                    <xs:element name="verProc" type="xs:string" />
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+
+              <!-- Identificação do Empregador -->
+              <xs:element name="ideEmpregador">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="tpInsc" type="xs:integer" />
+                    <xs:element name="nrInsc" type="xs:string" />
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+
+              <!-- Identificação do Trabalhador -->
+              <xs:element name="ideTrabalhador">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="cpfTrab" type="xs:string" />
+                    <xs:element name="infoComplem" minOccurs="0">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="nmTrab" type="xs:string" minOccurs="0" />
+                          <xs:element name="dtNascto" type="xs:date" minOccurs="0" />
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+
+              <!-- Demonstrativo de Valores Devidos ao Trabalhador -->
+              <xs:element name="dmDev" maxOccurs="99">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="ideDmDev" type="xs:string" />
+                    <xs:element name="codCateg" type="xs:integer" />
+                    <xs:element name="infoPerApur">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="ideEstabLot">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="tpInsc" type="xs:integer" />
+                                <xs:element name="nrInsc" type="xs:string" />
+                                <xs:element name="codLotacao" type="xs:string" />
+                                <xs:element name="remunPerApur">
+                                  <xs:complexType>
+                                    <xs:sequence>
+                                      <xs:element name="matricula" type="xs:string" />
+                                      <xs:element name="itensRemun" maxOccurs="200">
+                                        <xs:complexType>
+                                          <xs:sequence>
+                                            <xs:element name="codRubr" type="xs:string" />
+                                            <xs:element name="ideTabRubr" type="xs:string" />
+                                            <xs:element name="qtdRubr" type="xs:decimal" minOccurs="0" />
+                                            <xs:element name="fator" type="xs:decimal" minOccurs="0" />
+                                            <xs:element name="vrRubr" type="xs:decimal" />
+                                            <xs:element name="indApurIR" type="xs:integer" minOccurs="0" />
+                                          </xs:sequence>
+                                        </xs:complexType>
+                                      </xs:element>
+                                    </xs:sequence>
+                                  </xs:complexType>
+                                </xs:element>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="Id" type="xs:string" use="required" />
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

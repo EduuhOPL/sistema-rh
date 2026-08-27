@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth, UserRole } from '../context/AuthContext';
+import { RateLimiter } from '../lib/security/rateLimiter';
 import {
   ShieldCheck,
   FileCheck2,
@@ -39,6 +40,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    // Rate Limiting Anti-Brute-Force (checagem server-side via RPC, com fallback local se offline)
+    const rateCheck = await RateLimiter.checkAndConsumeAsync(email.toLowerCase().trim(), 'LOGIN');
+    if (!rateCheck.allowed) {
+      const waitSeconds = rateCheck.retryAfterSeconds ?? 60;
+      setErrorMessage(`Muitas tentativas de login. Por segurança, tente novamente em ${waitSeconds} segundos.`);
+      return;
+    }
+
     setIsSubmitting(true);
 
     const result = await signIn(email, password);
@@ -47,6 +57,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     if (result.error) {
       setErrorMessage(result.error);
     } else {
+      RateLimiter.reset(email.toLowerCase().trim(), 'LOGIN');
       let role: UserRole = 'COLABORADOR';
       if (email.includes('gestor')) role = 'GESTOR';
       if (email.includes('admin') || email.includes('rh')) role = 'RH_ADMIN';

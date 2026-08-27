@@ -55,5 +55,4 @@ ALTER TABLE public.background_jobs ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "jobs_tenant_policy" ON public.background_jobs
     FOR ALL USING (
         company_id = public.current_user_company_id()
-        OR auth.uid() IS NULL
     );

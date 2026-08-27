@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" 
+           targetNamespace="http://www.esocial.gov.br/schema/evt/tipos/v_S_01_02_00" 
+           xmlns="http://www.esocial.gov.br/schema/evt/tipos/v_S_01_02_00" 
+           elementFormDefault="qualified" 
+           attributeFormDefault="unqualified">
+
+  <!-- Tipo de Identificador de Evento do eSocial (ID1 + tpInsc + nrInsc + timestamp + sequencial) -->
+  <xs:simpleType name="TS_Id">
+    <xs:annotation>
+      <xs:documentation>Identificador único do evento no eSocial (ID + 1 ou 2 + CNPJ/CPF + 20 dígitos)</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:pattern value="^ID[12][0-9]{8,14}[0-9]{20}$" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Número do CPF com 11 dígitos numéricos -->
+  <xs:simpleType name="TS_cpf">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{11}" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Número de Inscrição CNPJ (8 ou 14 dígitos) ou CPF (11 dígitos) -->
+  <xs:simpleType name="TS_nrInsc">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{8,14}" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Tipo de Inscrição: 1 = CNPJ, 2 = CPF, 3 = CAEPF, 4 = CNO -->
+  <xs:simpleType name="TS_tpInsc">
+    <xs:restriction base="xs:integer">
+      <xs:enumeration value="1" />
+      <xs:enumeration value="2" />
+      <xs:enumeration value="3" />
+      <xs:enumeration value="4" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Tipo de Ambiente: 1 = Produção, 2 = Produção Restrita (Homologação) -->
+  <xs:simpleType name="TS_tpAmb">
+    <xs:restriction base="xs:integer">
+      <xs:enumeration value="1" />
+      <xs:enumeration value="2" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Processo de Emissão do Evento: 1 = Aplicativo do Empregador -->
+  <xs:simpleType name="TS_procEmi">
+    <xs:restriction base="xs:integer">
+      <xs:enumeration value="1" />
+      <xs:enumeration value="2" />
+      <xs:enumeration value="3" />
+      <xs:enumeration value="4" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Versão do Processo de Emissão -->
+  <xs:simpleType name="TS_verProc">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="20" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Matrícula do Trabalhador no Empregador -->
+  <xs:simpleType name="TS_matricula">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="30" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Código CBO (Classificação Brasileira de Ocupações) -->
+  <xs:simpleType name="TS_cbo">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{4,6}" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Período de Apuração da Folha (AAAA-MM) -->
+  <xs:simpleType name="TS_perApur">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[2][0][0-9]{2}-(0[1-9]|1[0-2])" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Valor Monetário Decimal com 2 casas (Positivo) -->
+  <xs:simpleType name="TS_valor">
+    <xs:restriction base="xs:decimal">
+      <xs:totalDigits value="14" />
+      <xs:fractionDigits value="2" />
+      <xs:minInclusive value="0.00" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Indicativo de Retificação: 1 = Arquivo Original, 2 = Arquivo de Retificação -->
+  <xs:simpleType name="TS_indRetif">
+    <xs:restriction base="xs:integer">
+      <xs:enumeration value="1" />
+      <xs:enumeration value="2" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Código de Rubrica da Folha -->
+  <xs:simpleType name="TS_codRubr">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="30" />
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>
