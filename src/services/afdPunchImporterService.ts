@@ -1,14 +1,16 @@
 // ==============================================================================
-// PARSER E IMPORTADOR DE ARQUIVOS DE PONTO EXTERNO (AFD / AFDT - PORTARIA 671)
-// Centralização de registros de relógios físicos (Control iD, Dimep, Henry, Secullum)
+// PARSER E IMPORTADOR DE ARQUIVOS DE PONTO EXTERNO (AFD - PORTARIA MTP 671/2021, ANEXO V)
+// Centralização de registros de relógios físicos REP-C/REP-A (Control iD, Dimep, Henry, Secullum)
+// Offsets verificados contra o Anexo V da Portaria MTP nº 671/2021
+// (DOU de 11/11/2021, Edição 212, Seção 1, Página 217)
 // ==============================================================================
 
 import { TimeLog, TimeLogType } from '../types/rh';
 
 export interface ImportedPunchLog {
   nsr: number; // Número Sequencial de Registro
-  timestamp: string; // ISO string formatada
-  pisOrCpf: string;
+  timestamp: string; // ISO 8601 com timezone, conforme campo tipo DH do Anexo V
+  pisOrCpf: string; // CPF do empregado (Anexo V, registro tipo "3", campo 4)
   repSerialNumber: string;
   rawLine: string;
   inferredType?: TimeLogType;
@@ -38,31 +40,37 @@ export class AFDPunchImporterService {
     let errorsCount = 0;
 
     for (const line of lines) {
-      // Tipo 1: Registro de Cabeçalho do AFD
+      // Tipo 1: Registro de Cabeçalho do AFD — offsets conforme Anexo V da
+      // Portaria MTP nº 671/2021 (DOU de 11/11/2021, Edição 212, Seção 1,
+      // Página 217), campo a campo:
+      //   campo 3 (011-011): tipo de identificador do empregador (1=CNPJ, 2=CPF)
+      //   campo 4 (012-025): CNPJ ou CPF do empregador — 14 posições
+      //   campo 5 (026-039): CNO ou CAEPF, quando existir — 14 posições
+      //   campo 6 (040-189): razão social ou nome do empregador — 150 posições
+      //   campo 7 (190-206): nº de fabricação (REP-C) / processo (REP-A) / registro INPI (REP-P) — 17 posições
       if (line.length >= 10 && line[9] === '1') {
         const cnpjRaw = line.substring(11, 25);
         companyCnpj = cnpjRaw.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-        companyName = line.substring(50, 150).trim();
-        repSerialNumber = line.substring(25, 42).trim();
+        companyName = line.substring(39, 189).trim();
+        repSerialNumber = line.substring(189, 206).trim();
       }
-      // Tipo 3: Registro de Marcação de Ponto
-      // Estrutura clássica Portaria 1.510 / Portaria 671:
-      // Posição 0-8: NSR (9 dígitos)
-      // Posição 9: Tipo de Registro ('3')
-      // Posição 10-17: Data (DDMMAAAA)
-      // Posição 18-21: Hora (HHMM)
-      // Posição 22-33: PIS do Empregado (11 ou 12 dígitos)
-      else if (line.length >= 33 && line[9] === '3') {
+      // Tipo 3: Registro de Marcação de Ponto para REP-C e REP-A — offsets
+      // conforme Anexo V da Portaria MTP nº 671/2021 (substitui o layout
+      // legado da Portaria 1.510/2009, que usava data DDMMAAAA + hora HHMM +
+      // PIS separados):
+      //   campo 1 (001-009): NSR — 9 posições
+      //   campo 2 (010-010): tipo do registro, "3"
+      //   campo 3 (011-034): data e hora da marcação, formato DH
+      //     "AAAA-MM-ddThh:mm:00ZZZZZ" (ISO 8601 com timezone) — 24 posições
+      //   campo 4 (035-046): CPF do empregado — 12 posições
+      //   campo 5 (047-050): CRC-16 do registro — 4 posições
+      else if (line.length >= 50 && line[9] === '3') {
         try {
           const nsr = parseInt(line.substring(0, 9), 10);
-          const day = line.substring(10, 12);
-          const month = line.substring(12, 14);
-          const year = line.substring(14, 18);
-          const hour = line.substring(18, 20);
-          const minute = line.substring(20, 22);
-          const pisOrCpf = line.substring(22, 34).trim();
-
-          const isoTimestamp = `${year}-${month}-${day}T${hour}:${minute}:00.000Z`;
+          // Campo DH já vem no formato ISO 8601 com timezone explícito
+          // (ex: "2021-04-27T16:44:00-0300"), aceito diretamente por `Date`.
+          const isoTimestamp = line.substring(10, 34);
+          const pisOrCpf = line.substring(34, 46).trim();
 
           punches.push({
             nsr,

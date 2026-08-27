@@ -1,37 +1,55 @@
-import React, { useState } from 'react';
-import { generateAEJReport, AEJExportResult } from '../services/aejGeneratorService';
+import React, { useState, useEffect, useRef } from 'react';
 import { AsyncQueueService } from '../services/asyncQueueService';
 import { BackgroundJob } from '../types/rh';
-import { PageHeader, Card, Button, Badge, HoldToConfirm } from './ui';
-import { Download, FileText, Zap } from 'lucide-react';
+import { PageHeader, Card, Button, Badge } from './ui';
+import { Download, Zap } from 'lucide-react';
+
+// Formato devolvido pelo worker real (`process-background-jobs`, job
+// GENERATE_AEJ_REPORT), já no layout oficial do Anexo VI da Portaria 671.
+interface AEJJobResult {
+  fileName: string;
+  hashIntegridade: string;
+  csv: string;
+  layoutVersion: string;
+  digitalSignaturePending: boolean;
+  json: {
+    totalVinculos: number;
+    totalMarcacoes: number;
+    vinculos: unknown[];
+    marcacoes: unknown[];
+  };
+}
+
+// O Anexo VI exige o arquivo em texto puro codificado em ISO-8859-1, não
+// UTF-8 — sem essa conversão, caracteres acentuados quebrariam a
+// conformidade do arquivo baixado.
+function encodeLatin1(text: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(new ArrayBuffer(text.length));
+  for (let i = 0; i < text.length; i++) {
+    bytes[i] = text.charCodeAt(i) & 0xff;
+  }
+  return bytes;
+}
 
 export const AEJReportView: React.FC = () => {
   const [year, setYear] = useState<number>(2026);
   const [month, setMonth] = useState<number>(8);
   const [companyName, setCompanyName] = useState<string>('TechCorp Matriz SP');
   const [companyCnpj, setCompanyCnpj] = useState<string>('12.345.678/0001-90');
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isQueueing, setIsQueueing] = useState<boolean>(false);
   const [activeJob, setActiveJob] = useState<BackgroundJob | null>(null);
   const [jobProgress, setJobProgress] = useState<number>(0);
-  const [result, setResult] = useState<AEJExportResult | null>(null);
+  const [result, setResult] = useState<AEJJobResult | null>(null);
 
-  const handleGenerate = async () => {
-    setIsGenerating(true);
-    try {
-      const exportResult = await generateAEJReport({
-        year,
-        month,
-        companyName,
-        companyCnpj,
-      });
-      setResult(exportResult);
-    } catch (err) {
-      console.error('Erro ao gerar AEJ:', err);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
+    };
+  }, []);
 
   const handleEnqueueAsync = async () => {
     setIsQueueing(true);
@@ -43,21 +61,35 @@ export const AEJReportView: React.FC = () => {
         { year, month, companyName, companyCnpj }
       );
       setActiveJob(job);
-      
-      const completed = await AsyncQueueService.processJobLocally(job, (p) => {
-        setJobProgress(p);
+
+      // Inicia monitoramento em tempo real (Supabase Realtime / Polling)
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
+
+      unsubscribeRef.current = AsyncQueueService.subscribeToJob(job.id, (updatedJob) => {
+        setActiveJob(updatedJob);
+        setJobProgress(updatedJob.progress_percent || 0);
+
+        if (updatedJob.status === 'COMPLETED') {
+          setIsQueueing(false);
+          if (updatedJob.result && (updatedJob.result as any).csv) {
+            setResult(updatedJob.result as AEJJobResult);
+          }
+        } else if (updatedJob.status === 'FAILED' || updatedJob.status === 'CANCELLED') {
+          setIsQueueing(false);
+        }
       });
-      setActiveJob(completed);
     } catch (err) {
       console.error('Erro na fila assíncrona:', err);
-    } finally {
       setIsQueueing(false);
     }
   };
 
   const handleDownloadCSV = () => {
     if (!result) return;
-    const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8;' });
+    // ISO-8859-1, conforme exigido pelo Anexo VI — não UTF-8.
+    const blob = new Blob([encodeLatin1(result.csv)], { type: 'text/plain;charset=iso-8859-1;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -146,27 +178,16 @@ export const AEJReportView: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <HoldToConfirm
+        <div className="pt-2">
+          <Button
             variant="primary"
             size="md"
-            label="Gerar agora"
-            confirmingLabel="Gerando AEJ..."
-            doneLabel="AEJ gerado com sucesso!"
-            onConfirm={handleGenerate}
-            disabled={isGenerating || isQueueing}
-            className="w-full"
-          />
-
-          <Button
-            variant="outline"
-            size="md"
             onClick={handleEnqueueAsync}
-            disabled={isGenerating || isQueueing}
+            disabled={isQueueing}
             className="w-full"
-            leftIcon={<Zap className="w-4 h-4 text-warn" />}
+            leftIcon={<Zap className="w-4 h-4" />}
           >
-            {isQueueing ? `Processando em Fila (${jobProgress}%)...` : 'Gerar em segundo plano'}
+            {isQueueing ? `Gerando AEJ no worker (${jobProgress}%)...` : 'Gerar AEJ'}
           </Button>
         </div>
       </Card>
@@ -205,10 +226,16 @@ export const AEJReportView: React.FC = () => {
               <h3 className="text-sm font-bold text-ink">Relatório AEJ Gerado com Sucesso</h3>
               <p className="text-xs text-ink-muted font-mono">{result.fileName}</p>
             </div>
-            <Badge variant="success" size="sm">
-              SHA-256 Validado
+            <Badge variant={result.digitalSignaturePending ? 'warning' : 'success'} size="sm">
+              {result.digitalSignaturePending ? 'Sem Assinatura ICP-Brasil' : 'Assinado Digitalmente'}
             </Badge>
           </div>
+
+          {result.digitalSignaturePending && (
+            <p className="text-xs text-warn">
+              O arquivo segue o layout oficial (Anexo VI da Portaria 671), mas o campo de assinatura digital contém apenas o hash SHA-256 do conteúdo — a assinatura ICP-Brasil real depende de certificado digital, ainda pendente de configuração.
+            </p>
+          )}
 
           <div className="bg-app-raised p-4 rounded-xl border border-line text-xs space-y-1 font-mono">
             <p className="text-ink-muted">Hash SHA-256 de Integridade:</p>

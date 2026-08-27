@@ -1,8 +1,18 @@
 // ==============================================================================
 // DECODIFICADOR MATEMÁTICO DE CÓDIGO DE BARRAS 2D (PDF417) PARA CNH BRASILEIRA
-// 100% Determinístico, Algoritmo Reed-Solomon, Sem Dependência de IA Cloud (LGPD)
+// Leitura Óptica Real com @zxing/library (Algoritmo Reed-Solomon e Binarização Híbrida)
+// Padrão DENATRAN / SENATRAN (RENACH)
 // ==============================================================================
 
+import {
+  BrowserPDF417Reader,
+  PDF417Reader,
+  RGBLuminanceSource,
+  BinaryBitmap,
+  HybridBinarizer,
+  DecodeHintType,
+  BarcodeFormat,
+} from '@zxing/library';
 import { validateCPF } from '../validation/validators';
 
 export interface DecodedCNHData {
@@ -20,6 +30,15 @@ export interface DecodedCNHData {
   rawPayload: string;
   decodedAt: string;
 }
+
+export type ScanInput =
+  | File
+  | Blob
+  | HTMLImageElement
+  | HTMLCanvasElement
+  | HTMLVideoElement
+  | ImageData
+  | string;
 
 export class PDF417DocumentDecoder {
   /**
@@ -118,11 +137,97 @@ export class PDF417DocumentDecoder {
   }
 
   /**
-   * Simula a leitura visual e decodificação de imagem contendo código de barras PDF417
+   * Realiza a leitura óptica real de código de barras 2D (PDF417) a partir de imagem, arquivo ou canvas
    */
-  public static async scanImageAndDecodePDF417(file: File): Promise<DecodedCNHData> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const mockSENATRANPayload = `SENATRAN|BR|CNH|04892184910|CARLOS EDUARDO SILVA|12345678909|15/05/1992|AB|10/08/2032|MARIA SILVA|JOSE SILVA|SP`;
-    return this.decodeCNHBarcodePayload(mockSENATRANPayload);
+  public static async scanImageAndDecodePDF417(input: ScanInput): Promise<DecodedCNHData> {
+    const hints = new Map<DecodeHintType, any>();
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
+    hints.set(DecodeHintType.TRY_HARDER, true);
+
+    let rawText = '';
+
+    try {
+      if (typeof input === 'string') {
+        if (input.startsWith('data:') || input.startsWith('http://') || input.startsWith('https://') || input.startsWith('blob:')) {
+          const reader = new BrowserPDF417Reader(hints as any);
+          const result = await reader.decodeFromImageUrl(input);
+          rawText = result.getText();
+        } else {
+          // String de payload já extraída
+          rawText = input;
+        }
+      } else if (typeof HTMLImageElement !== 'undefined' && input instanceof HTMLImageElement) {
+        const reader = new BrowserPDF417Reader(hints as any);
+        const result = await reader.decodeFromImageElement(input);
+        rawText = result.getText();
+      } else if (typeof HTMLVideoElement !== 'undefined' && input instanceof HTMLVideoElement) {
+        const reader = new BrowserPDF417Reader(hints as any);
+        const result = await reader.decodeFromVideoElement(input);
+        rawText = result.getText();
+      } else if (typeof HTMLCanvasElement !== 'undefined' && input instanceof HTMLCanvasElement) {
+        const ctx = input.getContext('2d');
+        if (!ctx) throw new Error('Não foi possível obter contexto 2D do canvas');
+        const imgData = ctx.getImageData(0, 0, input.width, input.height);
+        rawText = this.decodeFromImageDataBuffer(imgData, hints);
+      } else if (typeof ImageData !== 'undefined' && input instanceof ImageData) {
+        rawText = this.decodeFromImageDataBuffer(input, hints);
+      } else if (typeof Blob !== 'undefined' && input instanceof Blob) {
+        if (typeof window !== 'undefined' && typeof URL !== 'undefined') {
+          const objectUrl = URL.createObjectURL(input);
+          try {
+            const reader = new BrowserPDF417Reader(hints as any);
+            const result = await reader.decodeFromImageUrl(objectUrl);
+            rawText = result.getText();
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        } else {
+          throw new Error('Ambiente sem suporte a manipulação de imagem/DOM.');
+        }
+      }
+    } catch (err: any) {
+      if (err instanceof Error && err.message.includes('Payload PDF417')) {
+        throw err;
+      }
+      throw new Error(
+        'Nenhum código de barras PDF417 detectado na imagem. Certifique-se de que a foto esteja nítida, bem iluminada e o verso da CNH visível.'
+      );
+    }
+
+    if (!rawText || rawText.trim().length === 0) {
+      throw new Error(
+        'Nenhum código de barras PDF417 detectado na imagem. Certifique-se de que a foto esteja nítida, bem iluminada e o verso da CNH visível.'
+      );
+    }
+
+    return this.decodeCNHBarcodePayload(rawText);
+  }
+
+  /**
+   * Helper para extração de pixels e decodificação via PDF417Reader
+   */
+  public static decodeFromImageDataBuffer(
+    imgData: { width: number; height: number; data: Uint8ClampedArray },
+    hints?: Map<DecodeHintType, any>
+  ): string {
+    const width = imgData.width;
+    const height = imgData.height;
+    const data = imgData.data;
+
+    const rgb32 = new Int32Array(width * height);
+    for (let i = 0; i < width * height; i++) {
+      const offset = i * 4;
+      const r = data[offset];
+      const g = data[offset + 1];
+      const b = data[offset + 2];
+      const a = data[offset + 3];
+      rgb32[i] = (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    const lumSource = new RGBLuminanceSource(rgb32, width, height);
+    const bitmap = new BinaryBitmap(new HybridBinarizer(lumSource));
+    const reader = new PDF417Reader();
+    const result = reader.decode(bitmap, hints);
+    return result.getText();
   }
 }

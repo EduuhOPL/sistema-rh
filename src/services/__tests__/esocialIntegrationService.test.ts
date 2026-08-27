@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { ESocialIntegrationService, AdmissionEventInput, LeaveEventInput } from '../esocialIntegrationService';
+import {
+  ESocialIntegrationService,
+  AdmissionEventInput,
+  LeaveEventInput,
+  ESocialEventRecord,
+} from '../esocialIntegrationService';
 
-describe('Conector Governamental eSocial (ESocialIntegrationService)', () => {
-  it('deve gerar XML válido para o evento S-2200 (Admissão)', () => {
+describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)', () => {
+  it('deve gerar XML canônico válido para o evento S-2200 (Admissão) no layout oficial', () => {
     const input: AdmissionEventInput = {
       employeeId: 'EMP-099',
       employeeName: 'Carlos Silva',
@@ -20,6 +25,7 @@ describe('Conector Governamental eSocial (ESocialIntegrationService)', () => {
     const xml = ESocialIntegrationService.generateAdmissionXML(input, '12.345.678/0001-90');
 
     expect(xml).toContain('evtAdmissao');
+    expect(xml).toContain('http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00');
     expect(xml).toContain('<cpfTrab>12345678900</cpfTrab>');
     expect(xml).toContain('<nmTrab>CARLOS SILVA</nmTrab>');
     expect(xml).toContain('<vrSalFx>6500.00</vrSalFx>');
@@ -44,21 +50,51 @@ describe('Conector Governamental eSocial (ESocialIntegrationService)', () => {
     expect(xml).toContain('<dtTermAfast>2026-09-15</dtTermAfast>');
   });
 
-  it('deve simular transmissão e retornar recibo oficial do Ambiente Nacional', async () => {
-    const event = {
+  it('deve gerar evento S-2200 via Gateway com validação XSD e assinatura digital pendente', async () => {
+    const event = await ESocialIntegrationService.generateS2200ViaGateway({
+      userId: 'a1111111-1111-1111-1111-111111111111',
+    });
+
+    expect(event.eventType).toBe('S-2200');
+    expect(event.xmlPayload).toContain('evtAdmissao');
+    expect(event.validationReport?.valid).toBe(true);
+    expect(event.validationReport?.schemaNamespace).toBe(
+      'http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00'
+    );
+    expect(event.digitalSignatureReport?.status).toBe('PENDING_CERTIFICATE');
+    expect(event.digitalSignatureReport?.signed).toBe(false);
+  });
+
+  it('deve gerar evento S-1200 via Gateway com validação XSD e assinatura digital pendente', async () => {
+    const event = await ESocialIntegrationService.generateS1200ViaGateway({
+      userId: 'c3333333-3333-3333-3333-333333333333',
+    });
+
+    expect(event.eventType).toBe('S-1200');
+    expect(event.xmlPayload).toContain('evtRemun');
+    expect(event.xmlPayload).toContain('http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00');
+    expect(event.validationReport?.valid).toBe(true);
+    expect(event.digitalSignatureReport?.status).toBe('PENDING_CERTIFICATE');
+  });
+
+  it('deve bloquear a transmissão quando o certificado digital ICP-Brasil não estiver configurado (sem simulação falsa)', async () => {
+    const event: ESocialEventRecord = {
       id: 'evt-test-1',
-      eventType: 'S-2200' as const,
+      eventType: 'S-2200',
       employeeId: 'EMP-099',
       employeeName: 'Carlos Silva',
       cpf: '123.456.789-00',
-      status: 'PENDING' as const,
+      status: 'PENDING',
       xmlPayload: '<evtAdmissao>...</evtAdmissao>',
       createdAt: new Date().toISOString(),
     };
 
     const result = await ESocialIntegrationService.transmitEvent(event);
-    expect(result.status).toBe('ACCEPTED');
-    expect(result.receiptProtocol).toBeDefined();
-    expect(result.receiptProtocol).toContain('1.2.202608.');
+    
+    // Nenhuma simulação com recibo fictício deve ocorrer
+    expect(result.status).toBe('PENDING');
+    expect(result.receiptProtocol).toBeUndefined();
+    expect(result.digitalSignatureReport?.status).toBe('PENDING_CERTIFICATE');
+    expect(result.responseMessage).toContain('Certificado Digital ICP-Brasil');
   });
 });
