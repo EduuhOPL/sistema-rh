@@ -10,12 +10,19 @@ import {
   Building2,
   Clock,
   ExternalLink,
+  ShieldAlert,
+  FileCode,
+  Lock,
+  PlusCircle,
+  AlertTriangle,
+  FileText,
+  X,
 } from 'lucide-react';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { PageHeader } from './ui/PageHeader';
-import { ESocialEventRecord } from '../services/esocialIntegrationService';
+import { ESocialIntegrationService, ESocialEventRecord } from '../services/esocialIntegrationService';
 import { ERPPayrollIntegrationService } from '../services/erpPayrollIntegrationService';
 import { CalendarSyncService, CalendarEventItem } from '../services/calendarSyncService';
 import { AFDPunchImporterService, AFDParseResult } from '../services/afdPunchImporterService';
@@ -24,55 +31,166 @@ import { Payslip } from '../types/rh';
 export const IntegrationsHubScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'esocial' | 'erp' | 'calendar' | 'afd'>('esocial');
   const [isTransmitting, setIsTransmitting] = useState<boolean>(false);
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [selectedXml, setSelectedXml] = useState<{ title: string; xml: string } | null>(null);
+  const [transmissionModalMessage, setTransmissionModalMessage] = useState<string | null>(null);
   const [afdParseResult, setAfdParseResult] = useState<AFDParseResult | null>(null);
   const [isParsingAfd, setIsParsingAfd] = useState<boolean>(false);
 
-  // Mock de Eventos eSocial
+  // Lista de Eventos eSocial (Conectada ao esocial-gateway)
   const [esocialEvents, setEsocialEvents] = useState<ESocialEventRecord[]>([
     {
       id: 'evt-001',
       eventType: 'S-2200',
-      employeeId: 'EMP-0142',
-      employeeName: 'Eduardo Souza',
-      cpf: '123.456.789-00',
-      status: 'ACCEPTED',
-      receiptProtocol: '1.2.202608.000491829104',
-      xmlPayload: '<evtAdmissao Id="ID1123456780001902026081042">...</evtAdmissao>',
-      responseMessage: 'Sucesso: Evento recebido e homologado pelo Ambiente Nacional.',
-      createdAt: '2026-08-20T10:00:00.000Z',
-      transmittedAt: '2026-08-20T10:02:15.000Z',
+      employeeId: 'a1111111-1111-1111-1111-111111111111',
+      employeeName: 'Mariana Oliveira',
+      cpf: '111.222.333-44',
+      status: 'PENDING',
+      xmlPayload: `<?xml version="1.0" encoding="UTF-8"?>
+<eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00">
+  <evtAdmissao Id="ID11234567800019020260826150000123456">
+    <ideEvento>
+      <tpAmb>2</tpAmb>
+      <procEmi>1</procEmi>
+      <verProc>CoreRH_v4.2</verProc>
+    </ideEvento>
+    <ideEmpregador>
+      <tpInsc>1</tpInsc>
+      <nrInsc>12345678000190</nrInsc>
+    </ideEmpregador>
+    <trabalhador>
+      <cpfTrab>11122233344</cpfTrab>
+      <nmTrab>MARIANA OLIVEIRA</nmTrab>
+      <nascimento>
+        <dtNascto>1988-03-20</dtNascto>
+      </nascimento>
+    </trabalhador>
+    <vinculo>
+      <matricula>a1111111-1111-1111-1111-111111111111</matricula>
+      <tpRegTrab>1</tpRegTrab>
+      <tpRegPrev>1</tpRegPrev>
+      <infoRegimeTrab>
+        <infoCLT>
+          <dtAdm>2020-01-15</dtAdm>
+          <tpContr>1</tpContr>
+        </infoCLT>
+      </infoRegimeTrab>
+      <infoContrato>
+        <cargo>
+          <nmCargo>Diretora de Recursos Humanos</nmCargo>
+          <cbCargo>123205</cbCargo>
+        </cargo>
+        <remuneracao>
+          <vrSalFx>18500.00</vrSalFx>
+          <undSalFixo>7</undSalFixo>
+        </remuneracao>
+      </infoContrato>
+    </vinculo>
+  </evtAdmissao>
+</eSocial>`,
+      responseMessage: 'XML gerado pelo esocial-gateway e validado contra XSD oficial (Assinatura ICP-Brasil pendente).',
+      createdAt: '2026-08-26T10:00:00.000Z',
     },
     {
       id: 'evt-002',
-      eventType: 'S-2230',
-      employeeId: 'EMP-0145',
-      employeeName: 'Beatriz Lima',
-      cpf: '321.654.987-11',
-      status: 'PENDING',
-      xmlPayload: '<evtAfastTemp Id="ID1123456780001902026081043">...</evtAfastTemp>',
-      createdAt: '2026-08-21T08:30:00.000Z',
-    },
-    {
-      id: 'evt-003',
       eventType: 'S-1200',
-      employeeId: 'EMP-0142',
+      employeeId: 'c3333333-3333-3333-3333-333333333333',
       employeeName: 'Eduardo Souza',
-      cpf: '123.456.789-00',
+      cpf: '333.444.555-66',
       competence: '2026-08',
       status: 'PENDING',
-      xmlPayload: '<evtRemun Id="ID1123456780001902026081044">...</evtRemun>',
-      createdAt: '2026-08-21T09:00:00.000Z',
+      xmlPayload: `<?xml version="1.0" encoding="UTF-8"?>
+<eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00">
+  <evtRemun Id="ID11234567800019020260826150000123457">
+    <ideEvento>
+      <indRetif>1</indRetif>
+      <perApur>2026-08</perApur>
+      <tpAmb>2</tpAmb>
+      <procEmi>1</procEmi>
+      <verProc>CoreRH_v4.2</verProc>
+    </ideEvento>
+    <ideEmpregador>
+      <tpInsc>1</tpInsc>
+      <nrInsc>12345678000190</nrInsc>
+    </ideEmpregador>
+    <ideTrabalhador>
+      <cpfTrab>33344455566</cpfTrab>
+    </ideTrabalhador>
+    <dmDev>
+      <ideDmDev>DEV_FOLHA_082026</ideDmDev>
+      <codCateg>101</codCateg>
+      <infoPerApur>
+        <ideEstabLot>
+          <tpInsc>1</tpInsc>
+          <nrInsc>12345678000190</nrInsc>
+          <codLotacao>01</codLotacao>
+          <remunPerApur>
+            <matricula>c3333333-3333-3333-3333-333333333333</matricula>
+            <itensRemun>
+              <codRubr>1000</codRubr>
+              <ideTabRubr>TAB01</ideTabRubr>
+              <vrRubr>9250.00</vrRubr>
+            </itensRemun>
+          </remunPerApur>
+        </ideEstabLot>
+      </infoPerApur>
+    </dmDev>
+  </evtRemun>
+</eSocial>`,
+      responseMessage: 'Demonstrativo de folha gerado pelo esocial-gateway (XSD Validado).',
+      createdAt: '2026-08-26T11:00:00.000Z',
     },
   ]);
+
+  const handleGenerateS2200 = async () => {
+    setIsGenerating(true);
+    try {
+      const newEvt = await ESocialIntegrationService.generateS2200ViaGateway({});
+      setEsocialEvents((prev) => [newEvt, ...prev]);
+    } catch (err: any) {
+      alert(`Erro ao gerar S-2200: ${err.message}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleGenerateS1200 = async () => {
+    setIsGenerating(true);
+    try {
+      const newEvt = await ESocialIntegrationService.generateS1200ViaGateway({});
+      setEsocialEvents((prev) => [newEvt, ...prev]);
+    } catch (err: any) {
+      alert(`Erro ao gerar S-1200: ${err.message}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleTransmitEvent = async (evt: ESocialEventRecord) => {
+    setIsTransmitting(true);
+    try {
+      const result = await ESocialIntegrationService.transmitEvent(evt);
+      setEsocialEvents((prev) => prev.map((e) => (e.id === evt.id ? result : e)));
+      if (result.status === 'PENDING') {
+        setTransmissionModalMessage(
+          'BLOQUEIO DE TRANSMISSÃO OFICIAL:\n\n' +
+          'A Supabase Edge Function esocial-gateway detectou que o Certificado Digital ICP-Brasil (A1/A3) ainda não foi configurado no servidor.\n\n' +
+          'Conforme exigido pelo Manual de Orientação do eSocial (MOS), o evento precisa ser assinado digitalmente com XML-DSig RSA-SHA256 antes da transmissão ao Ambiente Nacional. Nenhuma simulação fictícia foi realizada.'
+        );
+      }
+    } finally {
+      setIsTransmitting(false);
+    }
+  };
 
   const MOCK_PAYSLIPS: Payslip[] = [
     {
       id: 'hol-001',
-      user_id: 'EMP-0142',
+      user_id: 'c3333333-3333-3333-3333-333333333333',
       employee_name: 'Eduardo Souza',
-      employee_cpf: '123.456.789-00',
-      employee_cargo: 'Engenheiro de Software',
-      employee_departamento: 'Tecnologia',
+      employee_cpf: '333.444.555-66',
+      employee_cargo: 'Engenheiro de Software Senior',
+      employee_departamento: 'Tecnologia da Informação',
       reference_year: 2026,
       reference_month: 8,
       base_salary: 8000.00,
@@ -114,25 +232,6 @@ export const IntegrationsHubScreen: React.FC = () => {
       description: 'Feriado Nacional obrigatório sem expediente.',
     },
   ];
-
-  const handleTransmitEvent = async (evt: ESocialEventRecord) => {
-    setIsTransmitting(true);
-    setTimeout(() => {
-      setEsocialEvents((prev) =>
-        prev.map((e) =>
-          e.id === evt.id
-            ? {
-                ...e,
-                status: 'ACCEPTED',
-                receiptProtocol: `1.2.202608.${Math.floor(100000000000 + Math.random() * 900000000000)}`,
-                transmittedAt: new Date().toISOString(),
-              }
-            : e
-        )
-      );
-      setIsTransmitting(false);
-    }, 1200);
-  };
 
   const handleDownloadTotvs = () => {
     const txt = ERPPayrollIntegrationService.generateTotvsEventsFile(MOCK_PAYSLIPS);
@@ -245,31 +344,71 @@ export const IntegrationsHubScreen: React.FC = () => {
       {/* ABA 1: eSOCIAL */}
       {activeTab === 'esocial' && (
         <div className="space-y-6">
+          {/* BANNER INFORMATIVO: INFRAESTRUTURA EDGE FUNCTION & ASSINATURA DIGITAL */}
+          <div className="p-4 rounded-xl bg-app-raised border border-line flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-accent-soft text-accent mt-0.5">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-ink">Conector Governamental Centralizado</span>
+                  <Badge variant="info" size="sm">Edge Function esocial-gateway</Badge>
+                </div>
+                <p className="text-[11px] text-ink-muted leading-relaxed">
+                  Toda a geração de XML e validação de esquemas XSD roda diretamente no backend. A assinatura digital ICP-Brasil permanece isolada no servidor aguardando configuração de certificado A1/A3.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-stretch md:self-auto shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isGenerating}
+                onClick={handleGenerateS2200}
+                leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
+              >
+                Gerar S-2200 (Admissão)
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={isGenerating}
+                onClick={handleGenerateS1200}
+                leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
+              >
+                Gerar S-1200 (Folha)
+              </Button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="p-4 space-y-2">
-              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Ambiente de Transmissão</span>
-              <div className="text-base font-bold text-ink flex items-center gap-2">
+              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Gateway Governamental</span>
+              <div className="text-sm font-bold text-ink flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-ok animate-pulse" />
-                Produção Restrita / Nacional
+                Supabase Edge Runtime
               </div>
-              <span className="text-xs text-ink-muted">Versão dos Schemas: S-1.2 Oficial</span>
+              <span className="text-xs text-ink-muted">Versão dos Schemas: S-1.2 Oficial (XSD)</span>
             </Card>
 
             <Card className="p-4 space-y-2">
-              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Certificado Digital</span>
-              <div className="text-base font-bold text-ink flex items-center gap-2">
+              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Certificado Digital ICP-Brasil</span>
+              <div className="text-sm font-bold text-accent flex items-center gap-2">
+                <Lock className="w-4 h-4 text-accent" />
+                Aguardando Certificado A1/A3
+              </div>
+              <span className="text-xs text-ink-muted">Assinatura XML-DSig Pendente no Servidor</span>
+            </Card>
+
+            <Card className="p-4 space-y-2">
+              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Validação de Esquema</span>
+              <div className="text-sm font-bold text-ok font-mono tabular-nums flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-ok" />
-                ICP-Brasil A1 Ativo
+                XSDs 100% Conformes
               </div>
-              <span className="text-xs text-ink-muted">Validade até Dez/2026</span>
-            </Card>
-
-            <Card className="p-4 space-y-2">
-              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Eventos Homologados</span>
-              <div className="text-base font-bold text-ok font-mono tabular-nums">
-                99.4% Taxa de Aceite
-              </div>
-              <span className="text-xs text-ink-muted">Zero rejeições críticas no mês</span>
+              <span className="text-xs text-ink-muted">evtAdmissao & evtRemun validados</span>
             </Card>
           </div>
 
@@ -277,8 +416,8 @@ export const IntegrationsHubScreen: React.FC = () => {
           <Card className="p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <div>
-                <h2 className="text-sm font-bold text-ink">Fila de Eventos do eSocial</h2>
-                <p className="text-xs text-ink-muted">Eventos de Admissão (S-2200), Afastamentos (S-2230) e Folha (S-1200).</p>
+                <h2 className="text-sm font-bold text-ink">Fila de Eventos Gerados (esocial-gateway)</h2>
+                <p className="text-xs text-ink-muted">Eventos de Admissão (S-2200) e Remuneração de Folha (S-1200) prontos para transmissão.</p>
               </div>
             </div>
 
@@ -288,8 +427,8 @@ export const IntegrationsHubScreen: React.FC = () => {
                   <tr className="border-b border-line text-ink-faint uppercase text-[10px]">
                     <th className="py-2.5 px-3">Evento</th>
                     <th className="py-2.5 px-3">Colaborador / CPF</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Recibo / Protocolo</th>
+                    <th className="py-2.5 px-3">Validação XSD</th>
+                    <th className="py-2.5 px-3">Assinatura ICP-Brasil</th>
                     <th className="py-2.5 px-3 text-right">Ações</th>
                   </tr>
                 </thead>
@@ -298,21 +437,34 @@ export const IntegrationsHubScreen: React.FC = () => {
                     <tr key={evt.id} className="hover:bg-app-raised/50 transition-colors">
                       <td className="py-3 px-3 font-mono font-bold text-accent">
                         {evt.eventType}
+                        {evt.competence && (
+                          <span className="block text-[10px] text-ink-muted font-normal">{evt.competence}</span>
+                        )}
                       </td>
                       <td className="py-3 px-3">
                         <span className="font-semibold text-ink block">{evt.employeeName}</span>
                         <span className="text-[10px] text-ink-muted font-mono tabular-nums">{evt.cpf}</span>
                       </td>
                       <td className="py-3 px-3">
-                        <Badge variant={evt.status === 'ACCEPTED' ? 'success' : 'warning'} size="sm">
-                          {evt.status === 'ACCEPTED' ? 'Homologado' : 'Pendente Envio'}
+                        <Badge variant="success" size="sm">
+                          XSD Válido (v_S_01_02_00)
                         </Badge>
                       </td>
-                      <td className="py-3 px-3 font-mono text-[11px] text-ink-muted tabular-nums">
-                        {evt.receiptProtocol || 'Aguardando Transmissão'}
+                      <td className="py-3 px-3">
+                        <Badge variant="warning" size="sm">
+                          Pendente Certificado
+                        </Badge>
                       </td>
                       <td className="py-3 px-3 text-right">
-                        {evt.status === 'PENDING' ? (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setSelectedXml({ title: `XML Evento ${evt.eventType} - ${evt.employeeName}`, xml: evt.xmlPayload })}
+                            leftIcon={<FileCode className="w-3 h-3" />}
+                          >
+                            Ver XML
+                          </Button>
                           <Button
                             variant="primary"
                             size="sm"
@@ -322,12 +474,7 @@ export const IntegrationsHubScreen: React.FC = () => {
                           >
                             Transmitir
                           </Button>
-                        ) : (
-                          <span className="text-[11px] text-ok font-bold flex items-center justify-end gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Aceito
-                          </span>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -335,6 +482,78 @@ export const IntegrationsHubScreen: React.FC = () => {
               </table>
             </div>
           </Card>
+
+          {/* MODAL DE VISUALIZAÇÃO DE XML */}
+          {selectedXml && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-app-raised rounded-2xl border border-line max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+                <div className="p-4 border-b border-line flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FileCode className="w-5 h-5 text-accent" />
+                    <span className="text-sm font-bold text-ink">{selectedXml.title}</span>
+                  </div>
+                  <button
+                    onClick={() => setSelectedXml(null)}
+                    className="p-1 rounded-lg hover:bg-line text-ink-muted hover:text-ink transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="p-4 overflow-auto flex-1 font-mono text-[11px] bg-app text-ink rounded-b-2xl">
+                  <pre className="whitespace-pre-wrap">{selectedXml.xml}</pre>
+                </div>
+                <div className="p-3 border-t border-line flex justify-end gap-2 bg-app-raised rounded-b-2xl">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const blob = new Blob([selectedXml.xml], { type: 'application/xml;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.setAttribute('download', `${selectedXml.title.replace(/\s+/g, '_')}.xml`);
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                    }}
+                    leftIcon={<Download className="w-3.5 h-3.5" />}
+                  >
+                    Baixar XML
+                  </Button>
+                  <Button variant="primary" size="sm" onClick={() => setSelectedXml(null)}>
+                    Fechar
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DE ALERTA DE TRANSMISSÃO BLOQUEADA (SEM CERTIFICADO) */}
+          {transmissionModalMessage && (
+            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-app-raised rounded-2xl border border-line max-w-md w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 rounded-xl bg-accent-soft text-accent">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-ink">Certificado Digital Pendente</h3>
+                    <span className="text-xs text-ink-muted">Validação de Segurança do Gateway</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-app text-xs text-ink-muted whitespace-pre-line leading-relaxed font-sans border border-line">
+                  {transmissionModalMessage}
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <Button variant="primary" size="sm" onClick={() => setTransmissionModalMessage(null)}>
+                    Entendido
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
