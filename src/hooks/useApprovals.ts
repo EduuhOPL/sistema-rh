@@ -8,6 +8,7 @@ const MOCK_ADJUSTMENTS: TimeAdjustment[] = [
     user_id: 'usr-colab-101',
     userName: 'Eduardo Souza',
     userRole: 'Engenheiro de Software Sênior',
+    userDepartamento: 'Tecnologia',
     adjustment_type: 'ESQUECIMENTO_PONTO',
     status: 'PENDING',
     target_date: '2026-08-12',
@@ -20,6 +21,7 @@ const MOCK_ADJUSTMENTS: TimeAdjustment[] = [
     user_id: 'usr-colab-102',
     userName: 'Ana Paula Rocha',
     userRole: 'Analista de RH Pleno',
+    userDepartamento: 'Recursos Humanos',
     adjustment_type: 'ATESTADO_MEDICO',
     status: 'PENDING',
     target_date: '2026-08-11',
@@ -33,6 +35,7 @@ const MOCK_ADJUSTMENTS: TimeAdjustment[] = [
     user_id: 'usr-colab-103',
     userName: 'Lucas Fernandes',
     userRole: 'Designer UX/UI',
+    userDepartamento: 'Produto & Design',
     adjustment_type: 'SOLICITACAO_FOLGA',
     status: 'PENDING',
     target_date: '2026-08-20',
@@ -55,7 +58,7 @@ export function useApprovals() {
       try {
         const { data, error: err } = await supabase
           .from('time_adjustments')
-          .select('*, profiles(full_name, cargo)')
+          .select('*, profiles(full_name, cargo, departamento)')
           .order('created_at', { ascending: false });
 
         if (err) throw err;
@@ -66,6 +69,7 @@ export function useApprovals() {
             user_id: item.user_id,
             userName: item.profiles?.full_name || 'Colaborador',
             userRole: item.profiles?.cargo || 'Colaborador',
+            userDepartamento: item.profiles?.departamento || 'Geral',
             time_log_id: item.time_log_id,
             adjustment_type: item.adjustment_type,
             status: item.status,
@@ -115,6 +119,7 @@ export function useApprovals() {
         if (err) throw err;
       } catch (err: any) {
         console.error('Erro ao atualizar ajuste no Supabase:', err);
+        return false;
       }
     }
 

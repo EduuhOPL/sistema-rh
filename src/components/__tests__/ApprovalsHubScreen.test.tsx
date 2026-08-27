@@ -4,9 +4,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ApprovalsHubScreen } from '../ApprovalsHubScreen';
 import { AuthProvider } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
+import { ToastProvider } from '../ui/ToastProvider';
+import { useUIStore } from '../../store/useUIStore';
+
+// As notificações de "aprovado/recusado/desfeito" agora usam o toast global
+// (useUIStore + ToastProvider), o mesmo mecanismo do resto do app — em vez de
+// um toast local reimplementado só nesta tela.
+const renderScreen = () =>
+  render(
+    <AuthProvider>
+      <ApprovalsHubScreen />
+      <ToastProvider />
+    </AuthProvider>
+  );
 
 describe('ApprovalsHubScreen Component', () => {
   beforeEach(() => {
+    useUIStore.setState({ notifications: [] });
     vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
       if (table === 'time_adjustments') {
         return {
@@ -44,11 +58,7 @@ describe('ApprovalsHubScreen Component', () => {
   });
 
   it('deve renderizar a listagem e os botões tradicionais acessíveis de Aprovar e Recusar', async () => {
-    render(
-      <AuthProvider>
-        <ApprovalsHubScreen />
-      </AuthProvider>
-    );
+    renderScreen();
 
     expect(screen.getByText('Central de Aprovações')).toBeInTheDocument();
 
@@ -60,11 +70,7 @@ describe('ApprovalsHubScreen Component', () => {
   });
 
   it('deve permitir desfazer uma ação durante a janela de 5 segundos antes de persistir', async () => {
-    render(
-      <AuthProvider>
-        <ApprovalsHubScreen />
-      </AuthProvider>
-    );
+    renderScreen();
 
     // Aguarda carregar as solicitações
     const approveBtns = await screen.findAllByRole('button', { name: /Aprovar/i });

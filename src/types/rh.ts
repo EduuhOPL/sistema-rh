@@ -77,6 +77,7 @@ export interface TimeAdjustment {
   user_id: string;
   userName?: string;
   userRole?: string;
+  userDepartamento?: string;
   time_log_id?: string | null;
   adjustment_type: AdjustmentType;
   status: AdjustmentStatus;
