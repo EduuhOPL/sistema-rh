@@ -1,9 +1,10 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
-import { AuthProvider, useAuth, UserRole } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { AppLayout, ActiveTab } from './components/AppLayout';
+import { AppLayout } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
 import { TimeClockScreen } from './components/TimeClockScreen';
 import { LazyMotion, MotionConfig } from 'motion/react';
@@ -44,128 +45,146 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
-const MainNavigationContent: React.FC = () => {
-  const { profile } = useAuth();
+const AppRoutes: React.FC = () => {
   const { reducedMotion } = useUIStore();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
-
-  React.useEffect(() => {
-    (window as any).__setTab = (tab: ActiveTab) => setActiveTab(tab);
-    return () => {
-      delete (window as any).__setTab;
-    };
-  }, []);
-
-  if (!profile) {
-    return (
-      <LoginScreen
-        onLoginSuccess={(role: UserRole) => {
-          setActiveTab('dashboard');
-        }}
-      />
-    );
-  }
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <LazyMotion features={loadFeatures} strict>
-        <AppLayout activeTab={activeTab} onTabChange={setActiveTab}>
+        <AppLayout>
           <Suspense fallback={<PageLoader />}>
-            {activeTab === 'dashboard' && <ExecutiveHomeDashboard onTabChange={setActiveTab} />}
+            <Routes>
+              <Route index element={<Navigate to="/dashboard" replace />} />
 
-            {activeTab === 'analytics' && (
-              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-                <PeopleAnalyticsDashboard />
-              </ProtectedRoute>
-            )}
+              <Route path="dashboard" element={<ExecutiveHomeDashboard />} />
 
-            {activeTab === 'benchmarking' && (
-              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-                <InternalBenchmarkingScreen />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="analytics"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <PeopleAnalyticsDashboard />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'folha-pagamento' && (
-              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-                <PayrollScreen />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="benchmarking"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <InternalBenchmarkingScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'beneficios' && <BenefitsManagementScreen />}
+              <Route
+                path="folha-pagamento"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <PayrollScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'recrutamento' && (
-              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-                <RecruitmentScreen />
-              </ProtectedRoute>
-            )}
+              <Route path="beneficios" element={<BenefitsManagementScreen />} />
 
-            {activeTab === 'carreira-sucessao' && <CareerSuccessionScreen />}
+              <Route
+                path="recrutamento"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <RecruitmentScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'diversidade-inclusao' && (
-              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-                <DiversityInclusionScreen />
-              </ProtectedRoute>
-            )}
+              <Route path="carreira-sucessao" element={<CareerSuccessionScreen />} />
 
-            {activeTab === 'portal-candidato' && <CandidatePortalScreen />}
+              <Route
+                path="diversidade-inclusao"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <DiversityInclusionScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'ponto' && <TimeClockScreen />}
+              <Route path="portal-candidato" element={<CandidatePortalScreen />} />
 
-            {activeTab === 'espelho' && <TimesheetScreen />}
+              <Route path="ponto" element={<TimeClockScreen />} />
 
-            {activeTab === 'clima-enps' && <ClimateNpsScreen />}
+              <Route path="espelho" element={<TimesheetScreen />} />
 
-            {activeTab === 'documentos' && <DigitalDossierScreen />}
+              <Route path="clima-enps" element={<ClimateNpsScreen />} />
 
-            {activeTab === 'desempenho-pdi' && <PerformancePDIScreen />}
+              <Route path="documentos" element={<DigitalDossierScreen />} />
 
-            {activeTab === 'organograma' && <OrgChartScreen />}
+              <Route path="desempenho-pdi" element={<PerformancePDIScreen />} />
 
-            {activeTab === 'ferias' && <VacationManagementScreen />}
+              <Route path="organograma" element={<OrgChartScreen />} />
 
-            {activeTab === 'treinamentos' && <LMSTrainingScreen />}
+              <Route path="ferias" element={<VacationManagementScreen />} />
 
-            {activeTab === 'onboarding' && <OnboardingScreen />}
+              <Route path="treinamentos" element={<LMSTrainingScreen />} />
 
-            {activeTab === 'validacao-rh' && (
-              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-                <OnboardingValidationScreen />
-              </ProtectedRoute>
-            )}
+              <Route path="onboarding" element={<OnboardingScreen />} />
 
-            {activeTab === 'aprovacoes' && (
-              <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
-                <ApprovalsHubScreen />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="validacao-rh"
+                element={
+                  <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                    <OnboardingValidationScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'relatorios' && (
-              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-                <AEJReportView />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="aprovacoes"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <ApprovalsHubScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'auditoria' && (
-              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-                <AuditTrailScreen />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="relatorios"
+                element={
+                  <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                    <AEJReportView />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'integracoes' && (
-              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-                <IntegrationsHubScreen />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="auditoria"
+                element={
+                  <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                    <AuditTrailScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'configuracoes' && (
-              <ProtectedRoute allowedRoles={['RH_ADMIN']}>
-                <CompanySettingsScreen initialTab="EMPRESA" />
-              </ProtectedRoute>
-            )}
+              <Route
+                path="integracoes"
+                element={
+                  <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                    <IntegrationsHubScreen />
+                  </ProtectedRoute>
+                }
+              />
 
-            {activeTab === 'acessibilidade' && (
-              <CompanySettingsScreen initialTab="ACESSIBILIDADE" />
-            )}
+              <Route
+                path="configuracoes"
+                element={
+                  <ProtectedRoute allowedRoles={['RH_ADMIN']}>
+                    <CompanySettingsScreen initialTab="EMPRESA" />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route path="acessibilidade" element={<CompanySettingsScreen initialTab="ACESSIBILIDADE" />} />
+
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
           </Suspense>
         </AppLayout>
       </LazyMotion>
@@ -173,12 +192,25 @@ const MainNavigationContent: React.FC = () => {
   );
 };
 
+const AuthGate: React.FC = () => {
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+
+  if (!profile) {
+    return <LoginScreen onLoginSuccess={() => navigate('/dashboard', { replace: true })} />;
+  }
+
+  return <AppRoutes />;
+};
+
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <MainNavigationContent />
-      </AuthProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AuthGate />
+        </AuthProvider>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 };

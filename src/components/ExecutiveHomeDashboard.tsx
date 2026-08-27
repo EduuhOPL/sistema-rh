@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
-import { ActiveTab } from './AppLayout';
 import { AIPredictiveInsightsCard } from './analytics/AIPredictiveInsightsCard';
 import { Card, Button, Badge, PageHeader, StatTile, SkeletonStatTile, SkeletonCard } from './ui';
 import { AnimatePresence, m } from 'motion/react';
@@ -23,10 +23,6 @@ import {
   X,
 } from 'lucide-react';
 
-interface ExecutiveHomeDashboardProps {
-  onTabChange: (tab: ActiveTab) => void;
-}
-
 type MoodType = 'EXCELLENT' | 'GOOD' | 'NEUTRAL' | 'TIRED' | 'STRESSED';
 type PeriodType = 'HOJE' | 'SEMANA' | 'MES';
 
@@ -44,7 +40,8 @@ const MOOD_OPTIONS: Array<{
   { id: 'STRESSED', label: 'Estressado', icon: Frown, activeColor: 'text-crit border-crit bg-crit-soft shadow-sm', bgColor: 'hover:bg-crit-soft' },
 ];
 
-export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ onTabChange }) => {
+export const ExecutiveHomeDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const { dashboardWidgets, toggleWidget } = useUIStore();
 
@@ -196,7 +193,7 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
               <Button
                 variant="success"
                 size="sm"
-                onClick={() => onTabChange('ponto')}
+                onClick={() => navigate('/ponto')}
                 leftIcon={<Clock className="w-3.5 h-3.5" />}
               >
                 Bater Ponto
@@ -330,7 +327,7 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => onTabChange('aprovacoes')}
+                    onClick={() => navigate('/aprovacoes')}
                     rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
                   >
                     Ver Todas
@@ -377,7 +374,7 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => onTabChange('aprovacoes')}
+                              onClick={() => navigate('/aprovacoes')}
                             >
                               Detalhes
                             </Button>
@@ -406,7 +403,7 @@ export const ExecutiveHomeDashboard: React.FC<ExecutiveHomeDashboardProps> = ({ 
           {/* INSIGHTS DE IA */}
           {isWidgetEnabled('ai_insights') && (
             <div className="lg:col-span-2">
-              <AIPredictiveInsightsCard onTabChange={onTabChange} />
+              <AIPredictiveInsightsCard />
             </div>
           )}
 

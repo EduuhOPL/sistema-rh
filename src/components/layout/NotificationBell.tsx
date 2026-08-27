@@ -1,13 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useRealtimeNotifications } from '../../hooks/useRealtimeNotifications';
 import { Badge } from '../ui/Badge';
 import { Bell } from 'lucide-react';
 
-export interface NotificationBellProps {
-  onNavigateTab?: (tab: string) => void;
-}
-
-export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigateTab }) => {
+export const NotificationBell: React.FC = () => {
+  const navigate = useNavigate();
   const { notifications, unreadCount, markAllAsRead, markAsRead } = useRealtimeNotifications();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -65,10 +63,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigateTa
                   onClick={() => {
                     markAsRead(item.id);
                     if (item.linkTab) {
-                      if (typeof (window as any).__setTab === 'function') {
-                        (window as any).__setTab(item.linkTab);
-                      }
-                      if (onNavigateTab) onNavigateTab(item.linkTab);
+                      navigate(`/${item.linkTab}`);
                     }
                     setIsOpen(false);
                   }}

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, UserRole } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
 import { NotificationBell } from './layout/NotificationBell';
@@ -197,8 +198,6 @@ export const DOMAINS: DomainConfig[] = [
 ];
 
 interface AppLayoutProps {
-  activeTab: ActiveTab;
-  onTabChange: (tab: ActiveTab) => void;
   children: React.ReactNode;
 }
 
@@ -208,12 +207,12 @@ const ROLE_BADGES: Record<UserRole, { label: string; variant: 'info' | 'warning'
   RH_ADMIN: { label: 'Admin RH', variant: 'success' },
 };
 
-export const AppLayout: React.FC<AppLayoutProps> = ({
-  activeTab,
-  onTabChange,
-  children,
-}) => {
+export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const { profile, signOut } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTab = (location.pathname.replace(/^\//, '') || 'dashboard') as ActiveTab;
+  const onTabChange = (tab: ActiveTab) => navigate(`/${tab}`);
   const {
     isCommandPaletteOpen,
     toggleCommandPalette,

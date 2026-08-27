@@ -4,11 +4,7 @@ import { Badge } from '../ui/Badge';
 import { ShieldCheck, Scale, ArrowRight } from 'lucide-react';
 import { BusinessRuleAlertEngine, EmployeeRiskProfile } from '../../services/businessRuleAlertEngine';
 
-export interface AIPredictiveInsightsCardProps {
-  onTabChange?: (tab: any) => void;
-}
-
-export const AIPredictiveInsightsCard: React.FC<AIPredictiveInsightsCardProps> = ({ onTabChange }) => {
+export const AIPredictiveInsightsCard: React.FC = () => {
   const sampleEmployees: EmployeeRiskProfile[] = [
     {
       id: 'emp-01',

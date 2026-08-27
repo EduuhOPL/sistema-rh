@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import { useUIStore } from '../../store/useUIStore';
 import {
@@ -18,14 +19,14 @@ import {
 export interface CommandPaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectTab?: (tabId: string) => void;
 }
 
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   isOpen,
   onClose,
-  onSelectTab,
 }) => {
+  const navigate = useNavigate();
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -41,10 +42,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   if (!isOpen) return null;
 
   const navigateTo = (tabId: string) => {
-    if (typeof (window as any).__setTab === 'function') {
-      (window as any).__setTab(tabId);
-    }
-    if (onSelectTab) onSelectTab(tabId);
+    navigate(`/${tabId}`);
     onClose();
   };
 
