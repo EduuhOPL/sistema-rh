@@ -79,6 +79,30 @@ describe('PayrollScreen Component Integration', () => {
   });
 
   it('deve alternar entre as abas de Resumo, Holerites e eSocial', async () => {
+    const mockProfiles = [
+      {
+        id: 'user-001',
+        full_name: 'Eduardo Souza',
+        cpf: '333.444.555-66',
+        cargo: 'Engenheiro de Software Sênior',
+        departamento: 'Tecnologia da Informação',
+        base_salary: 12500.0,
+        dependents_count: 1,
+        is_active: true,
+      },
+    ];
+
+    vi.spyOn(supabase, 'from').mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          order: vi.fn().mockResolvedValue({
+            data: mockProfiles,
+            error: null,
+          }),
+        }),
+      }),
+    } as any);
+
     renderScreen();
 
     // Aguarda o carregamento dos colaboradores (mock fallback ou supabase)

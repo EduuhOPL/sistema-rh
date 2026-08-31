@@ -49,6 +49,21 @@ const DEFAULT_SALARIES_BY_ROLE_OR_ID: Record<string, number> = {
   'b2222222-2222-2222-2222-222222222222': 14000.00,
 };
 
+function getSalaryEstimateByCargoAndRole(cargo?: string, role?: string): number {
+  if (!cargo && !role) return 5000.00;
+  const cargoLower = (cargo || '').toLowerCase();
+  const roleLower = (role || '').toLowerCase();
+
+  if (cargoLower.includes('diretor') || roleLower.includes('admin')) return 16000.00;
+  if (cargoLower.includes('gerente') || cargoLower.includes('gestor') || roleLower.includes('gestor')) return 14000.00;
+  if (cargoLower.includes('sênior') || cargoLower.includes('senior') || cargoLower.includes('especialista') || cargoLower.includes('tech lead')) return 12500.00;
+  if (cargoLower.includes('pleno') || cargoLower.includes('designer') || cargoLower.includes('ux')) return 8200.00;
+  if (cargoLower.includes('analista') || cargoLower.includes('júnior') || cargoLower.includes('junior')) return 5400.00;
+  if (cargoLower.includes('assistente') || cargoLower.includes('estágio') || cargoLower.includes('estagio')) return 2800.00;
+
+  return 5000.00;
+}
+
 export function usePayrollData() {
   const [employees, setEmployees] = useState<PayrollCalculationInput[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -60,9 +75,10 @@ export function usePayrollData() {
 
     if (isSupabaseConfigured) {
       try {
+        // Seleciona todos os campos existentes em profiles sem falhar caso base_salary ainda não exista na migration remota
         const { data, error: queryError } = await supabase
           .from('profiles')
-          .select('id, full_name, cpf, cargo, departamento, base_salary, dependents_count, is_active')
+          .select('*')
           .eq('is_active', true)
           .order('full_name', { ascending: true });
 
@@ -74,9 +90,9 @@ export function usePayrollData() {
           const mappedEmployees: PayrollCalculationInput[] = data.map((p: any) => {
             const rawSalary = Number(p.base_salary);
             const baseSalary =
-              rawSalary > 0
+              !isNaN(rawSalary) && rawSalary > 0
                 ? rawSalary
-                : DEFAULT_SALARIES_BY_ROLE_OR_ID[p.id] || 5000.00;
+                : DEFAULT_SALARIES_BY_ROLE_OR_ID[p.id] || getSalaryEstimateByCargoAndRole(p.cargo, p.role);
 
             const rawDependents = Number(p.dependents_count);
             const dependentsCount = !isNaN(rawDependents) && rawDependents >= 0 ? rawDependents : 0;
@@ -104,7 +120,7 @@ export function usePayrollData() {
           return;
         }
       } catch (err: any) {
-        console.error('Erro ao buscar dados de colaboradores para a folha:', err);
+        console.warn('Aviso ao sincronizar colaboradores para a folha (usando fallback seguro):', err);
         setError(err?.message || 'Falha ao sincronizar colaboradores com o Supabase.');
       }
     }
