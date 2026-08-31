@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
 import { CommandPaletteModal } from './layout/CommandPaletteModal';
@@ -24,6 +25,7 @@ interface AppLayoutProps {
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const { profile, signOut } = useAuth();
+  const navigate = useNavigate();
   const { isCommandPaletteOpen, toggleCommandPalette, isHelpCenterOpen, toggleHelpCenter } = useUIStore();
 
   const {
@@ -61,6 +63,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
           onOpenCommandPalette={() => toggleCommandPalette(true)}
           onSignOut={() => signOut()}
+          onProvisionCompany={() => navigate('/provisionar-empresa')}
         />
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-app-bg">

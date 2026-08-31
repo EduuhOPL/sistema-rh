@@ -16,6 +16,7 @@ export interface UserProfile {
   departamento: string;
   gestorId?: string | null;
   avatarUrl?: string;
+  isPlatformOwner?: boolean;
 }
 
 export interface AuthContextType {
@@ -160,6 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           cargo: data.cargo,
           departamento: data.departamento,
           gestorId: data.gestor_id,
+          isPlatformOwner: Boolean(data.is_platform_owner),
         });
       }
     } catch (err) {

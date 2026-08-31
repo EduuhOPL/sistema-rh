@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { PlatformOwnerRoute } from './components/PlatformOwnerRoute';
 import { AppLayout } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
 import { TimeClockScreen } from './components/TimeClockScreen';
@@ -37,6 +38,7 @@ const DiversityInclusionScreen = lazy(() => import('./components/DiversityInclus
 const CandidatePortalScreen = lazy(() => import('./components/CandidatePortalScreen').then((m) => ({ default: m.CandidatePortalScreen })));
 const IntegrationsHubScreen = lazy(() => import('./components/IntegrationsHubScreen').then((m) => ({ default: m.IntegrationsHubScreen })));
 const InternalBenchmarkingScreen = lazy(() => import('./components/InternalBenchmarkingScreen').then((m) => ({ default: m.InternalBenchmarkingScreen })));
+const ProvisionCompanyScreen = lazy(() => import('./components/ProvisionCompanyScreen').then((m) => ({ default: m.ProvisionCompanyScreen })));
 
 const PageLoader: React.FC = () => (
   <div className="flex flex-col items-center justify-center min-h-[400px] gap-3 text-ink-muted font-sans">
@@ -182,6 +184,15 @@ const AppRoutes: React.FC = () => {
               />
 
               <Route path="acessibilidade" element={<CompanySettingsScreen initialTab="ACESSIBILIDADE" />} />
+
+              <Route
+                path="provisionar-empresa"
+                element={
+                  <PlatformOwnerRoute>
+                    <ProvisionCompanyScreen />
+                  </PlatformOwnerRoute>
+                }
+              />
 
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
