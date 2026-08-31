@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { MessageSquare, Lock, BarChart3, CheckCircle, ShieldCheck, KeyRound } from 'lucide-react';
+import { m } from 'motion/react';
+import { MessageSquare, Lock, CheckCircle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useClimateSurveys } from '../hooks/useClimateSurveys';
 import { Badge } from './ui/Badge';
+import { MotionContainer, MotionItem, MotionCard } from './ui/motion/MotionWrapper';
 
 export type MoodType = 'EXCELLENT' | 'GOOD' | 'NEUTRAL' | 'BAD' | 'STRESSED';
 
@@ -16,11 +18,11 @@ export interface ClimateSurveyResponse {
 }
 
 const MOOD_CONFIG: Record<MoodType, { label: string; emoji: string; color: string }> = {
-  EXCELLENT: { label: 'Excelente / Motivado', emoji: '🤩', color: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' },
-  GOOD: { label: 'Bom / Satisfeito', emoji: '😊', color: 'text-blue-400 border-blue-500/30 bg-blue-500/10' },
-  NEUTRAL: { label: 'Neutro / Normal', emoji: '😐', color: 'text-amber-400 border-amber-500/30 bg-amber-500/10' },
-  BAD: { label: 'Desmotivado', emoji: '🙁', color: 'text-orange-400 border-orange-500/30 bg-orange-500/10' },
-  STRESSED: { label: 'Estressado / Sob Pressão', emoji: '😫', color: 'text-rose-400 border-rose-500/30 bg-rose-500/10' },
+  EXCELLENT: { label: 'Excelente / Motivado', emoji: '🤩', color: 'text-ok border-ok bg-ok-soft' },
+  GOOD: { label: 'Bom / Satisfeito', emoji: '😊', color: 'text-accent border-accent bg-accent-soft' },
+  NEUTRAL: { label: 'Neutro / Normal', emoji: '😐', color: 'text-warn border-warn bg-warn-soft' },
+  BAD: { label: 'Desmotivado', emoji: '🙁', color: 'text-warn border-warn bg-warn-soft' },
+  STRESSED: { label: 'Estressado / Sob Pressão', emoji: '😫', color: 'text-crit border-crit bg-crit-soft' },
 };
 
 export const ClimateNpsScreen: React.FC = () => {
@@ -74,7 +76,7 @@ export const ClimateNpsScreen: React.FC = () => {
   // CÁLCULO DA PONTUAÇÃO eNPS (% PROMOTORES - % DETRATORES)
   // ----------------------------------------------------------------------------
   const npsMetrics = useMemo(() => {
-    if (surveys.length === 0) return { score: 0, promoters: 0, passives: 0, detractors: 0, zone: 'Sem Dados' };
+    if (surveys.length === 0) return { score: 0, promoters: 0, passives: 0, detractors: 0, zone: 'Sem Dados', zoneColor: 'text-ink-muted bg-app-raised border-line' };
 
     let promoters = 0; // Notas 9 e 10
     let passives = 0;   // Notas 7 e 8
@@ -93,17 +95,17 @@ export const ClimateNpsScreen: React.FC = () => {
 
     // Zonas Oficiais de Classificação de eNPS
     let zone = 'Zona de Aperfeiçoamento';
-    let zoneColor = 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+    let zoneColor = 'text-warn bg-warn-soft border-warn/30';
 
     if (eNpsScore >= 75) {
       zone = 'Zona de Excelência';
-      zoneColor = 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40 ring-1 ring-emerald-500/30';
+      zoneColor = 'text-ok bg-ok-soft border-ok/40 ring-1 ring-ok/30';
     } else if (eNpsScore >= 50) {
       zone = 'Zona de Qualidade';
-      zoneColor = 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+      zoneColor = 'text-accent bg-accent-soft border-accent/30';
     } else if (eNpsScore < 0) {
       zone = 'Zona Crítica';
-      zoneColor = 'text-rose-400 bg-rose-500/10 border-rose-500/30';
+      zoneColor = 'text-crit bg-crit-soft border-crit/30';
     }
 
     return {
@@ -121,310 +123,312 @@ export const ClimateNpsScreen: React.FC = () => {
   }, [surveys]);
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-accent selection:text-white">
+    <MotionContainer className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* HEADER DO MÓDULO */}
-        <header className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div>
-            <h1 className="text-xl font-bold text-slate-800 tracking-tight flex items-center gap-2.5">
-              <span className="p-2 bg-app-raised text-ink-muted rounded-lg border border-line">
-                <MessageSquare className="w-5 h-5 text-current" />
-              </span>
-              Clima Organizacional & Pesquisa eNPS
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Termômetro de humor semanal e medição anônima de satisfação da equipe.
-            </p>
-          </div>
+        <MotionItem>
+          <header className="bg-app-surface border border-line rounded-lg p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div>
+              <h1 className="text-xl font-bold text-ink tracking-tight flex items-center gap-2.5">
+                <span className="p-2 bg-app-raised text-ink-muted rounded-md border border-line">
+                  <MessageSquare className="w-5 h-5 text-current" />
+                </span>
+                Clima Organizacional & Pesquisa eNPS
+              </h1>
+              <p className="text-xs text-ink-muted mt-1 font-normal">
+                Termômetro de humor semanal e medição anônima de satisfação da equipe.
+              </p>
+            </div>
 
-          {/* Abas Alternadoras */}
-          <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
-            <button
-              onClick={() => setActiveTab('SURVEY')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'SURVEY' ? 'bg-accent text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
-              }`}
-            >
-              Responder Pesquisa Anônima
-            </button>
+            {/* Abas Alternadoras com Mola */}
+            <div className="flex items-center gap-1.5 bg-app-raised p-1 rounded-lg border border-line">
+              <button
+                onClick={() => setActiveTab('SURVEY')}
+                className={`relative px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  activeTab === 'SURVEY' ? 'text-white' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {activeTab === 'SURVEY' && (
+                  <m.div
+                    layoutId="climate-tab-indicator"
+                    className="absolute inset-0 bg-accent rounded-md shadow-xs"
+                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                  />
+                )}
+                <span className="relative z-10">Responder Pesquisa Anônima</span>
+              </button>
 
-            <button
-              onClick={() => setActiveTab('DASHBOARD_RH')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'DASHBOARD_RH' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-800'
-              }`}
-            >
-              Dashboard do RH (eNPS)
-            </button>
-          </div>
-        </header>
+              <button
+                onClick={() => setActiveTab('DASHBOARD_RH')}
+                className={`relative px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  activeTab === 'DASHBOARD_RH' ? 'text-white' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {activeTab === 'DASHBOARD_RH' && (
+                  <m.div
+                    layoutId="climate-tab-indicator"
+                    className="absolute inset-0 bg-ok rounded-md shadow-xs"
+                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                  />
+                )}
+                <span className="relative z-10">Dashboard do RH (eNPS)</span>
+              </button>
+            </div>
+          </header>
+        </MotionItem>
 
         {/* TELA DE RESPOSTA DA PESQUISA ANÔNIMA */}
         {activeTab === 'SURVEY' && (
-          <div className="max-w-3xl mx-auto">
-            {hasSubmitted ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4 shadow-sm">
-                <div className="w-14 h-14 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-full mx-auto flex items-center justify-center text-2xl">
-                  <CheckCircle className="w-8 h-8 text-emerald-600" />
+          <MotionItem>
+            <div className="max-w-3xl mx-auto">
+              {hasSubmitted ? (
+                <div className="bg-app-surface border border-line rounded-lg p-8 text-center space-y-4 shadow-xs">
+                  <div className="w-14 h-14 bg-ok-soft text-ok border border-ok/20 rounded-full mx-auto flex items-center justify-center text-2xl">
+                    <CheckCircle className="w-8 h-8 text-ok" />
+                  </div>
+                  <h2 className="text-xl font-bold text-ink">Obrigado pela sua resposta!</h2>
+                  <p className="text-xs text-ink-muted">
+                    Sua opinião foi gravada com <strong className="text-ok font-semibold">100% de anonimato</strong> no sistema.
+                  </p>
+                  <div className="bg-app-raised p-3 rounded-lg border border-line text-xs text-ink-muted font-mono">
+                    Garantia de Privacidade: Nenhuma informação pessoal ou ID de usuário foi salvo junto com seu voto.
+                  </div>
+                  <button
+                    onClick={() => setHasSubmitted(false)}
+                    className="px-5 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-bold rounded-lg transition-colors shadow-xs"
+                  >
+                    Enviar Nova Opinião
+                  </button>
                 </div>
-                <h2 className="text-xl font-bold text-slate-800">Obrigado pela sua resposta!</h2>
-                <p className="text-xs text-slate-600">
-                  Sua opinião foi gravada com <strong className="text-emerald-600">100% de anonimato</strong> no sistema.
-                </p>
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-500 font-mono">
-                  Garantia de Privacidade: Nenhuma informação pessoal ou ID de usuário foi salvo junto com seu voto.
+              ) : alreadyVotedInCycle ? (
+                <div className="bg-app-surface border border-line rounded-lg p-8 text-center space-y-4 shadow-xs">
+                  <div className="w-14 h-14 bg-accent-soft text-accent border border-accent/20 rounded-full mx-auto flex items-center justify-center text-2xl">
+                    <ShieldCheck className="w-8 h-8 text-accent" />
+                  </div>
+                  <h2 className="text-xl font-bold text-ink">Participação Registrada no Ciclo Vigente (Q3/2026)</h2>
+                  <p className="text-xs text-ink-muted max-w-md mx-auto">
+                    Você já participou anonimamente deste ciclo. Nosso sistema de <strong>Blind Ephemeral Token</strong> garante que cada colaborador vote apenas uma vez, sem expor sua identidade.
+                  </p>
+                  <div className="bg-app-raised p-3 rounded-lg border border-line text-xs text-ink-muted font-mono inline-block">
+                    Status: Blind Token Consumido • Anonimato 100% Preservado
+                  </div>
                 </div>
-                <button
-                  onClick={() => setHasSubmitted(false)}
-                  className="px-5 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-bold rounded-xl transition-colors"
-                >
-                  Enviar Nova Opinião
-                </button>
-              </div>
-            ) : alreadyVotedInCycle ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-4 shadow-sm">
-                <div className="w-14 h-14 bg-blue-50 text-blue-600 border border-blue-200 rounded-full mx-auto flex items-center justify-center text-2xl">
-                  <ShieldCheck className="w-8 h-8 text-blue-600" />
-                </div>
-                <h2 className="text-xl font-bold text-slate-800">Participação Registrada no Ciclo Vigente (Q3/2026)</h2>
-                <p className="text-xs text-slate-600 max-w-md mx-auto">
-                  Você já participou anonimamente deste ciclo. Nosso sistema de <strong>Blind Ephemeral Token</strong> garante que cada colaborador vote apenas uma vez, sem expor sua identidade.
-                </p>
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-500 font-mono inline-block">
-                  Status: Blind Token Consumido • Anonimato 100% Preservado
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitSurvey} className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-sm space-y-6">
-                
-                {/* BANNER DE ANONIMATO E PRIVACIDADE */}
-                <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between gap-3 text-blue-900 text-xs">
-                  <div className="flex items-center gap-3">
-                    <Lock className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                    <div>
-                      <strong className="block text-blue-900 font-bold">Pesquisa 100% Anônima (Blind Token)</strong>
-                      Seu voto é registrado sem identificação de usuário. Cada colaborador pode votar apenas 1 vez por ciclo.
+              ) : (
+                <form onSubmit={handleSubmitSurvey} className="bg-app-surface border border-line rounded-lg p-6 sm:p-8 shadow-xs space-y-6">
+                  
+                  {/* BANNER DE ANONIMATO E PRIVACIDADE */}
+                  <div className="p-3.5 bg-accent-soft border border-accent/20 rounded-lg flex items-center justify-between gap-3 text-ink text-xs">
+                    <div className="flex items-center gap-3">
+                      <Lock className="w-5 h-5 text-accent flex-shrink-0" />
+                      <div>
+                        <strong className="block text-ink font-bold">Pesquisa 100% Anônima (Blind Token)</strong>
+                        Seu voto é registrado sem identificação de usuário. Cada colaborador pode votar apenas 1 vez por ciclo.
+                      </div>
+                    </div>
+                    <Badge variant="success" className="text-[10px] whitespace-nowrap">Ciclo Q3/2026 Ativo</Badge>
+                  </div>
+
+                  {errorMessage && (
+                    <div className="p-3 bg-crit-soft border border-crit/20 rounded text-xs text-crit-text font-medium">
+                      {errorMessage}
+                    </div>
+                  )}
+
+                  {/* TERMÔMETRO DE HUMOR */}
+                  <div className="space-y-3 text-center">
+                    <label className="block text-xs font-bold text-ink-muted uppercase tracking-wider">
+                      Como você está se sentindo no trabalho hoje? *
+                    </label>
+                    
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      {(Object.keys(MOOD_CONFIG) as MoodType[]).map((key) => {
+                        const mood = MOOD_CONFIG[key];
+                        const isSelected = selectedMood === key;
+
+                        return (
+                          <m.button
+                            key={key}
+                            type="button"
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.96 }}
+                            onClick={() => setSelectedMood(key)}
+                            className={`p-3.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1.5 ${
+                              isSelected
+                                ? 'bg-accent-soft border-accent ring-1 ring-accent text-ink shadow-xs'
+                                : 'bg-app-surface border-line text-ink-muted hover:border-line-strong'
+                            }`}
+                          >
+                            <span className="text-2xl">{mood.emoji}</span>
+                            <span className="text-[11px] font-bold">{mood.label.split('/')[0]}</span>
+                          </m.button>
+                        );
+                      })}
                     </div>
                   </div>
-                  <Badge variant="success" className="text-[10px] whitespace-nowrap">Ciclo Q3/2026 Ativo</Badge>
-                </div>
 
-                {errorMessage && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded text-xs text-red-800 font-medium">
-                    {errorMessage}
-                  </div>
-                )}
+                  {/* ESCALA eNPS (0 A 10) */}
+                  <div className="space-y-3 text-center pt-4 border-t border-line">
+                    <label className="block text-xs font-bold text-ink-muted uppercase tracking-wider">
+                      De 0 a 10, o quanto você recomendaria nossa empresa como um bom lugar para trabalhar? *
+                    </label>
 
-                {/* TERMÔMETRO DE HUMOR */}
-                <div className="space-y-3 text-center">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Como você está se sentindo no trabalho hoje? *
-                  </label>
-                  
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                    {(Object.keys(MOOD_CONFIG) as MoodType[]).map((key) => {
-                      const mood = MOOD_CONFIG[key];
-                      const isSelected = selectedMood === key;
+                    <div className="grid grid-cols-11 gap-1.5 sm:gap-2">
+                      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => {
+                        const isSelected = selectedEnps === score;
 
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setSelectedMood(key)}
-                          className={`p-3.5 rounded border text-center transition-all flex flex-col items-center gap-1.5 ${
-                            isSelected
-                              ? 'bg-blue-50 border-accent ring-1 ring-accent text-blue-900 shadow-sm'
-                              : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
-                          }`}
-                        >
-                          <span className="text-2xl">{mood.emoji}</span>
-                          <span className="text-[11px] font-bold">{mood.label.split('/')[0]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                        return (
+                          <m.button
+                            key={score}
+                            type="button"
+                            whileHover={{ scale: 1.08 }}
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() => setSelectedEnps(score)}
+                            className={`py-2.5 rounded-md border text-xs font-mono font-bold transition-colors ${
+                              isSelected
+                                ? score >= 9
+                                  ? 'bg-ok text-white border-ok shadow-xs'
+                                  : score >= 7
+                                  ? 'bg-warn text-white border-warn shadow-xs'
+                                  : 'bg-crit text-white border-crit shadow-xs'
+                                : 'bg-app-surface border-line text-ink hover:bg-app-raised'
+                            }`}
+                          >
+                            {score}
+                          </m.button>
+                        );
+                      })}
+                    </div>
 
-                {/* ESCALA eNPS (0 A 10) */}
-                <div className="space-y-3 text-center pt-4 border-t border-slate-100">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    De 0 a 10, o quanto você recomendaria nossa empresa como um bom lugar para trabalhar? *
-                  </label>
-
-                  <div className="grid grid-cols-11 gap-1.5 sm:gap-2">
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => {
-                      const isSelected = selectedEnps === score;
-
-                      return (
-                        <button
-                          key={score}
-                          type="button"
-                          onClick={() => setSelectedEnps(score)}
-                          className={`py-2.5 rounded border text-xs font-mono font-bold transition-all ${
-                            isSelected
-                              ? score >= 9
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                                : score >= 7
-                                ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
-                                : 'bg-red-600 text-white border-red-600 shadow-sm'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          {score}
-                        </button>
-                      );
-                    })}
+                    <div className="flex justify-between text-[10px] text-ink-muted font-mono pt-1">
+                      <span className="text-crit font-semibold">0-6: Detrator</span>
+                      <span className="text-warn font-semibold">7-8: Neutro</span>
+                      <span className="text-ok font-semibold">9-10: Promotor</span>
+                    </div>
                   </div>
 
-                  <div className="flex justify-between text-[10px] text-slate-500 font-mono pt-1">
-                    <span className="text-red-600 font-semibold">0-6: Detrator</span>
-                    <span className="text-amber-600 font-semibold">7-8: Neutro</span>
-                    <span className="text-emerald-600 font-semibold">9-10: Promotor</span>
+                  {/* SELEÇÃO DE DEPARTAMENTO */}
+                  <div className="space-y-2 pt-4 border-t border-line">
+                    <label className="block text-xs font-bold text-ink-muted">
+                      Seu Departamento / Setor (Opcional)
+                    </label>
+                    <select
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+                    >
+                      <option value="Tecnologia da Informação">Tecnologia da Informação</option>
+                      <option value="Recursos Humanos">Recursos Humanos</option>
+                      <option value="Financeiro">Financeiro</option>
+                      <option value="Produto & Design">Produto & Design</option>
+                      <option value="Operações & Logística">Operações & Logística</option>
+                      <option value="Geral">Geral</option>
+                    </select>
                   </div>
-                </div>
 
-                {/* SELEÇÃO DE DEPARTAMENTO */}
-                <div className="space-y-2 pt-4 border-t border-slate-100">
-                  <label className="block text-xs font-bold text-slate-600">
-                    Seu Departamento / Setor (Opcional)
-                  </label>
-                  <select
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
+                  {/* SUGESTÃO / FEEDBACK LIVRE */}
+                  <div className="space-y-2 pt-4 border-t border-line">
+                    <label className="block text-xs font-bold text-ink-muted">
+                      Sugestão ou Comentário Anônimo (Opcional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={feedbackText}
+                      onChange={(e) => setFeedbackText(e.target.value)}
+                      placeholder="Escreva sugestões de melhoria para o ambiente de trabalho..."
+                      className="w-full bg-app-surface border border-line rounded p-3 text-xs text-ink focus:outline-none focus:border-accent resize-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-3 bg-accent hover:bg-accent-hover rounded-md font-bold text-xs text-white shadow-xs transition-colors"
                   >
-                    <option value="Tecnologia da Informação">Tecnologia da Informação</option>
-                    <option value="Recursos Humanos">Recursos Humanos</option>
-                    <option value="Financeiro">Financeiro</option>
-                    <option value="Produto & Design">Produto & Design</option>
-                    <option value="Operações & Logística">Operações & Logística</option>
-                    <option value="Geral">Geral</option>
-                  </select>
-                </div>
+                    {isSubmitting ? 'Enviando Voto Anônimo...' : 'Enviar Resposta Anônima'}
+                  </button>
 
-                {/* SUGESTÃO / FEEDBACK LIVRE */}
-                <div className="space-y-2 pt-4 border-t border-slate-100">
-                  <label className="block text-xs font-bold text-slate-600">
-                    Sugestão ou Comentário Anônimo (Opcional)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={feedbackText}
-                    onChange={(e) => setFeedbackText(e.target.value)}
-                    placeholder="Escreva sugestões de melhoria para o ambiente de trabalho..."
-                    className="w-full bg-white border border-slate-300 rounded p-3 text-xs text-slate-800 focus:outline-none focus:border-accent resize-none"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full py-3 bg-accent hover:bg-accent-hover rounded font-bold text-xs text-white shadow-sm transition-all"
-                >
-                  {isSubmitting ? 'Enviando Voto Anônimo...' : 'Enviar Resposta Anônima'}
-                </button>
-
-              </form>
-            )}
-          </div>
+                </form>
+              )}
+            </div>
+          </MotionItem>
         )}
 
         {/* DASHBOARD DO RH: CÁLCULO DO eNPS */}
         {activeTab === 'DASHBOARD_RH' && (
-          <div className="space-y-6">
-            
-            {/* MÉTRICAS PRINCIPAIS DO eNPS */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <MotionItem>
+            <div className="space-y-6">
               
-              {/* Card de Score eNPS */}
-              <div className="bg-white border border-slate-200 p-5 rounded shadow-sm flex flex-col justify-between">
-                <span className="text-xs font-bold uppercase text-slate-500">
-                  Pontuação eNPS da Empresa
-                </span>
-                <div className="my-2">
-                  <span className="text-4xl font-extrabold font-mono text-slate-800">
-                    {npsMetrics.score > 0 ? `+${npsMetrics.score}` : npsMetrics.score}
+              {/* MÉTRICAS PRINCIPAIS DO eNPS */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                
+                {/* Card de Score eNPS */}
+                <MotionCard isInteractive className="p-5 flex flex-col justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    Pontuação eNPS da Empresa
                   </span>
-                </div>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 inline-block self-start">
-                  {npsMetrics.zone}
-                </span>
-              </div>
+                  <div className="my-2">
+                    <span className="text-4xl font-extrabold font-mono text-ink tabular-nums">
+                      {npsMetrics.score > 0 ? `+${npsMetrics.score}` : npsMetrics.score}
+                    </span>
+                  </div>
+                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded border inline-block self-start ${npsMetrics.zoneColor}`}>
+                    {npsMetrics.zone}
+                  </span>
+                </MotionCard>
 
-              {/* Promotores */}
-              <div className="bg-white border border-slate-200 p-5 rounded shadow-sm">
-                <span className="text-xs font-bold uppercase text-emerald-600 block mb-1">
-                  Promotores (Notas 9-10)
-                </span>
-                <div className="text-3xl font-extrabold font-mono text-slate-800">{npsMetrics.pctPromoters}%</div>
-                <p className="text-xs text-slate-500 mt-1">{npsMetrics.promoters} colaboradores satisfeitos</p>
-              </div>
+                {/* Promotores */}
+                <MotionCard isInteractive className="p-5 flex flex-col justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    Promotores (Notas 9-10)
+                  </span>
+                  <div className="my-2">
+                    <span className="text-4xl font-extrabold font-mono text-ok tabular-nums">
+                      {npsMetrics.pctPromoters}%
+                    </span>
+                  </div>
+                  <span className="text-xs text-ink-muted font-mono">
+                    {npsMetrics.promoters} colaboradores
+                  </span>
+                </MotionCard>
 
-              {/* Neutros */}
-              <div className="bg-white border border-slate-200 p-5 rounded shadow-sm">
-                <span className="text-xs font-bold uppercase text-amber-600 block mb-1">
-                  Neutros (Notas 7-8)
-                </span>
-                <div className="text-3xl font-extrabold font-mono text-slate-800">{npsMetrics.pctPassives}%</div>
-                <p className="text-xs text-slate-500 mt-1">{npsMetrics.passives} colaboradores neutros</p>
-              </div>
+                {/* Neutros */}
+                <MotionCard isInteractive className="p-5 flex flex-col justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    Neutros (Notas 7-8)
+                  </span>
+                  <div className="my-2">
+                    <span className="text-4xl font-extrabold font-mono text-warn tabular-nums">
+                      {npsMetrics.pctPassives}%
+                    </span>
+                  </div>
+                  <span className="text-xs text-ink-muted font-mono">
+                    {npsMetrics.passives} colaboradores
+                  </span>
+                </MotionCard>
 
-              {/* Detratores */}
-              <div className="bg-white border border-slate-200 p-5 rounded shadow-sm">
-                <span className="text-xs font-bold uppercase text-red-600 block mb-1">
-                  Detratores (Notas 0-6)
-                </span>
-                <div className="text-3xl font-extrabold font-mono text-slate-800">{npsMetrics.pctDetractors}%</div>
-                <p className="text-xs text-slate-500 mt-1">{npsMetrics.detractors} insatisfeitos</p>
-              </div>
+                {/* Detratores */}
+                <MotionCard isInteractive className="p-5 flex flex-col justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    Detratores (Notas 0-6)
+                  </span>
+                  <div className="my-2">
+                    <span className="text-4xl font-extrabold font-mono text-crit tabular-nums">
+                      {npsMetrics.pctDetractors}%
+                    </span>
+                  </div>
+                  <span className="text-xs text-ink-muted font-mono">
+                    {npsMetrics.detractors} colaboradores
+                  </span>
+                </MotionCard>
 
-            </div>
-
-            {/* MURO DE FEEDBACKS ANÔNIMOS */}
-            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-indigo-600" />
-                  <span>Muro de Comentários Anônimos ({surveys.filter(s => s.feedback_text).length})</span>
-                </h2>
-                <span className="text-xs text-slate-500 font-mono">Atualizado em tempo real</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {surveys.filter(s => s.feedback_text).map((survey) => {
-                  const mood = MOOD_CONFIG[survey.mood_type];
-
-                  return (
-                    <div key={survey.id} className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 flex items-center gap-1">
-                          <span>{mood.label.split('/')[0]}</span>
-                        </span>
-                        <span className="text-xs font-mono font-bold text-accent">
-                          eNPS: {survey.enps_score}/10
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-700 italic leading-relaxed">
-                        "{survey.feedback_text}"
-                      </p>
-
-                      <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500 font-mono border-t border-slate-200">
-                        <span>Setor: {survey.department}</span>
-                        <span>{new Date(survey.created_at).toLocaleDateString('pt-BR')}</span>
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             </div>
-
-          </div>
+          </MotionItem>
         )}
 
       </div>
-    </div>
+    </MotionContainer>
   );
 };
 

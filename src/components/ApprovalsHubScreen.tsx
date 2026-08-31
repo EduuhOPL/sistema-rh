@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
 import { useApprovals } from '../hooks/useApprovals';
 import { useUIStore } from '../store/useUIStore';
-import { PageHeader, Badge, EmptyState, StatTile, SkeletonApprovalCard } from './ui';
+import { PageHeader, Badge, EmptyState, StatTile, SkeletonApprovalCard, MotionContainer, MotionItem, MotionCard } from './ui';
 import { CheckSquare, Check, Clock, X } from 'lucide-react';
 import { TimeAdjustment } from '../types/rh';
 import { ApprovalFilters } from './approvals/ApprovalFilters';
@@ -80,57 +80,69 @@ export const ApprovalsHubScreen: React.FC = () => {
 
   return (
     <LazyMotion features={domMax}>
-      <div className="space-y-6 font-sans text-ink">
+      <MotionContainer className="space-y-6 font-sans text-ink">
         <UndoBanner pendingUndos={pendingUndos} onUndo={handleUndo} />
 
-        <PageHeader
-          title="Central de Aprovações"
-          subtitle="Aprovação e recusa de ajustes de ponto, atestados médicos e solicitações de folga da equipe"
-          badge={
-            pendingCount > 0 ? (
-              <Badge variant="warning" size="sm">
-                {pendingCount} Pendentes
-              </Badge>
-            ) : (
-              <Badge variant="success" size="sm">
-                Tudo em Dia
-              </Badge>
-            )
-          }
-        />
+        <MotionItem>
+          <PageHeader
+            title="Central de Aprovações"
+            subtitle="Aprovação e recusa de ajustes de ponto, atestados médicos e solicitações de folga da equipe"
+            badge={
+              pendingCount > 0 ? (
+                <Badge variant="warning" size="sm">
+                  {pendingCount} Pendentes
+                </Badge>
+              ) : (
+                <Badge variant="success" size="sm">
+                  Tudo em Dia
+                </Badge>
+              )
+            }
+          />
+        </MotionItem>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <StatTile
-            label="Solicitações Pendentes"
-            value={pendingCount.toString()}
-            subtext="Requer análise do Gestor"
-            icon={<Clock className="w-4 h-4" />}
-            status={pendingCount > 0 ? 'warn' : 'ok'}
-          />
-          <StatTile
-            label="Aprovadas na Competência"
-            value={approvedCount.toString()}
-            subtext="Tratamentos concluídos"
-            icon={<Check className="w-4 h-4" />}
-            status="ok"
-          />
-          <StatTile
-            label="Recusadas / Indeferidas"
-            value={rejectedCount.toString()}
-            subtext="Com parecer registrado"
-            icon={<X className="w-4 h-4" />}
-            status="neutral"
-          />
-        </div>
+        <MotionItem>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <MotionCard isInteractive>
+              <StatTile
+                label="Solicitações Pendentes"
+                value={pendingCount.toString()}
+                subtext="Requer análise do Gestor"
+                icon={<Clock className="w-4 h-4" />}
+                status={pendingCount > 0 ? 'warn' : 'ok'}
+              />
+            </MotionCard>
+            <MotionCard isInteractive>
+              <StatTile
+                label="Aprovadas na Competência"
+                value={approvedCount.toString()}
+                subtext="Tratamentos concluídos"
+                icon={<Check className="w-4 h-4" />}
+                status="ok"
+              />
+            </MotionCard>
+            <MotionCard isInteractive>
+              <StatTile
+                label="Recusadas / Indeferidas"
+                value={rejectedCount.toString()}
+                subtext="Com parecer registrado"
+                icon={<X className="w-4 h-4" />}
+                status="neutral"
+              />
+            </MotionCard>
+          </div>
+        </MotionItem>
 
-        <ApprovalFilters
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
-          typeFilter={typeFilter}
-          onTypeFilterChange={setTypeFilter}
-        />
+        <MotionItem>
+          <ApprovalFilters
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            typeFilter={typeFilter}
+            onTypeFilterChange={setTypeFilter}
+          />
+        </MotionItem>
 
         <AnimatePresence>
           {isLoading ? (
@@ -183,7 +195,7 @@ export const ApprovalsHubScreen: React.FC = () => {
         </AnimatePresence>
 
         <DocumentPreviewModal url={viewingDocUrl} onClose={() => setViewingDocUrl(null)} />
-      </div>
+      </MotionContainer>
     </LazyMotion>
   );
 };

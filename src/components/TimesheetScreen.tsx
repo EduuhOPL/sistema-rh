@@ -9,6 +9,7 @@ import { TimesheetHeader } from './timesheet/TimesheetHeader';
 import { MonthSummaryCards } from './timesheet/MonthSummaryCards';
 import { TimesheetTable } from './timesheet/TimesheetTable';
 import { AdjustmentModal } from './timesheet/AdjustmentModal';
+import { MotionContainer, MotionItem } from './ui/motion/MotionWrapper';
 
 export const TimesheetScreen: React.FC = () => {
   const { profile } = useAuth();
@@ -63,46 +64,56 @@ export const TimesheetScreen: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
+    <MotionContainer className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
       <div className="max-w-6xl w-full mx-auto space-y-6">
         {realtimeNotification && (
-          <RealtimeNotificationBanner notification={realtimeNotification} onDismiss={dismissRealtimeNotification} />
+          <MotionItem>
+            <RealtimeNotificationBanner notification={realtimeNotification} onDismiss={dismissRealtimeNotification} />
+          </MotionItem>
         )}
 
         {isManagerOrAdmin && (
-          <EmployeeSelectorPanel
-            currentUserId={profile?.id}
-            selectedEmployeeId={selectedEmployeeId}
-            onSelectEmployee={setSelectedEmployeeId}
-            employeesList={filteredEmployees}
-            employeeSearchQuery={employeeSearchQuery}
-            onSearchChange={setEmployeeSearchQuery}
-          />
+          <MotionItem>
+            <EmployeeSelectorPanel
+              currentUserId={profile?.id}
+              selectedEmployeeId={selectedEmployeeId}
+              onSelectEmployee={setSelectedEmployeeId}
+              employeesList={filteredEmployees}
+              employeeSearchQuery={employeeSearchQuery}
+              onSearchChange={setEmployeeSearchQuery}
+            />
+          </MotionItem>
         )}
 
-        <TimesheetHeader
-          employeeProfile={selectedEmployeeProfile}
-          selectedYear={selectedYear}
-          onYearChange={setSelectedYear}
-          selectedMonth={selectedMonth}
-          onMonthChange={setSelectedMonth}
-          timesheetData={timesheetData}
-        />
+        <MotionItem>
+          <TimesheetHeader
+            employeeProfile={selectedEmployeeProfile}
+            selectedYear={selectedYear}
+            onYearChange={setSelectedYear}
+            selectedMonth={selectedMonth}
+            onMonthChange={setSelectedMonth}
+            timesheetData={timesheetData}
+          />
+        </MotionItem>
 
-        <MonthSummaryCards
-          workedFormatted={monthSummary.workedFormatted}
-          balanceFormatted={monthSummary.balanceFormatted}
-          balanceValue={monthSummary.balanceValue}
-          inconsistencies={monthSummary.inconsistencies}
-        />
+        <MotionItem>
+          <MonthSummaryCards
+            workedFormatted={monthSummary.workedFormatted}
+            balanceFormatted={monthSummary.balanceFormatted}
+            balanceValue={monthSummary.balanceValue}
+            inconsistencies={monthSummary.inconsistencies}
+          />
+        </MotionItem>
 
-        <TimesheetTable
-          isLoading={isLoading}
-          timesheetData={timesheetData}
-          isManagerOrAdmin={isManagerOrAdmin}
-          onOpenSlot={openForSlot}
-          onQuickReview={handleQuickReview}
-        />
+        <MotionItem>
+          <TimesheetTable
+            isLoading={isLoading}
+            timesheetData={timesheetData}
+            isManagerOrAdmin={isManagerOrAdmin}
+            onOpenSlot={openForSlot}
+            onQuickReview={handleQuickReview}
+          />
+        </MotionItem>
 
         <AdjustmentModal
           isOpen={isModalOpen}
@@ -116,7 +127,7 @@ export const TimesheetScreen: React.FC = () => {
           onSubmit={handleSubmitAdjustment}
         />
       </div>
-    </div>
+    </MotionContainer>
   );
 };
 

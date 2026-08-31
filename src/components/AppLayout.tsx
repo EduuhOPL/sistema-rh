@@ -6,6 +6,7 @@ import { AccessibilityControlBar } from './accessibility/AccessibilityControlBar
 import { UserOnboardingTour } from './onboarding/UserOnboardingTour';
 import { HelpCenterModal } from './help/HelpCenterModal';
 import { ToastProvider } from './ui/ToastProvider';
+import { PageTransition } from './ui/motion/MotionWrapper';
 import { ROLE_BADGES } from './applayout/domains';
 import { useAppNavigation } from './applayout/useAppNavigation';
 import { DesktopDomainRail } from './applayout/DesktopDomainRail';
@@ -62,7 +63,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           onSignOut={() => signOut()}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-app-bg">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-app-bg">
+          <PageTransition tabKey={activeTab}>
+            {children}
+          </PageTransition>
+        </main>
       </div>
 
       <MobileBottomNav visibleDomains={visibleDomains} activeDomainId={currentDomain.id} onDomainClick={handleDomainClick} />

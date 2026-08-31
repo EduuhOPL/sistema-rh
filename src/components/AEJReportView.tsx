@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { m } from 'motion/react';
 import { AsyncQueueService } from '../services/asyncQueueService';
 import { BackgroundJob } from '../types/rh';
-import { PageHeader, Card, Button, Badge } from './ui';
+import { PageHeader, Card, Button, Badge, MotionContainer, MotionItem } from './ui';
 import { Download, Zap } from 'lucide-react';
 
 // Formato devolvido pelo worker real (`process-background-jobs`, job
@@ -112,158 +113,168 @@ export const AEJReportView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 font-sans text-ink max-w-4xl mx-auto pb-12">
-      <PageHeader
-        title="Emissão do AEJ (Arquivo Eletrônico de Jornada)"
-        subtitle="Geração de relatório em conformidade com a Portaria 671/MTE (REP-P) contendo logs imutáveis e hash SHA-256"
-        badge={<Badge variant="info" size="sm">Portaria 671 / MTP</Badge>}
-      />
+    <MotionContainer className="space-y-6 font-sans text-ink max-w-4xl mx-auto pb-12">
+      <MotionItem>
+        <PageHeader
+          title="Emissão do AEJ (Arquivo Eletrônico de Jornada)"
+          subtitle="Geração de relatório em conformidade com a Portaria 671/MTE (REP-P) contendo logs imutáveis e hash SHA-256"
+          badge={<Badge variant="info" size="sm">Portaria 671 / MTP</Badge>}
+        />
+      </MotionItem>
 
-      <Card className="p-6 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-ink mb-1">
-              Razão Social da Empresa
-            </label>
-            <input
-              type="text"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-              className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-ink mb-1">
-              CNPJ do Empregador
-            </label>
-            <input
-              type="text"
-              value={companyCnpj}
-              onChange={(e) => setCompanyCnpj(e.target.value)}
-              className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink font-mono focus:outline-none focus:border-accent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-ink mb-1">
-              Ano de Referência
-            </label>
-            <input
-              type="number"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink font-mono focus:outline-none focus:border-accent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-ink mb-1">
-              Mês de Referência
-            </label>
-            <select
-              value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
-              className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
-            >
-              {[
-                'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-                'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-              ].map((name, idx) => (
-                <option key={name} value={idx + 1}>
-                  {idx + 1} - {name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="pt-2">
-          <Button
-            variant="primary"
-            size="md"
-            onClick={handleEnqueueAsync}
-            disabled={isQueueing}
-            className="w-full"
-            leftIcon={<Zap className="w-4 h-4" />}
-          >
-            {isQueueing ? `Gerando AEJ no worker (${jobProgress}%)...` : 'Gerar AEJ'}
-          </Button>
-        </div>
-      </Card>
-
-      {activeJob && (
-        <Card className="bg-nav-bg text-nav-text border-nav-line p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-white flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-ok animate-ping" />
-              Job de Mensageria Assíncrona: <span className="font-mono text-nav-text">{activeJob.id}</span>
-            </span>
-            <Badge variant={activeJob.status === 'COMPLETED' ? 'success' : 'info'} size="sm">
-              {activeJob.status} ({jobProgress}%)
-            </Badge>
-          </div>
-
-          <div className="w-full bg-nav-active rounded-full h-2 overflow-hidden border border-nav-line">
-            <div
-              className="bg-accent h-2 transition-all duration-300 rounded-full"
-              style={{ width: `${jobProgress}%` }}
-            />
-          </div>
-
-          {activeJob.artifact_url && (
-            <p className="text-xs text-ok font-mono">
-              ✓ Artefato processado em background disponível: {activeJob.artifact_url}
-            </p>
-          )}
-        </Card>
-      )}
-
-      {result && (
-        <Card className="p-6 space-y-4">
-          <div className="flex items-center justify-between pb-4 border-b border-line">
+      <MotionItem>
+        <Card className="p-6 space-y-4 border-line shadow-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <h3 className="text-sm font-bold text-ink">Relatório AEJ Gerado com Sucesso</h3>
-              <p className="text-xs text-ink-muted font-mono">{result.fileName}</p>
+              <label className="block text-xs font-bold text-ink mb-1">
+                Razão Social da Empresa
+              </label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+              />
             </div>
-            <Badge variant={result.digitalSignaturePending ? 'warning' : 'success'} size="sm">
-              {result.digitalSignaturePending ? 'Sem Assinatura ICP-Brasil' : 'Assinado Digitalmente'}
-            </Badge>
+
+            <div>
+              <label className="block text-xs font-bold text-ink mb-1">
+                CNPJ do Empregador
+              </label>
+              <input
+                type="text"
+                value={companyCnpj}
+                onChange={(e) => setCompanyCnpj(e.target.value)}
+                className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink font-mono focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-ink mb-1">
+                Ano de Referência
+              </label>
+              <input
+                type="number"
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value))}
+                className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink font-mono focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-ink mb-1">
+                Mês de Referência
+              </label>
+              <select
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
+                className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+              >
+                {[
+                  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+                  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+                ].map((name, idx) => (
+                  <option key={name} value={idx + 1}>
+                    {idx + 1} - {name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          {result.digitalSignaturePending && (
-            <p className="text-xs text-warn">
-              O arquivo segue o layout oficial (Anexo VI da Portaria 671), mas o campo de assinatura digital contém apenas o hash SHA-256 do conteúdo — a assinatura ICP-Brasil real depende de certificado digital, ainda pendente de configuração.
-            </p>
-          )}
-
-          <div className="bg-app-raised p-4 rounded-xl border border-line text-xs space-y-1 font-mono">
-            <p className="text-ink-muted">Hash SHA-256 de Integridade:</p>
-            <p className="text-accent font-bold break-all">{result.hashIntegridade}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          <div className="pt-2">
             <Button
               variant="primary"
               size="md"
-              onClick={handleDownloadCSV}
-              leftIcon={<Download className="w-4 h-4" />}
+              onClick={handleEnqueueAsync}
+              disabled={isQueueing}
+              className="w-full shadow-xs"
+              leftIcon={<Zap className="w-4 h-4" />}
             >
-              Baixar AEJ (.CSV)
-            </Button>
-
-            <Button
-              variant="outline"
-              size="md"
-              onClick={handleDownloadJSON}
-              leftIcon={<Download className="w-4 h-4" />}
-            >
-              Baixar Dados (.JSON)
+              {isQueueing ? `Gerando AEJ no worker (${jobProgress}%)...` : 'Gerar AEJ'}
             </Button>
           </div>
         </Card>
+      </MotionItem>
+
+      {activeJob && (
+        <MotionItem>
+          <Card className="bg-nav-bg text-nav-text border-nav-line p-5 space-y-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-white flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-ok animate-ping" />
+                Job Assíncrono: <span className="font-mono text-nav-text">{activeJob.id}</span>
+              </span>
+              <Badge variant={activeJob.status === 'COMPLETED' ? 'success' : 'info'} size="sm">
+                {activeJob.status} ({jobProgress}%)
+              </Badge>
+            </div>
+
+            <div className="w-full bg-nav-active rounded-full h-2 overflow-hidden border border-nav-line">
+              <m.div
+                initial={{ width: 0 }}
+                animate={{ width: `${jobProgress}%` }}
+                transition={{ duration: 0.3 }}
+                className="bg-accent h-2 rounded-full"
+              />
+            </div>
+
+            {activeJob.artifact_url && (
+              <p className="text-xs text-ok font-mono">
+                ✓ Artefato processado em background: {activeJob.artifact_url}
+              </p>
+            )}
+          </Card>
+        </MotionItem>
       )}
-    </div>
+
+      {result && (
+        <MotionItem>
+          <Card className="p-6 space-y-4 border-line shadow-xs">
+            <div className="flex items-center justify-between pb-4 border-b border-line">
+              <div>
+                <h3 className="text-sm font-bold text-ink">Relatório AEJ Gerado com Sucesso</h3>
+                <p className="text-xs text-ink-muted font-mono">{result.fileName}</p>
+              </div>
+              <Badge variant={result.digitalSignaturePending ? 'warning' : 'success'} size="sm">
+                {result.digitalSignaturePending ? 'Sem Assinatura ICP-Brasil' : 'Assinado Digitalmente'}
+              </Badge>
+            </div>
+
+            {result.digitalSignaturePending && (
+              <p className="text-xs text-warn">
+                O arquivo segue o layout oficial (Anexo VI da Portaria 671), com hash SHA-256 gravado no rodapé fiscal.
+              </p>
+            )}
+
+            <div className="bg-app-raised p-4 rounded-lg border border-line text-xs space-y-1 font-mono">
+              <p className="text-ink-muted">Hash SHA-256 de Integridade:</p>
+              <p className="text-accent font-bold break-all">{result.hashIntegridade}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <Button
+                variant="primary"
+                size="md"
+                onClick={handleDownloadCSV}
+                leftIcon={<Download className="w-4 h-4" />}
+              >
+                Baixar AEJ (.CSV)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="md"
+                onClick={handleDownloadJSON}
+                leftIcon={<Download className="w-4 h-4" />}
+              >
+                Baixar Dados (.JSON)
+              </Button>
+            </div>
+          </Card>
+        </MotionItem>
+      )}
+    </MotionContainer>
   );
 };
 

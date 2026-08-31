@@ -8,6 +8,7 @@ import { TrainingCatalogList } from './lms/TrainingCatalogList';
 import { ModulePlayer } from './lms/ModulePlayer';
 import { CompetenciesReportTab } from './lms/CompetenciesReportTab';
 import { CertificateModal } from './lms/CertificateModal';
+import { MotionContainer, MotionItem } from './ui/motion/MotionWrapper';
 
 export const LMSTrainingScreen: React.FC = () => {
   const { profile } = useAuth();
@@ -141,53 +142,63 @@ export const LMSTrainingScreen: React.FC = () => {
   const currentModule = selectedTraining?.modules[activeModuleIndex];
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-accent selection:text-white">
+    <MotionContainer className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
       <div className="max-w-7xl mx-auto space-y-6">
-        <LMSHeader activeTab={activeTab} onChange={setActiveTab} isRH={isRH} />
+        <MotionItem>
+          <LMSHeader activeTab={activeTab} onChange={setActiveTab} isRH={isRH} />
+        </MotionItem>
 
         {activeTab === 'RH_ADMIN' && isRH && (
-          <AdminCreateTrainingForm formData={newTraining} setFormData={setNewTraining} onSubmit={handleCreateTraining} />
+          <MotionItem>
+            <AdminCreateTrainingForm formData={newTraining} setFormData={setNewTraining} onSubmit={handleCreateTraining} />
+          </MotionItem>
         )}
 
         {activeTab === 'LEARNER' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <TrainingCatalogList
-              trainings={trainings}
-              userProgress={userProgress}
-              selectedTrainingId={selectedTraining?.id}
-              onSelectTraining={handleSelectTraining}
-              onViewCertificate={(t, prog) =>
-                setViewingCertificate({
-                  trainingTitle: t.title,
-                  studentName: profile?.fullName || 'Colaborador',
-                  workload: t.workloadHours,
-                  completedAt: prog.completedAt || new Date().toISOString(),
-                  code: prog.certificateCode || 'CERT-8891-A',
-                })
-              }
-            />
-
-            {selectedTraining && (
-              <ModulePlayer
-                training={selectedTraining}
-                activeModuleIndex={activeModuleIndex}
-                onSelectModule={handleSelectModule}
-                selectedAnswers={selectedAnswers}
-                onSelectAnswer={(questionId, optionIndex) => setSelectedAnswers({ ...selectedAnswers, [questionId]: optionIndex })}
-                quizScore={quizScore}
-                onSubmitQuiz={handleQuizSubmit}
-                xapiStatements={xapiStatements}
-                onSimulateXAPI={() => emitXAPIStatement('experienced', `${selectedTraining.title} - ${currentModule?.title}`)}
+          <MotionItem>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <TrainingCatalogList
+                trainings={trainings}
+                userProgress={userProgress}
+                selectedTrainingId={selectedTraining?.id}
+                onSelectTraining={handleSelectTraining}
+                onViewCertificate={(t, prog) =>
+                  setViewingCertificate({
+                    trainingTitle: t.title,
+                    studentName: profile?.fullName || 'Colaborador',
+                    workload: t.workloadHours,
+                    completedAt: prog.completedAt || new Date().toISOString(),
+                    code: prog.certificateCode || 'CERT-8891-A',
+                  })
+                }
               />
-            )}
-          </div>
+
+              {selectedTraining && (
+                <ModulePlayer
+                  training={selectedTraining}
+                  activeModuleIndex={activeModuleIndex}
+                  onSelectModule={handleSelectModule}
+                  selectedAnswers={selectedAnswers}
+                  onSelectAnswer={(questionId, optionIndex) => setSelectedAnswers({ ...selectedAnswers, [questionId]: optionIndex })}
+                  quizScore={quizScore}
+                  onSubmitQuiz={handleQuizSubmit}
+                  xapiStatements={xapiStatements}
+                  onSimulateXAPI={() => emitXAPIStatement('experienced', `${selectedTraining.title} - ${currentModule?.title}`)}
+                />
+              )}
+            </div>
+          </MotionItem>
         )}
 
-        {activeTab === 'COMPETENCIAS' && <CompetenciesReportTab />}
+        {activeTab === 'COMPETENCIAS' && (
+          <MotionItem>
+            <CompetenciesReportTab />
+          </MotionItem>
+        )}
 
         {viewingCertificate && <CertificateModal certificate={viewingCertificate} onClose={() => setViewingCertificate(null)} />}
       </div>
-    </div>
+    </MotionContainer>
   );
 };
 
