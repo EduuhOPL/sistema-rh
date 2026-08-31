@@ -99,6 +99,24 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Checa se o usuário atual é RH_ADMIN
+CREATE OR REPLACE FUNCTION public.is_admin_rh()
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role = 'RH_ADMIN'
+    );
+$$ LANGUAGE sql SECURITY DEFINER STABLE;
+
+-- Checa se o usuário atual é gestor direto do colaborador alvo
+CREATE OR REPLACE FUNCTION public.is_gestor_of(target_user_id UUID)
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = target_user_id AND gestor_id = auth.uid()
+    );
+$$ LANGUAGE sql SECURITY DEFINER STABLE;
+
 -- ==============================================================================
 -- 3. TABELAS DO SISTEMA
 -- ==============================================================================
@@ -141,6 +159,28 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 3.1b DOCUMENTS (Prontuário Digital)
+CREATE TABLE IF NOT EXISTS public.documents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    doc_type document_type_enum NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    file_url TEXT NOT NULL,
+    status validation_status_enum NOT NULL DEFAULT 'PENDENTE',
+    rejection_reason TEXT,
+    validated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    validated_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_documents_updated_at ON public.documents;
+CREATE TRIGGER trg_documents_updated_at
+    BEFORE UPDATE ON public.documents
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
 -- 3.2 TIME_LOGS & ADJUSTMENTS
 CREATE TABLE IF NOT EXISTS public.time_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -173,6 +213,81 @@ CREATE TABLE IF NOT EXISTS public.time_adjustments (
     review_comment TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3.2b LMS, DESEMPENHO/PDI E CLIMA ORGANIZACIONAL
+CREATE TABLE IF NOT EXISTS public.trainings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT 'Geral',
+    workload_hours INTEGER NOT NULL DEFAULT 4,
+    created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.training_modules (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    training_id UUID NOT NULL REFERENCES public.trainings(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    video_url TEXT,
+    pdf_url TEXT,
+    quiz_json JSONB,
+    order_index INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.user_trainings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    training_id UUID NOT NULL REFERENCES public.trainings(id) ON DELETE CASCADE,
+    progress_percent NUMERIC(5,2) NOT NULL DEFAULT 0.00,
+    score NUMERIC(5,2),
+    status VARCHAR(50) NOT NULL DEFAULT 'IN_PROGRESS',
+    completed_at TIMESTAMPTZ,
+    certificate_code VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(user_id, training_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.evaluations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
+    cycle_name VARCHAR(255) NOT NULL,
+    evaluator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    evaluated_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    evaluation_type VARCHAR(50) NOT NULL DEFAULT 'GESTOR',
+    score_performance NUMERIC(3,2) NOT NULL DEFAULT 3.00,
+    score_potential NUMERIC(3,2) NOT NULL DEFAULT 3.00,
+    comments TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.pdi_goals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT 'Técnica',
+    due_date DATE NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'EM_ANDAMENTO',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.climate_surveys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
+    enps_score INTEGER NOT NULL CHECK (enps_score >= 0 AND enps_score <= 10),
+    mood_type VARCHAR(50) NOT NULL,
+    department VARCHAR(100) DEFAULT 'Geral',
+    feedback_text TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 3.3 RECRUTAMENTO & SELEÇÃO (ATS) E PORTAL DO CANDIDATO
@@ -275,6 +390,18 @@ CREATE TABLE IF NOT EXISTS public.benefits_catalog (
     description TEXT,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.employee_benefits (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    benefit_id UUID NOT NULL REFERENCES public.benefits_catalog(id) ON DELETE CASCADE,
+    status VARCHAR(50) NOT NULL DEFAULT 'ATIVO',
+    monthly_allowance NUMERIC(10,2),
+    opt_in_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(user_id, benefit_id)
 );
 
 -- 3.6 FOLHA DE PAGAMENTO (PAYROLL) & ESOCIAL
@@ -383,6 +510,14 @@ ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.time_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.time_adjustments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trainings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.training_modules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_trainings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.evaluations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pdi_goals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.climate_surveys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employee_benefits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.job_openings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.candidate_applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.career_tracks ENABLE ROW LEVEL SECURITY;
@@ -404,6 +539,23 @@ $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
 CREATE POLICY "companies_policy" ON public.companies FOR SELECT USING (id = public.current_user_company_id());
 CREATE POLICY "profiles_policy" ON public.profiles FOR ALL USING (company_id = public.current_user_company_id());
+
+-- Nota: documents/climate_surveys usam o nome "_tenant_policy" de propósito —
+-- é o mesmo nome criado por supabase/migrations/20260826000001_fix_rls_anonymous_bypass.sql,
+-- que deve rodar logo após este schema.sql (ela substitui esta política pela
+-- versão final, sem duplicar).
+CREATE POLICY "documents_tenant_policy" ON public.documents FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "climate_surveys_tenant_policy" ON public.climate_surveys FOR ALL USING (company_id = public.current_user_company_id());
+
+CREATE POLICY "trainings_policy" ON public.trainings FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "training_modules_policy" ON public.training_modules FOR ALL USING (
+    training_id IN (SELECT id FROM public.trainings WHERE company_id = public.current_user_company_id())
+);
+CREATE POLICY "user_trainings_policy" ON public.user_trainings FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "evaluations_policy" ON public.evaluations FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "pdi_goals_policy" ON public.pdi_goals FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "employee_benefits_policy" ON public.employee_benefits FOR ALL USING (company_id = public.current_user_company_id());
+
 CREATE POLICY "jobs_policy" ON public.job_openings FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "candidates_policy" ON public.candidate_applications FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "payroll_policy" ON public.payroll_runs FOR ALL USING (company_id = public.current_user_company_id());
