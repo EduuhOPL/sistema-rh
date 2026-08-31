@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { queryClient } from '../lib/queryClient';
 
 // ==============================================================================
 // TIPOS E INTERFACES DE AUTENTICAÇÃO E RBAC
@@ -112,6 +113,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Escuta mudanças de autenticação no Supabase
     if (isSupabaseConfigured) {
       const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+        // Limpa o cache do React Query a cada mudança de sessão: sem isso,
+        // resultados de uma sessao anterior (ex: atalho demo sem sessao real,
+        // ou outro usuario/empresa) ficam presos em cache e vazam para a
+        // sessao seguinte.
+        queryClient.clear();
+
         if (session?.user) {
           setUser(session.user);
           await fetchProfile(session.user.id, session.user.email);
@@ -210,6 +217,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         if (selectedDemo) {
+          queryClient.clear();
           setProfile(selectedDemo);
           setUser({ id: selectedDemo.id, email: selectedDemo.email });
           localStorage.setItem('rh_active_profile', JSON.stringify(selectedDemo));
@@ -246,6 +254,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         selectedDemo = MOCK_PROFILES.RH_ADMIN;
       }
 
+      queryClient.clear();
       setProfile(selectedDemo);
       setUser({ id: selectedDemo.id, email: selectedDemo.email });
       localStorage.setItem('rh_active_profile', JSON.stringify(selectedDemo));
@@ -260,6 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Login de demonstração (signInAsDemo) desabilitado em ambiente de produção por segurança.');
       return;
     }
+    queryClient.clear();
     const demoProfile = MOCK_PROFILES[role];
     setProfile(demoProfile);
     setUser({ id: demoProfile.id, email: demoProfile.email });
@@ -272,6 +282,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isSupabaseConfigured) {
       await supabase.auth.signOut();
     }
+    queryClient.clear();
     localStorage.removeItem('rh_active_profile');
     setUser(null);
     setProfile(null);

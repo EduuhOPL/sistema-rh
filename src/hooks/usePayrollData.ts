@@ -80,6 +80,7 @@ export function usePayrollData() {
           .from('profiles')
           .select('*')
           .eq('is_active', true)
+          .eq('is_platform_owner', false)
           .order('full_name', { ascending: true });
 
         if (queryError) {

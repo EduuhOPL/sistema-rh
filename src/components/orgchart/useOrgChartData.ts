@@ -21,7 +21,8 @@ export function useOrgChartData() {
         const { data, error } = await supabase
           .from('profiles')
           .select('id, full_name, cargo, departamento, email, gestor_id')
-          .eq('is_active', true);
+          .eq('is_active', true)
+          .eq('is_platform_owner', false);
 
         if (!error && data) {
           loadedProfiles = data.map((p: any) => ({

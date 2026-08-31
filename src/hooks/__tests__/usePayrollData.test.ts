@@ -35,9 +35,11 @@ describe('usePayrollData Hook', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue({
-            data: mockProfiles,
-            error: null,
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockResolvedValue({
+              data: mockProfiles,
+              error: null,
+            }),
           }),
         }),
       }),
@@ -75,9 +77,11 @@ describe('usePayrollData Hook', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'Erro de conexão com o banco PostgreSQL' },
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockResolvedValue({
+              data: null,
+              error: { message: 'Erro de conexão com o banco PostgreSQL' },
+            }),
           }),
         }),
       }),
@@ -98,23 +102,25 @@ describe('usePayrollData Hook', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          order: vi.fn().mockImplementation(() => {
-            callCount++;
-            return Promise.resolve({
-              data: [
-                {
-                  id: `user-${callCount}`,
-                  full_name: `Colaborador ${callCount}`,
-                  cpf: '000.000.000-00',
-                  cargo: 'Analista',
-                  departamento: 'Geral',
-                  base_salary: 5000,
-                  dependents_count: 0,
-                  is_active: true,
-                },
-              ],
-              error: null,
-            });
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockImplementation(() => {
+              callCount++;
+              return Promise.resolve({
+                data: [
+                  {
+                    id: `user-${callCount}`,
+                    full_name: `Colaborador ${callCount}`,
+                    cpf: '000.000.000-00',
+                    cargo: 'Analista',
+                    departamento: 'Geral',
+                    base_salary: 5000,
+                    dependents_count: 0,
+                    is_active: true,
+                  },
+                ],
+                error: null,
+              });
+            }),
           }),
         }),
       }),

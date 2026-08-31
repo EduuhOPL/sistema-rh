@@ -61,7 +61,10 @@ export function useTimesheetData(profile: UserProfile | null, isManagerOrAdmin: 
 
     if (isSupabaseConfigured) {
       try {
-        let query = supabase.from('profiles').select('id, full_name, cpf, cargo, departamento, gestor_id');
+        let query = supabase
+          .from('profiles')
+          .select('id, full_name, cpf, cargo, departamento, gestor_id')
+          .eq('is_platform_owner', false);
 
         // Se for GESTOR comum, filtra por liderados + ele mesmo
         if (profile.role === 'GESTOR') {

@@ -34,9 +34,11 @@ describe('PayrollScreen Component Integration', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue({
-            data: mockProfiles,
-            error: null,
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockResolvedValue({
+              data: mockProfiles,
+              error: null,
+            }),
           }),
         }),
       }),
@@ -59,9 +61,11 @@ describe('PayrollScreen Component Integration', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'Timeout ao conectar com Supabase' },
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockResolvedValue({
+              data: null,
+              error: { message: 'Timeout ao conectar com Supabase' },
+            }),
           }),
         }),
       }),
@@ -95,9 +99,11 @@ describe('PayrollScreen Component Integration', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue({
-            data: mockProfiles,
-            error: null,
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockResolvedValue({
+              data: mockProfiles,
+              error: null,
+            }),
           }),
         }),
       }),

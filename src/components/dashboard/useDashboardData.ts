@@ -37,15 +37,30 @@ async function fetchDashboardStats(): Promise<DashboardStats> {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const [profilesResult, todayLogsResult] = await Promise.all([
-    supabase.from('profiles').select('id, full_name, cargo, departamento, data_admissao').eq('is_active', true),
-    supabase.from('time_logs').select('user_id').gte('timestamp', startOfDay.toISOString()),
-  ]);
+  // O dono da plataforma (is_platform_owner) nao e um funcionario rastreavel
+  // de nenhuma empresa cliente e nunca deve aparecer em headcount, presenca,
+  // admissoes ou qualquer metrica de RH.
+  const profilesResult = await supabase
+    .from('profiles')
+    .select('id, full_name, cargo, departamento, data_admissao')
+    .eq('is_active', true)
+    .eq('is_platform_owner', false);
 
   if (profilesResult.error) throw profilesResult.error;
-  if (todayLogsResult.error) throw todayLogsResult.error;
 
   const activeProfiles = profilesResult.data ?? [];
+  const employeeIds = activeProfiles.map((p: any) => p.id);
+
+  const todayLogsResult = employeeIds.length
+    ? await supabase
+        .from('time_logs')
+        .select('user_id')
+        .gte('timestamp', startOfDay.toISOString())
+        .in('user_id', employeeIds)
+    : { data: [], error: null };
+
+  if (todayLogsResult.error) throw todayLogsResult.error;
+
   const todayLogs = todayLogsResult.data ?? [];
 
   const distinctUsersToday = new Set(todayLogs.map((log: any) => log.user_id));
