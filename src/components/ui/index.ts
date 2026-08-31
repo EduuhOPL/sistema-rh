@@ -10,3 +10,4 @@ export * from './EmptyState';
 export * from './HoldToConfirm';
 export * from './Skeleton';
 export * from './ToastProvider';
+export * from './motion/MotionWrapper';

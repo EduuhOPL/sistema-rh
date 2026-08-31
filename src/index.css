@@ -15,8 +15,8 @@
 
 /* Custom Scrollbar Universal */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -24,12 +24,22 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C2CBDB;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #A4B0C4;
+  background: #94A3B8;
+}
+
+/* Redução de Movimento Acessível */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Modos Especiais de Acessibilidade (WCAG 2.1) */
@@ -59,17 +69,15 @@ html.text-scale-xlarge {
   font-size: 125%;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Utilitários Visuais de Precisão */
+.hairline-b {
+  border-bottom: 1px solid var(--tw-border-opacity, #E2E8F0);
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.hairline-r {
+  border-right: 1px solid var(--tw-border-opacity, #E2E8F0);
+}
+
+.hairline-all {
+  border: 1px solid var(--tw-border-opacity, #E2E8F0);
 }
