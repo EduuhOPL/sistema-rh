@@ -81,20 +81,26 @@ export const CompanyTab: React.FC<CompanyTabProps> = ({ companyForm, onChange })
           <Layers className="w-4 h-4 text-accent" />
           <span>Filiais e Unidades de Trabalho ({companyForm.filiais.length})</span>
         </h2>
-        <Button variant="outline" size="sm" className="font-semibold text-xs">
+        <Button variant="outline" size="sm" className="font-semibold text-xs" disabled title="Cadastro de filiais ainda não disponível">
           + Nova Filial
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {companyForm.filiais.map((filial) => (
-          <div key={filial.id} className="p-4 bg-app-raised border border-line rounded-xl space-y-2 text-xs">
-            <span className="font-semibold text-ink block">{filial.nome}</span>
-            <span className="text-[11px] font-mono text-ink-muted block tabular-nums">CNPJ: {filial.cnpj}</span>
-            <span className="text-[11px] text-ink-muted block">{filial.cidade}</span>
-          </div>
-        ))}
-      </div>
+      {companyForm.filiais.length === 0 ? (
+        <p className="text-xs text-ink-muted text-center py-6">
+          Suporte a múltiplas filiais ainda não disponível — a empresa opera hoje como uma única unidade.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {companyForm.filiais.map((filial) => (
+            <div key={filial.id} className="p-4 bg-app-raised border border-line rounded-xl space-y-2 text-xs">
+              <span className="font-semibold text-ink block">{filial.nome}</span>
+              <span className="text-[11px] font-mono text-ink-muted block tabular-nums">CNPJ: {filial.cnpj}</span>
+              <span className="text-[11px] text-ink-muted block">{filial.cidade}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   </div>
 );

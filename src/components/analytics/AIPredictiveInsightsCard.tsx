@@ -5,38 +5,18 @@ import { ShieldCheck, Scale, ArrowRight } from 'lucide-react';
 import { BusinessRuleAlertEngine, EmployeeRiskProfile } from '../../services/businessRuleAlertEngine';
 
 export const AIPredictiveInsightsCard: React.FC = () => {
-  const sampleEmployees: EmployeeRiskProfile[] = [
-    {
-      id: 'emp-01',
-      nome: 'Eduardo Souza',
-      departamento: 'Tecnologia da Informação',
-      cargo: 'Engenheiro de Software',
-      horasExtrasUltimoMes: 34,
-      mesesSemPromocaoOuReajuste: 12,
-      notaAvaliacaoPerformance: 4.8,
-      diasParaVencerPeriodoConcessivoFerias: 180,
-      totalAtrasosNoMes: 0,
-      totalAtestadosNoMes: 0,
-      salarioAtual: 9500,
-      mediaSalarialCargo: 9500,
-    },
-    {
-      id: 'emp-02',
-      nome: 'Mariana Oliveira',
-      departamento: 'Recursos Humanos',
-      cargo: 'Analista de DP',
-      horasExtrasUltimoMes: 18,
-      mesesSemPromocaoOuReajuste: 30,
-      notaAvaliacaoPerformance: 2.8,
-      diasParaVencerPeriodoConcessivoFerias: 22,
-      totalAtrasosNoMes: 1,
-      totalAtestadosNoMes: 0,
-      salarioAtual: 5200,
-      mediaSalarialCargo: 5400,
-    },
-  ];
+  // O motor de regras precisa de horas extras do mês, meses sem reajuste,
+  // nota de avaliação, dias para vencer o período concessivo de férias etc.
+  // por colaborador — hoje só profiles.base_salary/cargo/departamento tem
+  // fonte real no banco; os demais campos exigiriam agregações de
+  // time_logs/evaluations/time_adjustments e um controle de período
+  // concessivo de férias que ainda não existe. Alimentar o motor com zeros
+  // fabricados geraria alertas "auditáveis" incorretos, então por enquanto
+  // ele roda sobre uma lista vazia (0 alertas reais) até essa base de dados
+  // por colaborador ser construída.
+  const employeeRiskProfiles: EmployeeRiskProfile[] = [];
 
-  const alerts = BusinessRuleAlertEngine.evaluateCompanyHeadcount(sampleEmployees);
+  const alerts = BusinessRuleAlertEngine.evaluateCompanyHeadcount(employeeRiskProfiles);
 
   return (
     <Card
@@ -81,6 +61,12 @@ export const AIPredictiveInsightsCard: React.FC = () => {
 
         {/* Lista de Alertas por Regra */}
         <div className="space-y-3">
+          {alerts.length === 0 && (
+            <div className="p-4 bg-app-surface border border-dashed border-line rounded-xl text-xs text-ink-muted text-center">
+              Nenhum alerta no momento — este motor passa a analisar automaticamente assim que houver histórico de
+              horas extras, avaliações e ajustes de ponto suficiente para os colaboradores da empresa.
+            </div>
+          )}
           {alerts.map((alert) => (
             <div
               key={alert.id}

@@ -5,9 +5,10 @@ import { AlertTriangle, RotateCcw, Save } from 'lucide-react';
 interface UnsavedChangesBarProps {
   onDiscard: () => void;
   onSave: () => void;
+  isSaving?: boolean;
 }
 
-export const UnsavedChangesBar: React.FC<UnsavedChangesBarProps> = ({ onDiscard, onSave }) => (
+export const UnsavedChangesBar: React.FC<UnsavedChangesBarProps> = ({ onDiscard, onSave, isSaving = false }) => (
   <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-nav-bg text-nav-text px-6 py-3 rounded-2xl shadow-xl border border-nav-line flex items-center gap-6 animate-fadeIn">
     <div className="flex items-center gap-2.5 text-xs font-medium">
       <AlertTriangle className="w-4 h-4 text-warn flex-shrink-0" />
@@ -20,8 +21,8 @@ export const UnsavedChangesBar: React.FC<UnsavedChangesBarProps> = ({ onDiscard,
         Descartar
       </Button>
 
-      <Button variant="success" size="sm" onClick={onSave} leftIcon={<Save className="w-3.5 h-3.5" />}>
-        Salvar Alterações
+      <Button variant="success" size="sm" onClick={onSave} disabled={isSaving} leftIcon={<Save className="w-3.5 h-3.5" />}>
+        {isSaving ? 'Salvando...' : 'Salvar Alterações'}
       </Button>
     </div>
   </div>

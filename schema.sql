@@ -539,6 +539,9 @@ RETURNS UUID AS $$
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
 CREATE POLICY "companies_policy" ON public.companies FOR SELECT USING (id = public.current_user_company_id());
+CREATE POLICY "companies_update_policy" ON public.companies FOR UPDATE
+    USING (id = public.current_user_company_id() AND public.is_admin_rh())
+    WITH CHECK (id = public.current_user_company_id() AND public.is_admin_rh());
 CREATE POLICY "profiles_policy" ON public.profiles FOR ALL USING (company_id = public.current_user_company_id());
 
 -- Nota: documents/climate_surveys usam o nome "_tenant_policy" de propósito —

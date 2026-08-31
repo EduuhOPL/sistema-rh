@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
+import { useApprovals } from '../hooks/useApprovals';
+import { useDashboardData } from './dashboard/useDashboardData';
+import { ADJUSTMENT_TYPE_LABELS } from './approvals/constants';
 import { AIPredictiveInsightsCard } from './analytics/AIPredictiveInsightsCard';
 import { Card, Button, Badge, PageHeader, StatTile, SkeletonStatTile, MotionContainer, MotionItem, MotionCard } from './ui';
 import { AnimatePresence, m } from 'motion/react';
@@ -43,7 +46,9 @@ export const ExecutiveHomeDashboard: React.FC = () => {
   const { profile } = useAuth();
   const { dashboardWidgets } = useUIStore();
 
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const { stats, loading: statsLoading } = useDashboardData();
+  const { adjustments, updateStatus } = useApprovals();
+
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>('MES');
   const [selectedMood, setSelectedMood] = useState<MoodType | null>('GOOD');
   const [moodSubmitted, setMoodSubmitted] = useState<boolean>(false);
@@ -55,10 +60,12 @@ export const ExecutiveHomeDashboard: React.FC = () => {
     return found ? found.enabled : true;
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 200);
-    return () => clearTimeout(timer);
-  }, []);
+  const pendingAdjustments = adjustments.filter((a) => a.status === 'PENDING');
+  const topPendingAdjustments = pendingAdjustments.slice(0, 3);
+
+  const presencePercent = stats.headcountActive > 0 ? Math.round((stats.presentToday / stats.headcountActive) * 1000) / 10 : 0;
+
+  const maxDeptCount = Math.max(1, ...stats.departmentBreakdown.map((d) => d.count));
 
   const getFormattedDate = () => {
     const date = new Date();
@@ -84,64 +91,21 @@ export const ExecutiveHomeDashboard: React.FC = () => {
     setMoodSubmitted(true);
   };
 
-  const handleQuickApprove = (id: string) => {
+  const handleQuickApprove = async (id: string) => {
     setApprovedPendingIds((prev) => [...prev, id]);
+    const ok = await updateStatus(id, 'APPROVED', profile?.id);
+    if (!ok) {
+      setApprovedPendingIds((prev) => prev.filter((p) => p !== id));
+      useUIStore.getState().addNotification({
+        type: 'error',
+        title: 'Não foi possível aprovar',
+        message: 'Tente novamente pela Central de Aprovações.',
+      });
+    }
   };
 
-  const PENDING_REQUESTS = [
-    {
-      id: 'req-01',
-      user: 'Beatriz Lima',
-      role: 'UX Designer',
-      detail: 'Atestado de 1 dia (CID10 J11)',
-      avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=250',
-    },
-    {
-      id: 'req-02',
-      user: 'Lucas Mendes',
-      role: 'Analista Financeiro',
-      detail: 'Esquecimento de marcação na saída (18:00)',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250',
-    },
-    {
-      id: 'req-03',
-      user: 'Eduardo Souza',
-      role: 'Dev Fullstack',
-      detail: 'Solicitação de folga compensatória',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
-    },
-  ];
-
-  const TEAM_EVENTS = [
-    {
-      name: 'Ana Carolina Dias',
-      role: 'UX Designer',
-      desc: 'Onboarding 75% concluído',
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=250',
-      badgeVariant: 'success' as const,
-    },
-    {
-      name: 'Carlos Eduardo Silva',
-      role: 'Gerente de TI',
-      desc: 'Aniversário Amanhã (14/Ago)',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250',
-      badgeVariant: 'info' as const,
-    },
-    {
-      name: 'Gabriel Torres',
-      role: 'Dev Fullstack',
-      desc: 'Admissão em andamento',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250',
-      badgeVariant: 'warning' as const,
-    },
-  ];
-
-  const OVERTIME_DATA = [
-    { dept: 'Tecnologia & TI', hours: 42, absences: 3, percentOvertime: 85 },
-    { dept: 'Vendas & Comercial', hours: 28, absences: 8, percentOvertime: 65 },
-    { dept: 'Operações & Logística', hours: 56, absences: 12, percentOvertime: 90 },
-    { dept: 'Recursos Humanos', hours: 14, absences: 1, percentOvertime: 30 },
-  ];
+  const formatAdmissionDate = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 
   return (
     <MotionContainer className="space-y-6 font-sans text-ink pb-12">
@@ -200,7 +164,7 @@ export const ExecutiveHomeDashboard: React.FC = () => {
         {isWidgetEnabled('kpi_metrics') && (
           <MotionItem>
             <AnimatePresence mode="wait">
-              {isLoading ? (
+              {statsLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <SkeletonStatTile />
                   <SkeletonStatTile />
@@ -212,40 +176,37 @@ export const ExecutiveHomeDashboard: React.FC = () => {
                   <MotionCard isInteractive>
                     <StatTile
                       label="Headcount Ativo"
-                      value="151"
-                      subtext="142 Presenciais/Híbridos • 9 Remotos"
+                      value={String(stats.headcountActive)}
+                      subtext={stats.headcountActive === 0 ? 'Nenhum colaborador cadastrado ainda' : `${stats.departmentBreakdown.length} departamentos`}
                       icon={<Users className="w-4 h-4" />}
                       status="neutral"
-                      trend={{ value: '3.2%', isPositive: true }}
                     />
                   </MotionCard>
                   <MotionCard isInteractive>
                     <StatTile
                       label="Presença Hoje"
-                      value="98.7%"
-                      subtext="149 colaboradores registraram jornada"
+                      value={`${presencePercent}%`}
+                      subtext={`${stats.presentToday} de ${stats.headcountActive} colaboradores registraram jornada`}
                       icon={<CheckCircle2 className="w-4 h-4" />}
-                      status="ok"
-                      trend={{ value: '0.4%', isPositive: true }}
+                      status={presencePercent >= 90 ? 'ok' : presencePercent > 0 ? 'warn' : 'neutral'}
                     />
                   </MotionCard>
                   <MotionCard isInteractive>
                     <StatTile
-                      label="Banco de Horas Líquido"
-                      value="+142h"
-                      subtext="8 colaboradores acima do limite CLT"
+                      label="Batidas Registradas Hoje"
+                      value={String(stats.punchesToday)}
+                      subtext="Entradas, pausas e saídas do dia"
                       icon={<Clock className="w-4 h-4" />}
-                      status="warn"
-                      trend={{ value: '12h', isPositive: false }}
+                      status="neutral"
                     />
                   </MotionCard>
                   <MotionCard isInteractive>
                     <StatTile
                       label="Aprovações Pendentes"
-                      value="7"
+                      value={String(pendingAdjustments.length)}
                       subtext="Atestados médicos e ajustes pendentes"
                       icon={<AlertTriangle className="w-4 h-4" />}
-                      status="crit"
+                      status={pendingAdjustments.length > 0 ? 'crit' : 'ok'}
                     />
                   </MotionCard>
                 </div>
@@ -318,7 +279,7 @@ export const ExecutiveHomeDashboard: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-xs uppercase tracking-wider text-ink-muted">Aprovações Rápidas da Equipe</span>
                       <Badge variant="warning" size="sm">
-                        {PENDING_REQUESTS.filter((r) => !approvedPendingIds.includes(r.id)).length} Pendentes
+                        {pendingAdjustments.filter((r) => !approvedPendingIds.includes(r.id)).length} Pendentes
                       </Badge>
                     </div>
                     <Button
@@ -332,63 +293,67 @@ export const ExecutiveHomeDashboard: React.FC = () => {
                   </div>
                 }
               >
-                <div className="space-y-2.5">
-                  {PENDING_REQUESTS.map((req) => {
-                    const isApproved = approvedPendingIds.includes(req.id);
-                    return (
-                      <div
-                        key={req.id}
-                        className={`p-3 rounded border transition-all flex items-center justify-between gap-3 ${
-                          isApproved
-                            ? 'bg-ok-soft/30 border-ok/30 opacity-70'
-                            : 'bg-app-surface border-line hover:border-line-strong shadow-xs'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={req.avatar}
-                            alt={req.user}
-                            className="w-9 h-9 rounded-full object-cover border border-line flex-shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-ink truncate">{req.user}</span>
-                              <span className="text-[10px] text-ink-faint hidden sm:inline font-mono">
-                                • {req.role}
-                              </span>
+                {topPendingAdjustments.length === 0 ? (
+                  <p className="text-xs text-ink-muted text-center py-6">Nenhuma aprovação pendente no momento.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {topPendingAdjustments.map((req) => {
+                      const isApproved = approvedPendingIds.includes(req.id);
+                      return (
+                        <div
+                          key={req.id}
+                          className={`p-3 rounded border transition-all flex items-center justify-between gap-3 ${
+                            isApproved
+                              ? 'bg-ok-soft/30 border-ok/30 opacity-70'
+                              : 'bg-app-surface border-line hover:border-line-strong shadow-xs'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-sm flex-shrink-0">
+                              {req.userName?.charAt(0) || '?'}
                             </div>
-                            <p className="text-[11px] text-ink-muted truncate mt-0.5">{req.detail}</p>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-ink truncate">{req.userName}</span>
+                                <span className="text-[10px] text-ink-faint hidden sm:inline font-mono">
+                                  • {req.userRole}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-ink-muted truncate mt-0.5">
+                                {ADJUSTMENT_TYPE_LABELS[req.adjustment_type]} — {req.justificativa}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            {isApproved ? (
+                              <Badge variant="success" size="sm">
+                                Aprovado
+                              </Badge>
+                            ) : (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => navigate('/aprovacoes')}
+                                >
+                                  Detalhes
+                                </Button>
+                                <Button
+                                  variant="success"
+                                  size="sm"
+                                  onClick={() => handleQuickApprove(req.id)}
+                                >
+                                  Aprovar
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          {isApproved ? (
-                            <Badge variant="success" size="sm">
-                              Aprovado
-                            </Badge>
-                          ) : (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => navigate('/aprovacoes')}
-                              >
-                                Detalhes
-                              </Button>
-                              <Button
-                                variant="success"
-                                size="sm"
-                                onClick={() => handleQuickApprove(req.id)}
-                              >
-                                Aprovar
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </Card>
             )}
 
@@ -406,78 +371,78 @@ export const ExecutiveHomeDashboard: React.FC = () => {
               </div>
             )}
 
-            {/* DESTAQUES DA EQUIPE */}
+            {/* ADMISSÕES RECENTES */}
             {isWidgetEnabled('birthdays_announcements') && (
               <Card
                 className="lg:col-span-1 border-line shadow-xs"
                 header={
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs uppercase tracking-wider text-ink-muted">Destaques da Semana</span>
+                    <span className="font-bold text-xs uppercase tracking-wider text-ink-muted">Admissões Recentes</span>
                     <Calendar className="w-4 h-4 text-ink-muted" />
                   </div>
                 }
               >
-                <div className="space-y-2.5">
-                  {TEAM_EVENTS.map((evt, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-3 p-2.5 rounded bg-app-surface border border-line shadow-xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <img
-                          src={evt.avatar}
-                          alt={evt.name}
-                          className="w-8 h-8 rounded-full object-cover border border-line flex-shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <span className="text-xs font-bold text-ink block truncate">{evt.name}</span>
-                          <span className="text-[11px] text-ink-muted block truncate">{evt.desc}</span>
+                {stats.recentHires.length === 0 ? (
+                  <p className="text-xs text-ink-muted text-center py-6">Nenhum colaborador cadastrado ainda.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {stats.recentHires.map((hire) => (
+                      <div key={hire.id} className="flex items-center justify-between gap-3 p-2.5 rounded bg-app-surface border border-line shadow-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                            {hire.fullName?.charAt(0) || '?'}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-ink block truncate">{hire.fullName}</span>
+                            <span className="text-[11px] text-ink-muted block truncate">{hire.cargo}</span>
+                          </div>
                         </div>
+                        <Badge variant="info" size="sm">
+                          {formatAdmissionDate(hire.dataAdmissao)}
+                        </Badge>
                       </div>
-                      <Badge variant={evt.badgeVariant} size="sm">
-                        {evt.role.split(' ')[0]}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </Card>
             )}
 
           </div>
         </MotionItem>
 
-        {/* 5. DISTRIBUIÇÃO DE HORAS EXTRAS POR DEPARTAMENTO */}
+        {/* 5. HEADCOUNT POR DEPARTAMENTO */}
         <MotionItem>
           <Card
             className="border-line shadow-xs"
             header={
               <div className="flex items-center justify-between">
-                <span className="font-bold text-xs uppercase tracking-wider text-ink-muted">Distribuição de Horas Extras & Absenteísmo</span>
-                <span className="text-[11px] font-mono text-ink-muted">Mês Vigente</span>
+                <span className="font-bold text-xs uppercase tracking-wider text-ink-muted">Colaboradores por Departamento</span>
+                <span className="text-[11px] font-mono text-ink-muted">Ativos</span>
               </div>
             }
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {OVERTIME_DATA.map((item, idx) => (
-                <div key={idx} className="p-3.5 rounded bg-app-surface border border-line shadow-xs space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-ink">{item.dept}</span>
-                    <span className="text-xs font-mono font-bold text-accent tabular-nums">+{item.hours}h</span>
+            {stats.departmentBreakdown.length === 0 ? (
+              <p className="text-xs text-ink-muted text-center py-6">Nenhum departamento com colaboradores ativos ainda.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {stats.departmentBreakdown.map((item) => (
+                  <div key={item.dept} className="p-3.5 rounded bg-app-surface border border-line shadow-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-ink truncate">{item.dept}</span>
+                      <span className="text-xs font-mono font-bold text-accent tabular-nums">{item.count}</span>
+                    </div>
+                    <div className="w-full bg-app-sunk h-1.5 rounded-full overflow-hidden">
+                      <m.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(item.count / maxDeptCount) * 100}%` }}
+                        transition={{ duration: 0.6, ease: 'easeOut' }}
+                        className="h-full rounded-full bg-accent"
+                      />
+                    </div>
                   </div>
-                  <div className="w-full bg-app-sunk h-1.5 rounded-full overflow-hidden">
-                    <m.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${item.percentOvertime}%` }}
-                      transition={{ duration: 0.6, ease: 'easeOut' }}
-                      className={`h-full rounded-full ${
-                        item.percentOvertime > 80 ? 'bg-warn' : 'bg-accent'
-                      }`}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                    <span>Faltas / Atestados:</span>
-                    <span className="font-mono font-semibold tabular-nums">{item.absences} ocorrências</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </Card>
         </MotionItem>
 
