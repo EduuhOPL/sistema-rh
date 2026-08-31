@@ -50,18 +50,16 @@ async function fetchTrainings(): Promise<Training[]> {
     try {
       const { data, error } = await supabase.from('trainings').select('*');
       if (error) throw error;
-      if (data && data.length > 0) {
-        return data.map((t: any) => ({
-          id: t.id,
-          title: t.title,
-          description: t.description,
-          category: t.category,
-          workload_hours: t.workload_hours,
-          modulesCount: 4,
-          progressPercent: 0,
-          isCompleted: false,
-        }));
-      }
+      return (data ?? []).map((t: any) => ({
+        id: t.id,
+        title: t.title,
+        description: t.description,
+        category: t.category,
+        workload_hours: t.workload_hours,
+        modulesCount: 4,
+        progressPercent: 0,
+        isCompleted: false,
+      }));
     } catch (e) {
       console.warn('Fallback MOCK para LMS:', e);
     }

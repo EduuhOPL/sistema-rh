@@ -40,18 +40,16 @@ async function fetchGoals(): Promise<PdiGoal[]> {
     try {
       const { data, error } = await supabase.from('pdi_goals').select('*');
       if (error) throw error;
-      if (data && data.length > 0) {
-        return data.map((g: any) => ({
-          id: g.id,
-          user_id: g.user_id,
-          title: g.title,
-          description: g.description,
-          category: g.category,
-          due_date: g.due_date,
-          status: g.status,
-          created_at: g.created_at,
-        }));
-      }
+      return (data ?? []).map((g: any) => ({
+        id: g.id,
+        user_id: g.user_id,
+        title: g.title,
+        description: g.description,
+        category: g.category,
+        due_date: g.due_date,
+        status: g.status,
+        created_at: g.created_at,
+      }));
     } catch (e) {
       console.warn('Fallback MOCK para PDI:', e);
     }

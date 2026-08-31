@@ -60,7 +60,11 @@ describe('Serviço de Rate Limiting (RateLimiter)', () => {
   });
 
   it('deve suportar validação assíncrona com fallback integrado', async () => {
-    const ip = '192.168.1.99';
+    // Identificador único por execução: checkAndConsumeAsync chama o RPC real
+    // do Supabase quando configurado, e um IP fixo acumularia estado entre
+    // rodadas de teste no banco remoto (RateLimiter.clearAll() só limpa o
+    // estado local em memória, não a tabela security_rate_limits).
+    const ip = `192.168.1.99-${Date.now()}-${Math.random()}`;
     const asyncResult = await RateLimiter.checkAndConsumeAsync(ip, 'LOGIN');
     expect(asyncResult.allowed).toBe(true);
     expect(asyncResult.remaining).toBe(4);

@@ -48,16 +48,14 @@ async function fetchSurveys(): Promise<ClimateSurveyResponse[]> {
         .select('*')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      if (data && data.length > 0) {
-        return data.map((d: any) => ({
-          id: d.id,
-          enps_score: d.enps_score,
-          mood_type: d.mood_type,
-          department: d.department || 'Geral',
-          feedback_text: d.feedback_text,
-          created_at: d.created_at,
-        }));
-      }
+      return (data ?? []).map((d: any) => ({
+        id: d.id,
+        enps_score: d.enps_score,
+        mood_type: d.mood_type,
+        department: d.department || 'Geral',
+        feedback_text: d.feedback_text,
+        created_at: d.created_at,
+      }));
     } catch (e) {
       console.warn('Fallback MOCK para Clima:', e);
     }

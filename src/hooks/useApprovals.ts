@@ -55,26 +55,24 @@ async function fetchAdjustments(): Promise<TimeAdjustment[]> {
 
       if (err) throw err;
 
-      if (data && data.length > 0) {
-        return data.map((item: any) => ({
-          id: item.id,
-          user_id: item.user_id,
-          userName: item.profiles?.full_name || 'Colaborador',
-          userRole: item.profiles?.cargo || 'Colaborador',
-          userDepartamento: item.profiles?.departamento || 'Geral',
-          time_log_id: item.time_log_id,
-          adjustment_type: item.adjustment_type,
-          status: item.status,
-          target_date: item.target_date,
-          target_time: item.target_time,
-          justificativa: item.justificativa,
-          comprovante_url: item.comprovante_url,
-          reviewed_by: item.reviewed_by,
-          reviewed_at: item.reviewed_at,
-          review_comment: item.review_comment,
-          created_at: item.created_at,
-        }));
-      }
+      return (data ?? []).map((item: any) => ({
+        id: item.id,
+        user_id: item.user_id,
+        userName: item.profiles?.full_name || 'Colaborador',
+        userRole: item.profiles?.cargo || 'Colaborador',
+        userDepartamento: item.profiles?.departamento || 'Geral',
+        time_log_id: item.time_log_id,
+        adjustment_type: item.adjustment_type,
+        status: item.status,
+        target_date: item.target_date,
+        target_time: item.target_time,
+        justificativa: item.justificativa,
+        comprovante_url: item.comprovante_url,
+        reviewed_by: item.reviewed_by,
+        reviewed_at: item.reviewed_at,
+        review_comment: item.review_comment,
+        created_at: item.created_at,
+      }));
     } catch (err: any) {
       console.warn('Fallback MOCK para aprovações:', err.message);
       return MOCK_ADJUSTMENTS;

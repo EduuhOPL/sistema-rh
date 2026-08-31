@@ -86,39 +86,37 @@ export function usePayrollData() {
           throw queryError;
         }
 
-        if (data && data.length > 0) {
-          const mappedEmployees: PayrollCalculationInput[] = data.map((p: any) => {
-            const rawSalary = Number(p.base_salary);
-            const baseSalary =
-              !isNaN(rawSalary) && rawSalary > 0
-                ? rawSalary
-                : DEFAULT_SALARIES_BY_ROLE_OR_ID[p.id] || getSalaryEstimateByCargoAndRole(p.cargo, p.role);
+        const mappedEmployees: PayrollCalculationInput[] = (data ?? []).map((p: any) => {
+          const rawSalary = Number(p.base_salary);
+          const baseSalary =
+            !isNaN(rawSalary) && rawSalary > 0
+              ? rawSalary
+              : DEFAULT_SALARIES_BY_ROLE_OR_ID[p.id] || getSalaryEstimateByCargoAndRole(p.cargo, p.role);
 
-            const rawDependents = Number(p.dependents_count);
-            const dependentsCount = !isNaN(rawDependents) && rawDependents >= 0 ? rawDependents : 0;
+          const rawDependents = Number(p.dependents_count);
+          const dependentsCount = !isNaN(rawDependents) && rawDependents >= 0 ? rawDependents : 0;
 
-            return {
-              userId: p.id,
-              employeeName: p.full_name || 'Colaborador',
-              cpf: p.cpf || '000.000.000-00',
-              cargo: p.cargo || 'Colaborador',
-              departamento: p.departamento || 'Geral',
-              baseSalary,
-              dependentsCount,
-              overtimeHours50: 0,
-              overtimeHours100: 0,
-              nightShiftHours: 0,
-              unjustifiedAbsencesDays: 0,
-              customBonus: 0,
-              medicalDeduction: 0,
-              transportVoucherOptIn: false,
-            };
-          });
+          return {
+            userId: p.id,
+            employeeName: p.full_name || 'Colaborador',
+            cpf: p.cpf || '000.000.000-00',
+            cargo: p.cargo || 'Colaborador',
+            departamento: p.departamento || 'Geral',
+            baseSalary,
+            dependentsCount,
+            overtimeHours50: 0,
+            overtimeHours100: 0,
+            nightShiftHours: 0,
+            unjustifiedAbsencesDays: 0,
+            customBonus: 0,
+            medicalDeduction: 0,
+            transportVoucherOptIn: false,
+          };
+        });
 
-          setEmployees(mappedEmployees);
-          setLoading(false);
-          return;
-        }
+        setEmployees(mappedEmployees);
+        setLoading(false);
+        return;
       } catch (err: any) {
         console.warn('Aviso ao sincronizar colaboradores para a folha (usando fallback seguro):', err);
         setError(err?.message || 'Falha ao sincronizar colaboradores com o Supabase.');

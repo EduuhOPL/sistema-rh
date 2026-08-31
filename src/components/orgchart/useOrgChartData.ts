@@ -23,7 +23,7 @@ export function useOrgChartData() {
           .select('id, full_name, cargo, departamento, email, gestor_id')
           .eq('is_active', true);
 
-        if (!error && data && data.length > 0) {
+        if (!error && data) {
           loadedProfiles = data.map((p: any) => ({
             id: p.id,
             fullName: p.full_name,
