@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -9,80 +8,31 @@ import {
   Utensils,
   Bus,
   Smile,
-  ShieldCheck,
   Dumbbell,
-  DollarSign,
   Download,
   Plus,
   CheckCircle2,
   Users,
-  Building2
 } from 'lucide-react';
-import { BenefitItem, BenefitCategory } from '../types/rh';
+import { BenefitCategory } from '../types/rh';
+import { useBenefitsData } from './benefits/useBenefitsData';
+
+const EMPTY_FORM = {
+  name: '',
+  category: 'ALIMENTACAO_REFEICAO' as BenefitCategory,
+  provider_name: '',
+  cost_company: '',
+  cost_employee: '',
+  employee_discount_percentage: '',
+  description: '',
+};
 
 export const BenefitsManagementScreen: React.FC = () => {
-  const { profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<'CATALOGO' | 'CUSTOS'>('CATALOGO');
+  const { benefits, loading, createBenefit } = useBenefitsData();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const [benefits, setBenefits] = useState<BenefitItem[]>([
-    {
-      id: 'ben-1',
-      name: 'Vale Refeição & Alimentação',
-      category: 'ALIMENTACAO_REFEICAO',
-      provider_name: 'Ticket Refeição Flex',
-      cost_company: 850.00,
-      cost_employee: 0.00,
-      description: 'Cartão bandeirado com flexibilidade entre supermercado e restaurantes.',
-      is_active: true,
-      enrolled_count: 54,
-    },
-    {
-      id: 'ben-2',
-      name: 'Plano de Saúde Nacional Premium',
-      category: 'SAUDE',
-      provider_name: 'Bradesco Saúde Top Nacional',
-      cost_company: 620.00,
-      cost_employee: 130.00,
-      description: 'Cobertura completa ambulatorial + hospitalar com quarto privativo.',
-      is_active: true,
-      enrolled_count: 48,
-    },
-    {
-      id: 'ben-3',
-      name: 'Plano Odontológico Completo',
-      category: 'ODONTOLOGICO',
-      provider_name: 'OdontoPrev Master',
-      cost_company: 45.00,
-      cost_employee: 0.00,
-      description: 'Prevenção, clínica geral, endodontia e ortodontia sem carência.',
-      is_active: true,
-      enrolled_count: 42,
-    },
-    {
-      id: 'ben-4',
-      name: 'Vale Transporte Urbano',
-      category: 'TRANSPORTE',
-      provider_name: 'SPTrans / EMTU',
-      cost_company: 280.00,
-      cost_employee: 0.00,
-      employee_discount_percentage: 6,
-      description: 'Desconto legal de até 6% do salário base ou valor total consumido.',
-      is_active: true,
-      enrolled_count: 22,
-    },
-    {
-      id: 'ben-5',
-      name: 'Gympass / TotalPass (Academia)',
-      category: 'BEM_ESTAR',
-      provider_name: 'Wellhub (Gympass)',
-      cost_company: 50.00,
-      cost_employee: 29.90,
-      description: 'Acesso a milhares de academias e estúdios em todo o Brasil.',
-      is_active: true,
-      enrolled_count: 36,
-    },
-  ]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [isSaving, setIsSaving] = useState(false);
 
   const totalCostCompany = benefits.reduce((acc, b) => acc + (b.cost_company * (b.enrolled_count || 0)), 0);
   const totalCostEmployee = benefits.reduce((acc, b) => acc + (b.cost_employee * (b.enrolled_count || 0)), 0);
@@ -101,6 +51,29 @@ export const BenefitsManagementScreen: React.FC = () => {
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const handleCreateBenefit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      await createBenefit({
+        name: form.name,
+        category: form.category,
+        provider_name: form.provider_name,
+        cost_company: Number(form.cost_company) || 0,
+        cost_employee: Number(form.cost_employee) || 0,
+        employee_discount_percentage: form.employee_discount_percentage ? Number(form.employee_discount_percentage) : undefined,
+        description: form.description || undefined,
+      });
+      setIsModalOpen(false);
+      setForm(EMPTY_FORM);
+      showToast(`Benefício ${form.name} cadastrado com sucesso!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Não foi possível cadastrar o benefício.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -123,6 +96,10 @@ export const BenefitsManagementScreen: React.FC = () => {
           <Button size="sm" variant="outline" onClick={() => showToast('Arquivo de conciliação para operadoras gerado!')}>
             <Download className="w-4 h-4 mr-1.5" />
             Exportar Pedido às Operadoras
+          </Button>
+          <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
+            <Plus className="w-4 h-4 mr-1.5" />
+            Novo Benefício
           </Button>
         </div>
       </div>
@@ -156,48 +133,141 @@ export const BenefitsManagementScreen: React.FC = () => {
         </Card>
       </div>
 
+      {loading && <p className="text-xs text-slate-500 text-center py-8">Carregando...</p>}
+
+      {!loading && benefits.length === 0 && (
+        <div className="p-8 bg-white border border-dashed border-slate-200 rounded-xl text-center">
+          <p className="text-sm font-bold text-slate-800">Nenhum benefício cadastrado ainda.</p>
+        </div>
+      )}
+
       {/* Grade de Benefícios */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {benefits.map((b) => (
-          <Card key={b.id} className="p-5 bg-white border-slate-200 space-y-4 hover:shadow-md transition-shadow">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2">
-                <span className="p-2 bg-slate-50 rounded border border-slate-100">
-                  {getCategoryIcon(b.category)}
-                </span>
+      {!loading && benefits.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {benefits.map((b) => (
+            <Card key={b.id} className="p-5 bg-white border-slate-200 space-y-4 hover:shadow-md transition-shadow">
+              <div className="flex justify-between items-start">
+                <div className="flex items-center gap-2">
+                  <span className="p-2 bg-slate-50 rounded border border-slate-100">
+                    {getCategoryIcon(b.category)}
+                  </span>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">{b.name}</h3>
+                    <p className="text-xs text-slate-500 font-medium">{b.provider_name}</p>
+                  </div>
+                </div>
+                <Badge variant={b.is_active ? 'success' : 'outline'}>{b.is_active ? 'Ativo' : 'Inativo'}</Badge>
+              </div>
+
+              <p className="text-xs text-slate-600 line-clamp-2">{b.description}</p>
+
+              <div className="bg-slate-50 p-3 rounded border border-slate-100 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-900">{b.name}</h3>
-                  <p className="text-xs text-slate-500 font-medium">{b.provider_name}</p>
+                  <span className="text-[10px] text-slate-400 block">Custo Empresa</span>
+                  <strong className="font-mono text-slate-800">R$ {b.cost_company.toFixed(2)}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block">Co-participação</span>
+                  <strong className="font-mono text-amber-600">R$ {b.cost_employee.toFixed(2)}</strong>
                 </div>
               </div>
-              <Badge variant="success">Ativo</Badge>
-            </div>
 
-            <p className="text-xs text-slate-600 line-clamp-2">{b.description}</p>
-
-            <div className="bg-slate-50 p-3 rounded border border-slate-100 grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <span className="text-[10px] text-slate-400 block">Custo Empresa</span>
-                <strong className="font-mono text-slate-800">R$ {b.cost_company.toFixed(2)}</strong>
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span className="flex items-center gap-1">
+                  <Users className="w-3.5 h-3.5 text-slate-400" />
+                  {b.enrolled_count} colaboradores
+                </span>
               </div>
-              <div>
-                <span className="text-[10px] text-slate-400 block">Co-participação</span>
-                <strong className="font-mono text-amber-600">R$ {b.cost_employee.toFixed(2)}</strong>
-              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 w-full max-w-lg rounded-lg p-6 shadow-lg space-y-4 text-slate-800 max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-800">Novo Benefício</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-800">✕</button>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span className="flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-slate-400" />
-                {b.enrolled_count} colaboradores
-              </span>
-              <Button size="sm" variant="outline" onClick={() => showToast(`Benefício ${b.name} editado.`)}>
-                Editar
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </div>
+            <form onSubmit={handleCreateBenefit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Nome do Benefício *</label>
+                <input
+                  type="text" required value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Categoria</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value as BenefitCategory })}
+                    className="w-full bg-white border border-slate-200 rounded px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-accent"
+                  >
+                    <option value="ALIMENTACAO_REFEICAO">Alimentação/Refeição</option>
+                    <option value="SAUDE">Saúde</option>
+                    <option value="ODONTOLOGICO">Odontológico</option>
+                    <option value="TRANSPORTE">Transporte</option>
+                    <option value="BEM_ESTAR">Bem-estar</option>
+                    <option value="SEGURO_VIDA">Seguro de Vida</option>
+                    <option value="OUTROS">Outros</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Operadora/Fornecedor *</label>
+                  <input
+                    type="text" required value={form.provider_name}
+                    onChange={(e) => setForm({ ...form, provider_name: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Custo Empresa (R$)</label>
+                  <input
+                    type="number" step="0.01" value={form.cost_company}
+                    onChange={(e) => setForm({ ...form, cost_company: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Co-participação (R$)</label>
+                  <input
+                    type="number" step="0.01" value={form.cost_employee}
+                    onChange={(e) => setForm({ ...form, cost_employee: e.target.value })}
+                    className="w-full bg-white border border-slate-200 rounded px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Descrição</label>
+                <textarea
+                  rows={2} value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded p-2.5 text-xs text-slate-800 resize-none focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 rounded-md">
+                  Cancelar
+                </button>
+                <button type="submit" disabled={isSaving} className="px-4 py-2 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors disabled:opacity-60">
+                  {isSaving ? 'Salvando...' : 'Cadastrar Benefício'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
