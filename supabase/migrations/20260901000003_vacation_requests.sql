@@ -7,7 +7,12 @@
 --            aprovadas nesta tabela.
 -- ==============================================================================
 
-CREATE TYPE vacation_status_enum AS ENUM ('PENDENTE', 'APROVADO', 'EM_GOZO', 'CONCLUIDO', 'RECUSADO');
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'vacation_status_enum') THEN
+        CREATE TYPE vacation_status_enum AS ENUM ('PENDENTE', 'APROVADO', 'EM_GOZO', 'CONCLUIDO', 'RECUSADO');
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.vacation_requests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -26,5 +31,6 @@ CREATE TABLE IF NOT EXISTS public.vacation_requests (
 
 ALTER TABLE public.vacation_requests ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "vacation_requests_policy" ON public.vacation_requests;
 CREATE POLICY "vacation_requests_policy" ON public.vacation_requests
     FOR ALL USING (company_id = public.current_user_company_id());
