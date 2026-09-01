@@ -4,7 +4,6 @@ export interface VacationRequest {
   id: string;
   employeeName: string;
   department: string;
-  avatar: string;
   startDate: string;
   endDate: string;
   daysCount: number;
@@ -18,7 +17,6 @@ export interface EmployeeVacationRisk {
   id: string;
   employeeName: string;
   department: string;
-  avatar: string;
   periodoAquisitivoInicio: string;
   periodoConcessivoFim: string;
   diasSaldo: number;

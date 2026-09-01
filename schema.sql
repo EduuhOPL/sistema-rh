@@ -15,6 +15,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- 1. ENUMS E TIPOS
 -- ==============================================================================
 
+DROP TYPE IF EXISTS vacation_status_enum CASCADE;
 DROP TYPE IF EXISTS job_opening_status_enum CASCADE;
 DROP TYPE IF EXISTS candidate_stage_enum CASCADE;
 DROP TYPE IF EXISTS employment_type_enum CASCADE;
@@ -43,6 +44,7 @@ CREATE TYPE document_type_enum AS ENUM (
     'DIPLOMA', 'CONTRATO_TRABALHO', 'ATESTADO_MEDICO', 'OUTROS'
 );
 CREATE TYPE validation_status_enum AS ENUM ('PENDENTE', 'VALIDADO', 'REJEITADO');
+CREATE TYPE vacation_status_enum AS ENUM ('PENDENTE', 'APROVADO', 'EM_GOZO', 'CONCLUIDO', 'RECUSADO');
 
 -- Ponto Eletrônico (Portaria 671)
 CREATE TYPE time_log_type_enum AS ENUM ('ENTRADA', 'SAIDA', 'PAUSA_INICIO', 'PAUSA_FIM');
@@ -493,6 +495,22 @@ CREATE TABLE IF NOT EXISTS public.diversity_demographics (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 3.7b GESTÃO DE FÉRIAS (CLT ART. 129-153)
+CREATE TABLE IF NOT EXISTS public.vacation_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    days_count INTEGER NOT NULL,
+    abono_pecuniario BOOLEAN NOT NULL DEFAULT FALSE,
+    advance_thirteenth BOOLEAN NOT NULL DEFAULT FALSE,
+    status vacation_status_enum NOT NULL DEFAULT 'PENDENTE',
+    reviewed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 3.8 BACKGROUND JOBS (MENSAGERIA ASSÍNCRONA)
 CREATE TABLE IF NOT EXISTS public.background_jobs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -541,6 +559,7 @@ ALTER TABLE public.payslips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payslip_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.esocial_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diversity_demographics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vacation_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.background_jobs ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION public.current_user_company_id()
@@ -576,6 +595,7 @@ CREATE POLICY "payroll_policy" ON public.payroll_runs FOR ALL USING (company_id 
 CREATE POLICY "payslips_policy" ON public.payslips FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "benefits_policy" ON public.benefits_catalog FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "diversity_policy" ON public.diversity_demographics FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "vacation_requests_policy" ON public.vacation_requests FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "background_jobs_policy" ON public.background_jobs FOR ALL USING (company_id = public.current_user_company_id());
 
 -- Provisionamento de novas empresas clientes: só o dono da plataforma

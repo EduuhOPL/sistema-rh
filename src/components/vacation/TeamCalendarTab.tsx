@@ -1,106 +1,93 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Calendar } from 'lucide-react';
+import { VacationRequest } from './types';
 
-// OBS: esta linha do tempo é uma ilustração estática do conceito de Gantt de
-// férias (3 colaboradores fixos), não deriva de `teamRequests` — mantido
-// assim nesta divisão do componente; tornar isso data-driven é um passo
-// futuro separado, não incluído nesta refatoração estrutural.
-export const TeamCalendarTab: React.FC = () => (
-  <div className="space-y-6">
-    <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-        <div>
-          <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-accent" />
-            <span>Linha do Tempo Visual de Férias da Equipe (Agosto 2026)</span>
-          </h2>
-          <p className="text-xs text-slate-500 font-normal mt-0.5">
-            Monitore ausências simultâneas para evitar desfalques operacionais nos departamentos.
-          </p>
-        </div>
-        <Badge variant="info" size="sm" className="font-mono self-start sm:self-auto">
-          Agosto / 2026
-        </Badge>
-      </div>
+interface TeamCalendarTabProps {
+  teamRequests: VacationRequest[];
+}
 
-      <div className="space-y-4 pt-2">
-        <div className="grid grid-cols-12 gap-1 text-[10px] font-mono font-semibold text-slate-400 border-b border-slate-100 pb-2 text-center">
-          <span>01-03</span>
-          <span>04-06</span>
-          <span>07-09</span>
-          <span>10-12</span>
-          <span>13-15</span>
-          <span>16-18</span>
-          <span>19-21</span>
-          <span>22-24</span>
-          <span>25-27</span>
-          <span>28-30</span>
-          <span>31</span>
-          <span>Status</span>
-        </div>
+const STATUS_STYLES: Record<string, { bar: string; badge: string }> = {
+  EM_GOZO: { bar: 'bg-ok', badge: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  APROVADO: { bar: 'bg-accent', badge: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
+  PENDENTE: { bar: 'bg-amber-400', badge: 'text-amber-700 bg-amber-50 border-amber-200' },
+};
 
-        <div className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <img
-                src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=250"
-                alt="Beatriz Lima"
-                className="w-6 h-6 rounded-full object-cover border border-slate-300"
-              />
-              <span className="font-semibold text-slate-800">Beatriz Lima</span>
-              <span className="text-[10px] text-slate-400">&bull; Produto & Design</span>
-            </div>
-            <span className="text-[11px] font-mono text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-              01 a 15 de Agosto (15 dias)
-            </span>
+function monthLabel(refDate: Date): string {
+  return refDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^\w/, (c) => c.toUpperCase());
+}
+
+export const TeamCalendarTab: React.FC<TeamCalendarTabProps> = ({ teamRequests }) => {
+  const now = useMemo(() => new Date(), []);
+  const monthStart = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
+  const monthEnd = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 1));
+  const daysInMonth = Math.round((monthEnd.getTime() - monthStart.getTime()) / (1000 * 60 * 60 * 24));
+
+  const visibleRequests = teamRequests.filter((r) => {
+    if (!['EM_GOZO', 'APROVADO', 'PENDENTE'].includes(r.status)) return false;
+    const start = new Date(r.startDate + 'T00:00:00Z');
+    const end = new Date(r.endDate + 'T00:00:00Z');
+    return start < monthEnd && end >= monthStart;
+  });
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-6 border-slate-200/80 rounded-xl shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-accent" />
+              <span>Linha do Tempo de Férias da Equipe ({monthLabel(now)})</span>
+            </h2>
+            <p className="text-xs text-slate-500 font-normal mt-0.5">
+              Monitore ausências simultâneas para evitar desfalques operacionais nos departamentos.
+            </p>
           </div>
-          <div className="w-full h-3 bg-slate-200/60 rounded-full relative overflow-hidden">
-            <div className="absolute left-0 w-1/2 h-full bg-ok rounded-full" title="01 a 15 de Agosto" />
-          </div>
+          <Badge variant="info" size="sm" className="font-mono self-start sm:self-auto">
+            {monthLabel(now)}
+          </Badge>
         </div>
 
-        <div className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <img
-                src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=250"
-                alt="Mariana Oliveira"
-                className="w-6 h-6 rounded-full object-cover border border-slate-300"
-              />
-              <span className="font-semibold text-slate-800">Mariana Oliveira</span>
-              <span className="text-[10px] text-slate-400">&bull; Recursos Humanos</span>
-            </div>
-            <span className="text-[11px] font-mono text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-              18 a 28 de Agosto (10 dias)
-            </span>
-          </div>
-          <div className="w-full h-3 bg-slate-200/60 rounded-full relative overflow-hidden">
-            <div className="absolute left-[55%] w-[35%] h-full bg-accent rounded-full" title="18 a 28 de Agosto" />
-          </div>
-        </div>
+        {visibleRequests.length === 0 ? (
+          <p className="text-xs text-slate-500 text-center py-6">Nenhuma solicitação de férias da equipe neste mês.</p>
+        ) : (
+          <div className="space-y-4 pt-2">
+            {visibleRequests.map((req) => {
+              const start = new Date(req.startDate + 'T00:00:00Z');
+              const end = new Date(req.endDate + 'T00:00:00Z');
+              const clampedStart = start < monthStart ? monthStart : start;
+              const clampedEnd = end >= monthEnd ? new Date(monthEnd.getTime() - 1) : end;
+              const startOffsetDays = Math.round((clampedStart.getTime() - monthStart.getTime()) / (1000 * 60 * 60 * 24));
+              const spanDays = Math.round((clampedEnd.getTime() - clampedStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+              const leftPct = (startOffsetDays / daysInMonth) * 100;
+              const widthPct = (spanDays / daysInMonth) * 100;
+              const style = STATUS_STYLES[req.status] ?? STATUS_STYLES.PENDENTE;
 
-        <div className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <img
-                src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250"
-                alt="Lucas Mendes"
-                className="w-6 h-6 rounded-full object-cover border border-slate-300"
-              />
-              <span className="font-semibold text-slate-800">Lucas Mendes</span>
-              <span className="text-[10px] text-slate-400">&bull; Financeiro</span>
-            </div>
-            <span className="text-[11px] font-mono text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-              Solicitação Pendente (10 a 30 de Setembro)
-            </span>
+              return (
+                <div key={req.id} className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-[10px] flex-shrink-0">
+                        {req.employeeName.charAt(0)}
+                      </div>
+                      <span className="font-semibold text-slate-800">{req.employeeName}</span>
+                      <span className="text-[10px] text-slate-400">&bull; {req.department}</span>
+                    </div>
+                    <span className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md border ${style.badge}`}>
+                      {req.startDate} a {req.endDate} ({req.daysCount} dias)
+                      {req.status === 'PENDENTE' ? ' — pendente' : ''}
+                    </span>
+                  </div>
+                  <div className="w-full h-3 bg-slate-200/60 rounded-full relative overflow-hidden">
+                    <div className={`absolute h-full rounded-full ${style.bar}`} style={{ left: `${leftPct}%`, width: `${Math.max(2, widthPct)}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="w-full h-3 bg-slate-200/60 rounded-full relative overflow-hidden">
-            <span className="text-[9px] font-mono text-slate-400 pl-2">Sem férias em Agosto</span>
-          </div>
-        </div>
-      </div>
-    </Card>
-  </div>
-);
+        )}
+      </Card>
+    </div>
+  );
+};

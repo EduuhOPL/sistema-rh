@@ -11,6 +11,7 @@ interface RiskManagementTabProps {
   onRiskFilterChange: (value: string) => void;
   deptFilter: string;
   onDeptFilterChange: (value: string) => void;
+  departments: string[];
   onGenerateNotice: (employeeName: string, period: string) => void;
   pendingTeamRequests: VacationRequest[];
   onApprove: (id: string) => void;
@@ -23,6 +24,7 @@ export const RiskManagementTab: React.FC<RiskManagementTabProps> = ({
   onRiskFilterChange,
   deptFilter,
   onDeptFilterChange,
+  departments,
   onGenerateNotice,
   pendingTeamRequests,
   onApprove,
@@ -60,65 +62,71 @@ export const RiskManagementTab: React.FC<RiskManagementTabProps> = ({
             className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
           >
             <option value="TODOS">Todos os Setores</option>
-            <option value="Tecnologia da Informação">Tecnologia da Informação</option>
-            <option value="Produto & Design">Produto & Design</option>
-            <option value="Recursos Humanos">Recursos Humanos</option>
+            {departments.map((dept) => (
+              <option key={dept} value={dept}>{dept}</option>
+            ))}
           </select>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500 font-medium bg-slate-50/50">
-              <th className="py-2.5 px-3">Colaborador</th>
-              <th className="py-2.5 px-3">Início Período Aquisitivo</th>
-              <th className="py-2.5 px-3">Fim Período Concessivo</th>
-              <th className="py-2.5 px-3">Saldo (Dias)</th>
-              <th className="py-2.5 px-3">Status de Risco</th>
-              <th className="py-2.5 px-3 text-right">Ação Oficial</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 text-slate-700 font-normal">
-            {filteredRisks.map((item) => (
-              <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                <td className="py-3 px-3">
-                  <div className="flex items-center gap-2">
-                    <img src={item.avatar} alt={item.employeeName} className="w-7 h-7 rounded-full object-cover border border-slate-300" />
-                    <div>
-                      <span className="font-semibold text-slate-800 block">{item.employeeName}</span>
-                      <span className="text-[10px] text-slate-400 block">{item.department}</span>
-                    </div>
-                  </div>
-                </td>
-                <td className="py-3 px-3 font-mono">{item.periodoAquisitivoInicio}</td>
-                <td className="py-3 px-3 font-mono text-slate-800 font-medium">{item.periodoConcessivoFim}</td>
-                <td className="py-3 px-3 font-mono font-bold text-accent">{item.diasSaldo} dias</td>
-                <td className="py-3 px-3">
-                  {item.riskStatus === 'VENCIDO_DOBRO' && (
-                    <Badge variant="danger" size="sm" className="font-medium">Vencido (Pago em Dobro)</Badge>
-                  )}
-                  {item.riskStatus === 'ALERTA' && (
-                    <Badge variant="warning" size="sm" className="font-medium">Alerta (&lt;60 Dias)</Badge>
-                  )}
-                  {item.riskStatus === 'NORMAL' && (
-                    <Badge variant="success" size="sm" className="font-medium">Prazo Regular</Badge>
-                  )}
-                </td>
-                <td className="py-3 px-3 text-right">
-                  <button
-                    onClick={() => onGenerateNotice(item.employeeName, `Aviso Prévia Concessivo (${item.periodoConcessivoFim})`)}
-                    className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Gerar Aviso de Férias PDF</span>
-                  </button>
-                </td>
+      {filteredRisks.length === 0 ? (
+        <p className="text-xs text-slate-500 text-center py-6">Nenhum colaborador com risco de vencimento no momento.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500 font-medium bg-slate-50/50">
+                <th className="py-2.5 px-3">Colaborador</th>
+                <th className="py-2.5 px-3">Início Período Aquisitivo</th>
+                <th className="py-2.5 px-3">Fim Período Concessivo</th>
+                <th className="py-2.5 px-3">Saldo (Dias)</th>
+                <th className="py-2.5 px-3">Status de Risco</th>
+                <th className="py-2.5 px-3 text-right">Ação Oficial</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700 font-normal">
+              {filteredRisks.map((item) => (
+                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                        {item.employeeName.charAt(0)}
+                      </div>
+                      <div>
+                        <span className="font-semibold text-slate-800 block">{item.employeeName}</span>
+                        <span className="text-[10px] text-slate-400 block">{item.department}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 px-3 font-mono">{item.periodoAquisitivoInicio}</td>
+                  <td className="py-3 px-3 font-mono text-slate-800 font-medium">{item.periodoConcessivoFim}</td>
+                  <td className="py-3 px-3 font-mono font-bold text-accent">{item.diasSaldo} dias</td>
+                  <td className="py-3 px-3">
+                    {item.riskStatus === 'VENCIDO_DOBRO' && (
+                      <Badge variant="danger" size="sm" className="font-medium">Vencido (Pago em Dobro)</Badge>
+                    )}
+                    {item.riskStatus === 'ALERTA' && (
+                      <Badge variant="warning" size="sm" className="font-medium">Alerta (&lt;60 Dias)</Badge>
+                    )}
+                    {item.riskStatus === 'NORMAL' && (
+                      <Badge variant="success" size="sm" className="font-medium">Prazo Regular</Badge>
+                    )}
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    <button
+                      onClick={() => onGenerateNotice(item.employeeName, `Aviso Prévia Concessivo (${item.periodoConcessivoFim})`)}
+                      className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Gerar Aviso de Férias PDF</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
 
     {/* FILA DE APROVAÇÃO DE SOLICITAÇÕES PENDENTES DA EQUIPE */}
@@ -139,7 +147,9 @@ export const RiskManagementTab: React.FC<RiskManagementTabProps> = ({
           pendingTeamRequests.map((req) => (
             <div key={req.id} className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs">
               <div className="flex items-center gap-3">
-                <img src={req.avatar} alt={req.employeeName} className="w-10 h-10 rounded-full object-cover border border-slate-300" />
+                <div className="w-10 h-10 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-sm flex-shrink-0">
+                  {req.employeeName.charAt(0)}
+                </div>
                 <div>
                   <span className="font-semibold text-slate-800 text-sm block">{req.employeeName}</span>
                   <span className="text-[11px] text-slate-500 block">{req.department}</span>
