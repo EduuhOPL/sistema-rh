@@ -1,124 +1,13 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 import { Card } from './ui/Card';
-import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import {
-  TrendingUp,
-  Target,
-  Award,
-  Users,
-  GitBranch,
-  ShieldAlert,
-  CheckCircle2,
-  Clock,
-  Sparkles,
-  ArrowRight,
-  ChevronRight,
-  UserCheck
-} from 'lucide-react';
-import { CareerTrackLevel, Competency, SuccessionPlan, ReadinessLevel } from '../types/rh';
+import { TrendingUp, Users, GitBranch, Sparkles } from 'lucide-react';
+import { ReadinessLevel } from '../types/rh';
+import { useCareerSuccessionData } from './career/useCareerSuccessionData';
 
 export const CareerSuccessionScreen: React.FC = () => {
-  const { profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<'TRILHAS' | 'COMPETENCIAS' | 'SUCESSAO'>('TRILHAS');
-
-  // Trilhas de Carreira (Exemplo: Engenharia de Software)
-  const careerLevels: CareerTrackLevel[] = [
-    {
-      id: 'lvl-1',
-      track_name: 'Engenharia de Software',
-      level_order: 1,
-      role_title: 'Engenheiro de Software Júnior',
-      salary_range_min: 4500,
-      salary_range_max: 6500,
-      description: 'Execução de tarefas sob supervisão, boas práticas de versionamento e testes básicos.',
-      required_competencies: [
-        { name: 'JavaScript / TypeScript', requiredLevel: 3 },
-        { name: 'Git & CI/CD', requiredLevel: 2 },
-        { name: 'Trabalho em Equipe', requiredLevel: 3 },
-      ],
-    },
-    {
-      id: 'lvl-2',
-      track_name: 'Engenharia de Software',
-      level_order: 2,
-      role_title: 'Engenheiro de Software Pleno',
-      salary_range_min: 7000,
-      salary_range_max: 10500,
-      description: 'Autonomia em projetos, refatoração, arquitetura de componentes e mentoria a juniores.',
-      required_competencies: [
-        { name: 'JavaScript / TypeScript', requiredLevel: 4 },
-        { name: 'Arquitetura de Software', requiredLevel: 3 },
-        { name: 'Resolução de Problemas', requiredLevel: 4 },
-      ],
-    },
-    {
-      id: 'lvl-3',
-      track_name: 'Engenharia de Software',
-      level_order: 3,
-      role_title: 'Engenheiro de Software Sênior',
-      salary_range_min: 11000,
-      salary_range_max: 16000,
-      description: 'Liderança técnica, tomada de decisão arquitetural, escalabilidade e governança de código.',
-      required_competencies: [
-        { name: 'Arquitetura de Software', requiredLevel: 5 },
-        { name: 'Comunicação Estratégica', requiredLevel: 4 },
-        { name: 'Mentoria & Liderança', requiredLevel: 4 },
-      ],
-    },
-    {
-      id: 'lvl-4',
-      track_name: 'Engenharia de Software',
-      level_order: 4,
-      role_title: 'Staff Engineer / Tech Lead',
-      salary_range_min: 17000,
-      salary_range_max: 24000,
-      description: 'Impacto cross-times, visão de longo prazo de tecnologia e alinhamento com metas de negócio.',
-      required_competencies: [
-        { name: 'Visão Estratégica de Tecnologia', requiredLevel: 5 },
-        { name: 'Liderança de Engenharia', requiredLevel: 5 },
-        { name: 'Inovação & Eficiência', requiredLevel: 5 },
-      ],
-    },
-  ];
-
-  // Matriz de Sucessão Corporativa
-  const successionPlans: SuccessionPlan[] = [
-    {
-      id: 'succ-1',
-      key_role_title: 'Diretoria de Recursos Humanos',
-      current_incumbent_name: 'Mariana Oliveira',
-      successor_id: 'b2222222-2222-2222-2222-222222222222',
-      successor_name: 'Carlos Eduardo Silva',
-      successor_cargo: 'Gerente de Engenharia / Liderança',
-      readiness: '1_A_2_ANOS',
-      gap_analysis: 'Forte liderança técnica, necessita aprofundamento em governança jurídica e remuneração executiva.',
-      development_actions: 'PDI focado em MBA de Gestão Estratégica e mentoria com o conselho.',
-    },
-    {
-      id: 'succ-2',
-      key_role_title: 'Gerência de Engenharia de Software',
-      current_incumbent_name: 'Carlos Eduardo Silva',
-      successor_id: 'c3333333-3333-3333-3333-333333333333',
-      successor_name: 'Eduardo Souza',
-      successor_cargo: 'Engenheiro de Software Sênior',
-      readiness: 'PRONTO_AGORA',
-      gap_analysis: 'Alta senioridade técnica, respeitado pelo time, excelente resolução de conflitos.',
-      development_actions: 'Início de transição com acompanhamento direto em reuniões de planejamento orçamentário.',
-    },
-    {
-      id: 'succ-3',
-      key_role_title: 'Liderança de Design & Produto',
-      current_incumbent_name: 'Carlos Eduardo Silva',
-      successor_id: 'c4444444-4444-4444-4444-444444444444',
-      successor_name: 'Beatriz Lima',
-      successor_cargo: 'UX/UI Designer',
-      readiness: '1_A_2_ANOS',
-      gap_analysis: 'Visão de produto impecável, desenvolvendo habilidades de gestão de pessoas e métricas de negócios.',
-      development_actions: 'Participação em trilhas de liderança do LMS e condução de squads transversais.',
-    },
-  ];
+  const { careerLevels, successionPlans, loading } = useCareerSuccessionData();
+  const [activeTab, setActiveTab] = useState<'TRILHAS' | 'SUCESSAO'>('TRILHAS');
 
   const READINESS_BADGES: Record<ReadinessLevel, { label: string; variant: 'success' | 'warning' | 'info' | 'danger' }> = {
     PRONTO_AGORA: { label: 'Pronto Agora (0-6 meses)', variant: 'success' },
@@ -170,15 +59,22 @@ export const CareerSuccessionScreen: React.FC = () => {
         </button>
       </div>
 
+      {loading && <p className="text-xs text-slate-500 text-center py-8">Carregando...</p>}
+
       {/* Aba 1: Trilhas de Carreira */}
-      {activeTab === 'TRILHAS' && (
+      {!loading && activeTab === 'TRILHAS' && (
+        careerLevels.length === 0 ? (
+          <div className="p-8 bg-white border border-dashed border-slate-200 rounded-xl text-center">
+            <p className="text-sm font-bold text-slate-800">Nenhuma trilha de carreira cadastrada ainda.</p>
+          </div>
+        ) : (
         <div className="space-y-4">
           <div className="bg-blue-50/60 border border-blue-200 p-4 rounded text-xs text-blue-900 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-accent" />
-              <span>Trilha Selecionada: <strong>Engenharia de Software (Carreira em Y)</strong></span>
+              <span>Trilha Selecionada: <strong>{careerLevels[0]?.track_name}</strong></span>
             </div>
-            <span className="font-semibold text-[11px] text-accent">4 Níveis Definidos</span>
+            <span className="font-semibold text-[11px] text-accent">{careerLevels.length} Níveis Definidos</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -217,10 +113,16 @@ export const CareerSuccessionScreen: React.FC = () => {
             ))}
           </div>
         </div>
+        )
       )}
 
       {/* Aba 2: Matriz de Sucessão */}
-      {activeTab === 'SUCESSAO' && (
+      {!loading && activeTab === 'SUCESSAO' && (
+        successionPlans.length === 0 ? (
+          <div className="p-8 bg-white border border-dashed border-slate-200 rounded-xl text-center">
+            <p className="text-sm font-bold text-slate-800">Nenhum plano de sucessão cadastrado ainda.</p>
+          </div>
+        ) :
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {successionPlans.map((plan) => {
