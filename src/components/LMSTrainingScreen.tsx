@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { CertificateData, LMSTab, NewTrainingFormData, TrainingTrack, UserTrainingProgress, XAPIStatement } from './lms/types';
-import { INITIAL_TRAININGS } from './lms/mockData';
+import { CertificateData, LMSTab, NewTrainingFormData, TrainingTrack, XAPIStatement } from './lms/types';
+import { useLMSData } from './lms/useLMSData';
 import { LMSHeader } from './lms/LMSHeader';
 import { AdminCreateTrainingForm } from './lms/AdminCreateTrainingForm';
 import { TrainingCatalogList } from './lms/TrainingCatalogList';
@@ -9,20 +9,17 @@ import { ModulePlayer } from './lms/ModulePlayer';
 import { CompetenciesReportTab } from './lms/CompetenciesReportTab';
 import { CertificateModal } from './lms/CertificateModal';
 import { MotionContainer, MotionItem } from './ui/motion/MotionWrapper';
+import { useUIStore } from '../store/useUIStore';
 
 export const LMSTrainingScreen: React.FC = () => {
   const { profile } = useAuth();
   const isRH = profile?.role === 'RH_ADMIN';
 
-  const [trainings, setTrainings] = useState<TrainingTrack[]>(INITIAL_TRAININGS);
+  const { trainings, loading, userProgress, createTraining, saveProgress } = useLMSData();
+
   const [activeTab, setActiveTab] = useState<LMSTab>('LEARNER');
-
-  const [selectedTraining, setSelectedTraining] = useState<TrainingTrack | null>(INITIAL_TRAININGS[0]);
+  const [selectedTrainingId, setSelectedTrainingId] = useState<string | null>(null);
   const [activeModuleIndex, setActiveModuleIndex] = useState<number>(0);
-
-  const [userProgress, setUserProgress] = useState<Record<string, UserTrainingProgress>>({
-    'tr-101': { trainingId: 'tr-101', progressPercent: 50, status: 'IN_PROGRESS' },
-  });
 
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [quizScore, setQuizScore] = useState<number | null>(null);
@@ -34,34 +31,22 @@ export const LMSTrainingScreen: React.FC = () => {
     description: '',
     category: 'Onboarding',
     workloadHours: 4,
-    videoUrl: 'https://www.youtube.com/embed/inWWhr5tnEA',
+    videoUrl: '',
   });
 
-  const [xapiStatements, setXapiStatements] = useState<XAPIStatement[]>([
-    {
-      timestamp: '2026-08-21 09:00:15',
-      actor: profile?.fullName || 'Eduardo Souza',
-      verb: 'experienced',
-      objectName: 'Pacote SCORM: Segurança da Informação & LGPD 2026',
-    },
-    {
-      timestamp: '2026-08-21 09:05:40',
-      actor: profile?.fullName || 'Eduardo Souza',
-      verb: 'answered',
-      objectName: 'Quiz Interativo SCORM - Questão 1 (Phishing)',
-      result: { score: 100, success: true },
-    },
-    {
-      timestamp: '2026-08-21 09:10:02',
-      actor: profile?.fullName || 'Eduardo Souza',
-      verb: 'passed',
-      objectName: 'Módulo 2: Segurança & LGPD',
-      result: { score: 100, completion: true },
-    },
-  ]);
+  const [xapiStatements, setXapiStatements] = useState<XAPIStatement[]>([]);
+
+  // Seleciona a primeira trilha assim que a lista real carregar
+  useEffect(() => {
+    if (!selectedTrainingId && trainings.length > 0) {
+      setSelectedTrainingId(trainings[0].id);
+    }
+  }, [trainings, selectedTrainingId]);
+
+  const selectedTraining = trainings.find((t) => t.id === selectedTrainingId) || null;
 
   const handleSelectTraining = (t: TrainingTrack) => {
-    setSelectedTraining(t);
+    setSelectedTrainingId(t.id);
     setActiveModuleIndex(0);
     setQuizScore(null);
   };
@@ -71,7 +56,7 @@ export const LMSTrainingScreen: React.FC = () => {
     setQuizScore(null);
   };
 
-  const handleQuizSubmit = (e: React.FormEvent) => {
+  const handleQuizSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTraining) return;
 
@@ -91,41 +76,44 @@ export const LMSTrainingScreen: React.FC = () => {
       const newPercent = isLastModule ? 100 : Math.round(((activeModuleIndex + 1) / selectedTraining.modules.length) * 100);
       const code = `CERT-${profile?.id.substring(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
 
-      setUserProgress((prev) => ({
-        ...prev,
-        [selectedTraining.id]: {
+      try {
+        await saveProgress({
           trainingId: selectedTraining.id,
           progressPercent: newPercent,
           score: calculatedScore,
           status: newPercent === 100 ? 'COMPLETED' : 'IN_PROGRESS',
           completedAt: newPercent === 100 ? new Date().toISOString() : undefined,
           certificateCode: newPercent === 100 ? code : undefined,
-        },
-      }));
+        });
+      } catch (err: any) {
+        useUIStore.getState().addNotification({
+          type: 'error',
+          title: 'Não foi possível salvar seu progresso',
+          message: err?.message || 'Tente novamente em instantes.',
+        });
+      }
     }
   };
 
-  const handleCreateTraining = (e: React.FormEvent) => {
+  const handleCreateTraining = async (e: React.FormEvent) => {
     e.preventDefault();
-    const createdTrack: TrainingTrack = {
-      id: `tr-${Date.now()}`,
-      title: newTraining.title,
-      description: newTraining.description,
-      category: newTraining.category,
-      workloadHours: newTraining.workloadHours,
-      modules: [
-        {
-          id: `mod-${Date.now()}`,
-          title: `Módulo Introdução - ${newTraining.title}`,
-          videoUrl: newTraining.videoUrl,
-        },
-      ],
-    };
-
-    setTrainings((prev) => [...prev, createdTrack]);
-    setNewTraining({ title: '', description: '', category: 'Onboarding', workloadHours: 4, videoUrl: '' });
-    setActiveTab('LEARNER');
-    setSelectedTraining(createdTrack);
+    try {
+      const created = await createTraining(newTraining);
+      setNewTraining({ title: '', description: '', category: 'Onboarding', workloadHours: 4, videoUrl: '' });
+      setActiveTab('LEARNER');
+      setSelectedTrainingId(created.id);
+      useUIStore.getState().addNotification({
+        type: 'success',
+        title: 'Treinamento criado com sucesso!',
+        message: `"${created.title}" já está disponível para os colaboradores.`,
+      });
+    } catch (err: any) {
+      useUIStore.getState().addNotification({
+        type: 'error',
+        title: 'Não foi possível criar o treinamento',
+        message: err?.message || 'Tente novamente em instantes.',
+      });
+    }
   };
 
   const emitXAPIStatement = (verb: XAPIStatement['verb'], objName: string) => {
@@ -156,37 +144,50 @@ export const LMSTrainingScreen: React.FC = () => {
 
         {activeTab === 'LEARNER' && (
           <MotionItem>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <TrainingCatalogList
-                trainings={trainings}
-                userProgress={userProgress}
-                selectedTrainingId={selectedTraining?.id}
-                onSelectTraining={handleSelectTraining}
-                onViewCertificate={(t, prog) =>
-                  setViewingCertificate({
-                    trainingTitle: t.title,
-                    studentName: profile?.fullName || 'Colaborador',
-                    workload: t.workloadHours,
-                    completedAt: prog.completedAt || new Date().toISOString(),
-                    code: prog.certificateCode || 'CERT-8891-A',
-                  })
-                }
-              />
-
-              {selectedTraining && (
-                <ModulePlayer
-                  training={selectedTraining}
-                  activeModuleIndex={activeModuleIndex}
-                  onSelectModule={handleSelectModule}
-                  selectedAnswers={selectedAnswers}
-                  onSelectAnswer={(questionId, optionIndex) => setSelectedAnswers({ ...selectedAnswers, [questionId]: optionIndex })}
-                  quizScore={quizScore}
-                  onSubmitQuiz={handleQuizSubmit}
-                  xapiStatements={xapiStatements}
-                  onSimulateXAPI={() => emitXAPIStatement('experienced', `${selectedTraining.title} - ${currentModule?.title}`)}
+            {loading ? (
+              <p className="text-xs text-ink-muted text-center py-12">Carregando treinamentos...</p>
+            ) : trainings.length === 0 ? (
+              <div className="p-8 bg-app-surface border border-dashed border-line rounded-xl text-center">
+                <p className="text-sm font-bold text-ink">Nenhum treinamento cadastrado ainda.</p>
+                {isRH && (
+                  <p className="text-xs text-ink-muted mt-1">
+                    Use a aba "Criar Treinamento" para cadastrar a primeira trilha da empresa.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <TrainingCatalogList
+                  trainings={trainings}
+                  userProgress={userProgress}
+                  selectedTrainingId={selectedTraining?.id}
+                  onSelectTraining={handleSelectTraining}
+                  onViewCertificate={(t, prog) =>
+                    setViewingCertificate({
+                      trainingTitle: t.title,
+                      studentName: profile?.fullName || 'Colaborador',
+                      workload: t.workloadHours,
+                      completedAt: prog.completedAt || new Date().toISOString(),
+                      code: prog.certificateCode || 'CERT-PENDENTE',
+                    })
+                  }
                 />
-              )}
-            </div>
+
+                {selectedTraining && (
+                  <ModulePlayer
+                    training={selectedTraining}
+                    activeModuleIndex={activeModuleIndex}
+                    onSelectModule={handleSelectModule}
+                    selectedAnswers={selectedAnswers}
+                    onSelectAnswer={(questionId, optionIndex) => setSelectedAnswers({ ...selectedAnswers, [questionId]: optionIndex })}
+                    quizScore={quizScore}
+                    onSubmitQuiz={handleQuizSubmit}
+                    xapiStatements={xapiStatements}
+                    onSimulateXAPI={() => emitXAPIStatement('experienced', `${selectedTraining.title} - ${currentModule?.title}`)}
+                  />
+                )}
+              </div>
+            )}
           </MotionItem>
         )}
 
