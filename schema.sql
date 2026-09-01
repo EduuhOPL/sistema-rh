@@ -172,6 +172,13 @@ CREATE TABLE IF NOT EXISTS public.documents (
     rejection_reason TEXT,
     validated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     validated_at TIMESTAMPTZ,
+    expiration_date DATE,
+    requires_signature BOOLEAN NOT NULL DEFAULT FALSE,
+    is_signed BOOLEAN NOT NULL DEFAULT FALSE,
+    signed_at TIMESTAMPTZ,
+    signed_ip INET,
+    signed_user_agent TEXT,
+    signature_hash VARCHAR(64),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -3,116 +3,22 @@ import { m, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { FolderArchive, FileText, Check, PenTool, ShieldCheck } from 'lucide-react';
 import { MotionContainer, MotionItem } from './ui/motion/MotionWrapper';
-
-// ==============================================================================
-// TIPOS E INTERFACES DO PRONTUÁRIO DIGITAL E ASSINATURA ELETRÔNICA
-// ==============================================================================
-
-export type DocumentFolder =
-  | 'ADMISSIONAIS'
-  | 'ATESTADOS'
-  | 'EPIS'
-  | 'CONTRATOS'
-  | 'HOLERITES';
-
-export interface DigitalDocument {
-  id: string;
-  userId: string;
-  folder: DocumentFolder;
-  title: string;
-  docType: string;
-  fileUrl: string;
-  uploadDate: string;           // YYYY-MM-DD
-  expirationDate?: string | null;// YYYY-MM-DD (Validade do documento ex: ASO, CNH)
-  requiresSignature: boolean;
-  isSigned: boolean;
-  signedAt?: string | null;      // ISO String
-  signedIp?: string | null;
-  signedUserAgent?: string | null;
-  signatureHash?: string | null; // Hash SHA-256 da assinatura para auditoria
-  status: 'PENDENTE' | 'VALIDADO' | 'REJEITADO';
-}
-
-const FOLDER_CONFIG: Record<DocumentFolder, { label: string; icon: string; color: string }> = {
-  ADMISSIONAIS: { label: 'Admissionais (RG, CPF, CTPS)', icon: '', color: 'text-accent border-accent/30 bg-accent-soft' },
-  ATESTADOS: { label: 'Atestados Médicos & ASO', icon: '', color: 'text-crit border-crit/30 bg-crit-soft' },
-  EPIS: { label: 'Equipamentos (EPIs & Termos)', icon: '', color: 'text-warn border-warn/30 bg-warn-soft' },
-  CONTRATOS: { label: 'Contratos & Aditivos', icon: '', color: 'text-accent border-accent/30 bg-accent-soft' },
-  HOLERITES: { label: 'Holerites & Contracheques', icon: '', color: 'text-ok border-ok/30 bg-ok-soft' },
-};
-
-// Mock de Documentos do Prontuário Digital
-const MOCK_DOCUMENTS: DigitalDocument[] = [
-  {
-    id: 'doc-101',
-    userId: 'usr-101',
-    folder: 'ATESTADOS',
-    title: 'ASO - Atestado de Saúde Ocupacional Periódico',
-    docType: 'ATESTADO_MEDICO',
-    fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    uploadDate: '2025-09-01',
-    expirationDate: '2026-09-01', // Vencendo em breve (~20 dias)
-    requiresSignature: false,
-    isSigned: false,
-    status: 'VALIDADO',
-  },
-  {
-    id: 'doc-102',
-    userId: 'usr-101',
-    folder: 'EPIS',
-    title: 'Termo de Entrega de Equipamentos & Notebook Dell XPS',
-    docType: 'TERMO_EPI',
-    fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    uploadDate: '2026-08-10',
-    requiresSignature: true,
-    isSigned: false,
-    status: 'PENDENTE',
-  },
-  {
-    id: 'doc-103',
-    userId: 'usr-101',
-    folder: 'CONTRATOS',
-    title: 'Contrato de Trabalho Individual (CLT) & Acordo Teletrabalho',
-    docType: 'CONTRATO_TRABALHO',
-    fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    uploadDate: '2026-01-15',
-    requiresSignature: true,
-    isSigned: true,
-    signedAt: '2026-01-15T10:30:00Z',
-    signedIp: '189.120.45.102',
-    signedUserAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0',
-    signatureHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    status: 'VALIDADO',
-  },
-  {
-    id: 'doc-104',
-    userId: 'usr-101',
-    folder: 'ADMISSIONAIS',
-    title: 'Comprovante de Residência & Dados Bancários',
-    docType: 'DOCUMENTO_PESSOAL',
-    fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    uploadDate: '2026-01-10',
-    requiresSignature: false,
-    isSigned: false,
-    status: 'VALIDADO',
-  },
-];
+import { DigitalDocument, DocumentFolder, FOLDER_CONFIG } from './dossier/types';
+import { useDigitalDossierData } from './dossier/useDigitalDossierData';
 
 export const DigitalDossierScreen: React.FC = () => {
   const { profile } = useAuth();
-  const [documents, setDocuments] = useState<DigitalDocument[]>(MOCK_DOCUMENTS);
+  const { documents, loading, signDocument } = useDigitalDossierData();
+
   const [selectedFolder, setSelectedFolder] = useState<DocumentFolder | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Modal de Assinatura Eletrônica
   const [signingDoc, setSigningDoc] = useState<DigitalDocument | null>(null);
   const [isSigningLoading, setIsSigningLoading] = useState<boolean>(false);
 
-  // Modal de Auditoria e Validade Jurídica
   const [auditDoc, setAuditDoc] = useState<DigitalDocument | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Filtros de Documentos
   const filteredDocuments = useMemo(() => {
     return documents.filter((doc) => {
       const matchFolder = selectedFolder === 'ALL' || doc.folder === selectedFolder;
@@ -123,7 +29,6 @@ export const DigitalDossierScreen: React.FC = () => {
     });
   }, [documents, selectedFolder, searchQuery]);
 
-  // Alerta de Documentos Vencendo em Breve (< 30 dias)
   const expiringSoonCount = useMemo(() => {
     const today = new Date();
     return documents.filter((d) => {
@@ -135,41 +40,12 @@ export const DigitalDossierScreen: React.FC = () => {
     }).length;
   }, [documents]);
 
-  // Assinatura Eletrônica de Documento
   const handleConfirmSignature = async () => {
     if (!signingDoc || !profile) return;
     setIsSigningLoading(true);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      const nowISO = new Date().toISOString();
-      const mockIp = '189.120.45.102';
-      const userAgent = navigator.userAgent;
-
-      const payloadToHash = `${signingDoc.id}|${profile.id}|${nowISO}|${mockIp}|${userAgent}`;
-      const msgBuffer = new TextEncoder().encode(payloadToHash);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-
-      setDocuments((prev) =>
-        prev.map((doc) => {
-          if (doc.id === signingDoc.id) {
-            return {
-              ...doc,
-              isSigned: true,
-              signedAt: nowISO,
-              signedIp: mockIp,
-              signedUserAgent: userAgent,
-              signatureHash: hashHex,
-              status: 'VALIDADO',
-            };
-          }
-          return doc;
-        })
-      );
-
+      await signDocument(signingDoc);
       setToast(`Documento "${signingDoc.title}" assinado eletronicamente com sucesso! Hash de auditoria gerado.`);
       setTimeout(() => setToast(null), 5000);
       setSigningDoc(null);
@@ -211,7 +87,7 @@ export const DigitalDossierScreen: React.FC = () => {
                 Prontuário Digital & Dossiê do Colaborador
               </h1>
               <p className="text-xs text-ink-muted mt-1 font-normal">
-                Gestão eletrônica de documentos admissionais, ASOs, termos de EPIs com assinatura digital auditável.
+                Gestão eletrônica de documentos admissionais, ASOs, termos e contratos com assinatura digital auditável.
               </p>
             </div>
 
@@ -224,7 +100,6 @@ export const DigitalDossierScreen: React.FC = () => {
           </header>
         </MotionItem>
 
-        {/* TOAST DE FEEDBACK */}
         {toast && (
           <MotionItem>
             <div className="p-4 bg-ok-soft border border-ok/20 text-ok-text rounded-lg text-xs font-semibold flex justify-between shadow-xs">
@@ -237,18 +112,13 @@ export const DigitalDossierScreen: React.FC = () => {
           </MotionItem>
         )}
 
-        {/* SELETOR DE PASTAS & BUSCA */}
         <MotionItem>
           <div className="bg-app-surface border border-line rounded-lg p-4 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-            
-            {/* Abas das Pastas */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               <button
                 onClick={() => setSelectedFolder('ALL')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
-                  selectedFolder === 'ALL'
-                    ? 'bg-accent text-white shadow-xs'
-                    : 'text-ink-muted hover:bg-app-raised hover:text-ink'
+                  selectedFolder === 'ALL' ? 'bg-accent text-white shadow-xs' : 'text-ink-muted hover:bg-app-raised hover:text-ink'
                 }`}
               >
                 Todos ({documents.length})
@@ -263,9 +133,7 @@ export const DigitalDossierScreen: React.FC = () => {
                     key={f}
                     onClick={() => setSelectedFolder(f)}
                     className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-accent text-white shadow-xs'
-                        : 'text-ink-muted hover:bg-app-raised hover:text-ink'
+                      isSelected ? 'bg-accent text-white shadow-xs' : 'text-ink-muted hover:bg-app-raised hover:text-ink'
                     }`}
                   >
                     <span>{FOLDER_CONFIG[f].label.split('(')[0]}</span>
@@ -277,7 +145,6 @@ export const DigitalDossierScreen: React.FC = () => {
               })}
             </div>
 
-            {/* Campo de Busca */}
             <div className="w-full md:w-64">
               <input
                 type="text"
@@ -290,92 +157,102 @@ export const DigitalDossierScreen: React.FC = () => {
           </div>
         </MotionItem>
 
-        {/* LISTA DE DOCUMENTOS DO PRONTUÁRIO */}
         <MotionItem>
-          <div className="space-y-2.5">
-            {filteredDocuments.map((doc) => {
-              const expInfo = getExpirationBadge(doc.expirationDate);
+          {loading ? (
+            <p className="text-xs text-ink-muted text-center py-12">Carregando documentos...</p>
+          ) : filteredDocuments.length === 0 ? (
+            <div className="p-8 bg-app-surface border border-dashed border-line rounded-lg text-center">
+              <p className="text-sm font-bold text-ink">Nenhum documento encontrado.</p>
+              <p className="text-xs text-ink-muted mt-1">
+                {documents.length === 0
+                  ? 'Nenhum documento foi enviado para este dossiê ainda.'
+                  : 'Ajuste a busca ou a pasta selecionada.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredDocuments.map((doc) => {
+                const expInfo = getExpirationBadge(doc.expirationDate);
 
-              return (
-                <div
-                  key={doc.id}
-                  className="p-4 bg-app-surface border border-line rounded-lg shadow-xs hover:border-line-strong transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="p-2.5 bg-app-raised border border-line rounded-md text-ink-muted flex-shrink-0 mt-0.5">
-                      <FileText className="w-5 h-5 text-accent" />
+                return (
+                  <div
+                    key={doc.id}
+                    className="p-4 bg-app-surface border border-line rounded-lg shadow-xs hover:border-line-strong transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="p-2.5 bg-app-raised border border-line rounded-md text-ink-muted flex-shrink-0 mt-0.5">
+                        <FileText className="w-5 h-5 text-accent" />
+                      </div>
+
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-xs text-ink">{doc.title}</span>
+                          {doc.isSigned && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-ok-soft text-ok border-ok/30 flex items-center gap-1 font-mono">
+                              <Check className="w-3 h-3" /> Assinado
+                            </span>
+                          )}
+                          {doc.requiresSignature && !doc.isSigned && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-warn-soft text-warn border-warn/30 font-mono">
+                              Assinatura Pendente
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-3 text-[11px] text-ink-muted font-sans flex-wrap">
+                          <span>Enviado em: <strong className="font-mono">{new Date(doc.uploadDate).toLocaleDateString('pt-BR')}</strong></span>
+                          <span>•</span>
+                          <span className="font-mono text-accent font-semibold">{doc.docType}</span>
+                        </div>
+
+                        {expInfo && (
+                          <div className="pt-0.5">
+                            <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border font-mono ${expInfo.color}`}>
+                              {expInfo.label}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-xs text-ink">{doc.title}</span>
-                        {doc.isSigned && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-ok-soft text-ok border-ok/30 flex items-center gap-1 font-mono">
-                            <Check className="w-3 h-3" /> Assinado
-                          </span>
-                        )}
-                        {doc.requiresSignature && !doc.isSigned && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-warn-soft text-warn border-warn/30 font-mono">
-                            Assinatura Pendente
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                      <a
+                        href={doc.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-md text-xs font-semibold text-ink-muted hover:text-ink hover:bg-app-raised border border-line transition-colors"
+                      >
+                        Visualizar
+                      </a>
 
-                      <div className="flex items-center gap-3 text-[11px] text-ink-muted font-sans flex-wrap">
-                        <span>Enviado em: <strong className="font-mono">{new Date(doc.uploadDate).toLocaleDateString('pt-BR')}</strong></span>
-                        <span>•</span>
-                        <span className="font-mono text-accent font-semibold">{doc.docType}</span>
-                      </div>
+                      {doc.requiresSignature && !doc.isSigned && (
+                        <button
+                          onClick={() => setSigningDoc(doc)}
+                          className="px-3.5 py-1.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors flex items-center gap-1.5"
+                        >
+                          <PenTool className="w-3.5 h-3.5" />
+                          <span>Assinar Eletronicamente</span>
+                        </button>
+                      )}
 
-                      {/* Alerta Visual de Vencimento */}
-                      {expInfo && (
-                        <div className="pt-0.5">
-                          <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border font-mono ${expInfo.color}`}>
-                            {expInfo.label}
-                          </span>
-                        </div>
+                      {doc.isSigned && (
+                        <button
+                          onClick={() => setAuditDoc(doc)}
+                          className="px-3 py-1.5 rounded-md text-xs font-bold text-ok bg-ok-soft border border-ok/30 hover:bg-ok/20 transition-colors flex items-center gap-1.5 font-mono"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-ok" />
+                          <span>Selo Auditoria</span>
+                        </button>
                       )}
                     </div>
                   </div>
-
-                  {/* AÇÕES & ASSINATURA ELETRÔNICA */}
-                  <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-                    <a
-                      href={doc.fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3 py-1.5 rounded-md text-xs font-semibold text-ink-muted hover:text-ink hover:bg-app-raised border border-line transition-colors"
-                    >
-                      Visualizar
-                    </a>
-
-                    {doc.requiresSignature && !doc.isSigned && (
-                      <button
-                        onClick={() => setSigningDoc(doc)}
-                        className="px-3.5 py-1.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors flex items-center gap-1.5"
-                      >
-                        <PenTool className="w-3.5 h-3.5" />
-                        <span>Assinar Eletronicamente</span>
-                      </button>
-                    )}
-
-                    {doc.isSigned && (
-                      <button
-                        onClick={() => setAuditDoc(doc)}
-                        className="px-3 py-1.5 rounded-md text-xs font-bold text-ok bg-ok-soft border border-ok/30 hover:bg-ok/20 transition-colors flex items-center gap-1.5 font-mono"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 text-ok" />
-                        <span>Selo Auditoria</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </MotionItem>
 
-        {/* MODAL DE ASSINATURA ELETRÔNICA COM ANIMAÇÃO */}
+        {/* MODAL DE ASSINATURA ELETRÔNICA */}
         <AnimatePresence>
           {signingDoc && (
             <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -405,13 +282,12 @@ export const DigitalDossierScreen: React.FC = () => {
                       Termo de Aceite e Validade Jurídica (MP 2.200-2/2001)
                     </p>
                     <p className="leading-relaxed text-ink-muted text-xs font-normal">
-                      Ao clicar em "Confirmar Assinatura", declaro que li e concordo com o conteúdo do documento. O sistema coletará meu endereço IP, data/hora e identificador para fins de auditoria jurídica.
+                      Ao clicar em "Confirmar Assinatura", declaro que li e concordo com o conteúdo do documento. O sistema registrará meu identificador, navegador e data/hora para fins de auditoria jurídica.
                     </p>
                   </div>
 
                   <div className="bg-app-raised p-3 rounded-lg border border-line text-[11px] font-mono text-ink-muted space-y-1">
                     <div>Assinante: <strong className="text-ink">{profile?.fullName}</strong></div>
-                    <div>Endereço IP: <strong className="text-accent">189.120.45.102</strong></div>
                     <div>Timestamp: <strong className="text-ink">{new Date().toLocaleString('pt-BR')}</strong></div>
                   </div>
                 </div>
@@ -436,7 +312,7 @@ export const DigitalDossierScreen: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* MODAL DE DETALHES DE AUDITORIA COM ANIMAÇÃO */}
+        {/* MODAL DE DETALHES DE AUDITORIA */}
         <AnimatePresence>
           {auditDoc && (
             <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -464,11 +340,6 @@ export const DigitalDossierScreen: React.FC = () => {
                   <div>
                     <span className="text-ink-faint block text-[10px]">ASSINADO EM:</span>
                     <span className="text-ok font-bold">{new Date(auditDoc.signedAt || '').toLocaleString('pt-BR')}</span>
-                  </div>
-
-                  <div>
-                    <span className="text-ink-faint block text-[10px]">ENDEREÇO IP:</span>
-                    <span className="text-ink">{auditDoc.signedIp}</span>
                   </div>
 
                   <div>
