@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { PDF417DocumentDecoder, DecodedCNHData } from '../lib/scanner/pdf417DocumentDecoder';
 import { validateCPF } from '../lib/validation/validators';
+import { supabase } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import {
   CheckCircle2,
   AlertTriangle,
@@ -35,6 +37,7 @@ export interface AdmissionFormData {
 }
 
 export const OnboardingScreen: React.FC = () => {
+  const { profile } = useAuth();
   const [isProcessingBarcode, setIsProcessingBarcode] = useState<boolean>(false);
   const [cnhDecodedData, setCnhDecodedData] = useState<DecodedCNHData | null>(null);
 
@@ -54,10 +57,10 @@ export const OnboardingScreen: React.FC = () => {
     bairro: '',
     cidade: '',
     uf: 'SP',
-    cargo: 'Engenheiro de Software Pleno',
-    departamento: 'Tecnologia da Informação',
-    email: 'novo.colaborador@empresa.com.br',
-    phone: '(11) 98765-4321',
+    cargo: '',
+    departamento: '',
+    email: '',
+    phone: '',
     signedContract: false,
   });
 
@@ -67,6 +70,7 @@ export const OnboardingScreen: React.FC = () => {
   const [signatureTypedName, setSignatureTypedName] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submittedSuccess, setSubmittedSuccess] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleBarcodeUpload = async (file: File) => {
     setIsProcessingBarcode(true);
@@ -156,17 +160,57 @@ export const OnboardingScreen: React.FC = () => {
     setSignatureModalOpen(false);
   };
 
-  const handleSubmitOnboarding = (e: React.FormEvent) => {
+  const handleSubmitOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.signedContract) {
       alert('Por favor, assine o contrato de trabalho digitalmente antes de submeter.');
       return;
     }
+
     setIsSubmitting(true);
-    setTimeout(() => {
+    setSubmitError(null);
+
+    if (!profile?.id) {
       setIsSubmitting(false);
-      setSubmittedSuccess(true);
-    }, 1200);
+      setSubmitError('Sessão inválida. Faça login novamente antes de enviar a admissão.');
+      return;
+    }
+
+    const { data: caller, error: callerError } = await supabase
+      .from('profiles')
+      .select('company_id')
+      .eq('id', profile.id)
+      .single();
+
+    if (callerError || !caller?.company_id) {
+      setIsSubmitting(false);
+      setSubmitError('Não foi possível identificar sua empresa. Tente novamente.');
+      return;
+    }
+
+    // Cria o profile como pendente de aprovação (is_active = false) — a Mesa de
+    // Validação do RH (OnboardingValidationScreen) revisa e ativa o cadastro.
+    const { error } = await supabase.from('profiles').insert({
+      company_id: caller.company_id,
+      full_name: formData.fullName,
+      cpf: formData.cpf,
+      email: formData.email,
+      cargo: formData.cargo,
+      departamento: formData.departamento,
+      birth_date: formData.birthDate || null,
+      rg_number: formData.rgNumber || null,
+      mother_name: formData.motherName || null,
+      is_active: false,
+    });
+
+    setIsSubmitting(false);
+
+    if (error) {
+      setSubmitError(error.message || 'Não foi possível enviar a admissão. Tente novamente.');
+      return;
+    }
+
+    setSubmittedSuccess(true);
   };
 
   return (
@@ -195,7 +239,20 @@ export const OnboardingScreen: React.FC = () => {
           <div className="bg-app-raised p-3 rounded-xl border border-line font-mono text-xs text-accent font-bold max-w-lg mx-auto break-all">
             {formData.signatureHash}
           </div>
-          <Button variant="primary" size="sm" onClick={() => setSubmittedSuccess(false)}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setSubmittedSuccess(false);
+              setCnhDecodedData(null);
+              setCpfValidationStatus('EMPTY');
+              setFormData({
+                fullName: '', cpf: '', birthDate: '', rgNumber: '', motherName: '',
+                cep: '', logradouro: '', bairro: '', cidade: '', uf: 'SP',
+                cargo: '', departamento: '', email: '', phone: '', signedContract: false,
+              });
+            }}
+          >
             Iniciar Novo Onboarding
           </Button>
         </Card>
@@ -407,6 +464,12 @@ export const OnboardingScreen: React.FC = () => {
                     )}
                   </div>
                 </div>
+
+                {submitError && (
+                  <div className="p-3 bg-crit-soft border border-crit/20 rounded-xl text-xs text-crit font-semibold">
+                    {submitError}
+                  </div>
+                )}
 
                 <div className="pt-4 flex justify-end">
                   <Button

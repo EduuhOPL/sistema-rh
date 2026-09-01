@@ -1,76 +1,40 @@
-import React, { useState } from 'react';
-import { Search, Check } from 'lucide-react';
-import { PageHeader, Card, Button, Badge, HoldToConfirm } from './ui';
-
-export interface PendingCandidate {
-  id: string;
-  fullName: string;
-  cpf: string;
-  birthDate: string;
-  rgNumber: string;
-  motherName: string;
-  cargo: string;
-  departamento: string;
-  submissionDate: string;
-  ocrConfidence: number;
-  docUrl: string;
-  status: 'PENDING_VALIDATION' | 'APPROVED' | 'REJECTED';
-}
-
-const MOCK_CANDIDATES: PendingCandidate[] = [
-  {
-    id: 'cand-001',
-    fullName: 'Mariana Oliveira da Silva',
-    cpf: '123.456.789-00',
-    birthDate: '1995-04-15',
-    rgNumber: '12.345.678-9',
-    motherName: 'Ana Lucia Oliveira da Silva',
-    cargo: 'Analista de RH Pleno',
-    departamento: 'Recursos Humanos',
-    submissionDate: '2026-08-11T14:00:00Z',
-    ocrConfidence: 97.8,
-    docUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=600',
-    status: 'PENDING_VALIDATION',
-  },
-  {
-    id: 'cand-002',
-    fullName: 'Carlos Eduardo Santos',
-    cpf: '987.654.321-11',
-    birthDate: '1990-08-22',
-    rgNumber: '45.678.901-2',
-    motherName: 'Maria Regina Santos',
-    cargo: 'Desenvolvedor Frontend Sênior',
-    departamento: 'Tecnologia da Informação',
-    submissionDate: '2026-08-10T16:30:00Z',
-    ocrConfidence: 98.4,
-    docUrl: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&q=80&w=600',
-    status: 'PENDING_VALIDATION',
-  },
-];
+import React, { useEffect, useState } from 'react';
+import { PageHeader, Card, Badge, HoldToConfirm } from './ui';
+import { useOnboardingValidationData, PendingCandidate } from './onboarding-validation/useOnboardingValidationData';
 
 export const OnboardingValidationScreen: React.FC = () => {
-  const [candidates, setCandidates] = useState<PendingCandidate[]>(MOCK_CANDIDATES);
-  const [selectedCandidate, setSelectedCandidate] = useState<PendingCandidate | null>(MOCK_CANDIDATES[0]);
+  const { candidates, loading, approveCandidate } = useOnboardingValidationData();
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const handleApproveCandidate = (id: string) => {
-    setCandidates((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: 'APPROVED' } : c))
-    );
-    setToast(`Admissão de ${selectedCandidate?.fullName} aprovada e perfil ativado no sistema!`);
-    setTimeout(() => setToast(null), 4000);
+  useEffect(() => {
+    if (!selectedCandidateId && candidates.length > 0) {
+      setSelectedCandidateId(candidates[0].id);
+    }
+  }, [candidates, selectedCandidateId]);
+
+  const selectedCandidate = candidates.find((c) => c.id === selectedCandidateId) || null;
+
+  const handleApproveCandidate = async (candidate: PendingCandidate) => {
+    try {
+      await approveCandidate(candidate.id);
+      setToast(`Admissão de ${candidate.fullName} aprovada e perfil ativado no sistema!`);
+      setTimeout(() => setToast(null), 4000);
+      setSelectedCandidateId(null);
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível aprovar a admissão.');
+      setTimeout(() => setToast(null), 4000);
+    }
   };
 
   return (
     <div className="space-y-6 font-sans text-ink pb-12 max-w-7xl mx-auto">
-      {/* HEADER DA MESA DE VALIDAÇÃO */}
       <PageHeader
         title="Mesa de Validação de Documentos do RH"
-        subtitle="Conferência dos documentos enviados pelos candidatos e aprovação das admissões"
+        subtitle="Conferência dos dados enviados pelos candidatos e aprovação das admissões"
         badge={<Badge variant="info" size="sm">OCR & Admissão Digital</Badge>}
       />
 
-      {/* TOAST DE FEEDBACK */}
       {toast && (
         <div className="p-4 bg-ok-soft border border-ok/20 text-ok rounded-xl text-xs font-semibold shadow-sm flex justify-between">
           <span>{toast}</span>
@@ -78,114 +42,88 @@ export const OnboardingValidationScreen: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {loading ? (
+        <p className="text-xs text-ink-muted text-center py-12">Carregando...</p>
+      ) : candidates.length === 0 ? (
+        <div className="p-8 bg-app-surface border border-dashed border-line rounded-xl text-center">
+          <p className="text-sm font-bold text-ink">Nenhuma admissão pendente de validação.</p>
+          <p className="text-xs text-ink-muted mt-1">Novas admissões enviadas em "Admissão Digital OCR" aparecem aqui.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="p-4 space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted px-2">
+              Fila de Admissões ({candidates.length})
+            </h2>
 
-        {/* LISTA DE CANDIDATOS PENDENTES DE ADMISSÃO */}
-        <Card className="p-4 space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted px-2">
-            Fila de Admissões ({candidates.filter(c => c.status === 'PENDING_VALIDATION').length})
-          </h2>
-
-          {candidates.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setSelectedCandidate(c)}
-              className={`w-full text-left p-4 rounded-xl border transition-all ${
-                selectedCandidate?.id === c.id
-                  ? 'bg-accent-soft border-accent shadow-sm ring-1 ring-accent'
-                  : 'bg-app-surface border-line hover:bg-app-raised'
-              }`}
-            >
-              <div className="flex justify-between items-start">
-                <h3 className="font-bold text-ink text-xs">{c.fullName}</h3>
-                <span className="text-[10px] font-mono font-bold text-ok bg-ok-soft px-1.5 py-0.5 rounded border border-ok/20 tabular-nums">
-                  OCR {c.ocrConfidence}%
-                </span>
-              </div>
-              <p className="text-[11px] text-ink-muted mt-0.5">{c.cargo}</p>
-              <span className="inline-block mt-2 text-[11px] font-mono text-accent font-bold tabular-nums">
-                CPF: {c.cpf}
-              </span>
-            </button>
-          ))}
-        </Card>
-
-        {/* COMPARAÇÃO LADO A LADO */}
-        {selectedCandidate && (
-          <Card className="lg:col-span-2 p-6 space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-line">
-              <div>
-                <h2 className="text-sm font-bold text-ink">{selectedCandidate.fullName}</h2>
-                <p className="text-xs text-ink-muted">
-                  Cargo: {selectedCandidate.cargo} • {selectedCandidate.departamento}
-                </p>
-              </div>
-
-              <Badge
-                variant={selectedCandidate.status === 'APPROVED' ? 'success' : 'warning'}
-                size="sm"
+            {candidates.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setSelectedCandidateId(c.id)}
+                className={`w-full text-left p-4 rounded-xl border transition-all ${
+                  selectedCandidateId === c.id
+                    ? 'bg-accent-soft border-accent shadow-sm ring-1 ring-accent'
+                    : 'bg-app-surface border-line hover:bg-app-raised'
+                }`}
               >
-                {selectedCandidate.status === 'APPROVED' ? 'Admissão Aprovada' : 'Aguardando Validação'}
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Lado Esquerdo: Imagem do Documento Lido */}
-              <div className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-                  Documento Enviado pelo Candidato
-                </span>
-                <div className="bg-app-raised p-2 rounded-xl border border-line h-64 flex items-center justify-center overflow-hidden">
-                  <img
-                    src={selectedCandidate.docUrl}
-                    alt="Documento do Candidato"
-                    className="w-full h-full object-cover rounded"
-                  />
+                <div className="flex justify-between items-start">
+                  <h3 className="font-bold text-ink text-xs">{c.fullName}</h3>
                 </div>
+                <p className="text-[11px] text-ink-muted mt-0.5">{c.cargo}</p>
+                <span className="inline-block mt-2 text-[11px] font-mono text-accent font-bold tabular-nums">CPF: {c.cpf}</span>
+              </button>
+            ))}
+          </Card>
+
+          {selectedCandidate && (
+            <Card className="lg:col-span-2 p-6 space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-line">
+                <div>
+                  <h2 className="text-sm font-bold text-ink">{selectedCandidate.fullName}</h2>
+                  <p className="text-xs text-ink-muted">
+                    Cargo: {selectedCandidate.cargo} • {selectedCandidate.departamento}
+                  </p>
+                </div>
+                <Badge variant="warning" size="sm">Aguardando Validação</Badge>
               </div>
 
-              {/* Lado Direito: Dados Extraídos pelo OCR */}
               <div className="space-y-3 bg-app-raised p-4 rounded-xl border border-line">
-                <div className="flex justify-between items-center pb-2 border-b border-line">
-                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
-                    Dados Extraídos via OCR
-                  </span>
-                  <span className="text-[11px] font-mono text-ok font-bold tabular-nums">
-                    Confiança: {selectedCandidate.ocrConfidence}%
-                  </span>
-                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-accent block pb-2 border-b border-line">
+                  Dados Cadastrais Enviados na Admissão
+                </span>
 
-                <div className="space-y-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-ink-muted block">Nome Completo:</span>
                     <span className="font-bold text-ink text-xs">{selectedCandidate.fullName}</span>
                   </div>
-
                   <div>
                     <span className="text-ink-muted block">CPF:</span>
                     <span className="font-mono font-bold text-accent tabular-nums">{selectedCandidate.cpf}</span>
                   </div>
-
                   <div>
                     <span className="text-ink-muted block">Data de Nascimento:</span>
-                    <span className="font-mono text-ink tabular-nums">{selectedCandidate.birthDate}</span>
+                    <span className="font-mono text-ink tabular-nums">
+                      {selectedCandidate.birthDate || 'Não informado'}
+                    </span>
                   </div>
-
                   <div>
                     <span className="text-ink-muted block">Número do RG:</span>
-                    <span className="font-mono text-ink tabular-nums">{selectedCandidate.rgNumber}</span>
+                    <span className="font-mono text-ink tabular-nums">{selectedCandidate.rgNumber || 'Não informado'}</span>
                   </div>
-
-                  <div>
+                  <div className="sm:col-span-2">
                     <span className="text-ink-muted block">Filiação / Nome da Mãe:</span>
-                    <span className="text-ink">{selectedCandidate.motherName}</span>
+                    <span className="text-ink">{selectedCandidate.motherName || 'Não informado'}</span>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="text-ink-muted block">Enviado em:</span>
+                    <span className="font-mono text-ink tabular-nums">
+                      {new Date(selectedCandidate.submissionDate).toLocaleString('pt-BR')}
+                    </span>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Botões de Ação do RH */}
-            {selectedCandidate.status === 'PENDING_VALIDATION' && (
               <div className="pt-4 border-t border-line flex justify-end gap-3">
                 <HoldToConfirm
                   variant="success"
@@ -193,14 +131,13 @@ export const OnboardingValidationScreen: React.FC = () => {
                   label="Confirmar dados e aprovar admissão"
                   confirmingLabel="Aprovando admissão..."
                   doneLabel="Admissão aprovada!"
-                  onConfirm={() => handleApproveCandidate(selectedCandidate.id)}
+                  onConfirm={() => handleApproveCandidate(selectedCandidate)}
                 />
               </div>
-            )}
-          </Card>
-        )}
-
-      </div>
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 };
