@@ -1,128 +1,97 @@
 import React, { useState } from 'react';
 import { m, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useEvaluations } from '../hooks/useEvaluations';
 import { InteractiveNineBoxGrid } from './desempenho/InteractiveNineBoxGrid';
+import { useNineBoxData, useSubmitEvaluation } from './desempenho/usePerformanceData';
 import { BarChart3 } from 'lucide-react';
 import { MotionContainer, MotionItem, MotionCard } from './ui/motion/MotionWrapper';
-
-// ==============================================================================
-// TIPOS E INTERFACES DA MATRIZ 9-BOX, AVALIAÇÃO E PDI
-// ==============================================================================
+import { PdiGoal } from '../types/rh';
 
 export type EvaluationType = 'AUTOAVALIACAO' | 'GESTOR' | '360';
 
-export interface NineBoxEmployee {
-  id: string;
-  fullName: string;
-  cargo: string;
-  departamento: string;
-  avatarUrl: string;
-  performanceScore: number; // 1 a 5 (1: Baixo, 3: Médio, 5: Alto)
-  potentialScore: number;   // 1 a 5 (1: Baixo, 3: Médio, 5: Alto)
-}
-
-export interface PDIGoal {
-  id: string;
-  userId: string;
-  title: string;
-  description: string;
-  category: 'Técnica' | 'Comportamental' | 'Liderança' | 'Certificação';
-  dueDate: string;         // YYYY-MM-DD
-  status: 'NAO_INICIADO' | 'EM_ANDAMENTO' | 'CONCLUIDO';
-  progressPercent: number;
-}
-
-const MOCK_PDI_GOALS: PDIGoal[] = [
-  {
-    id: 'pdi-1',
-    userId: 'usr-101',
-    title: 'Certificação AWS Solutions Architect Associate',
-    description: 'Obter a certificação de arquitetura de nuvem para liderar a migração do sistema.',
-    category: 'Certificação',
-    dueDate: '2026-11-30',
-    status: 'EM_ANDAMENTO',
-    progressPercent: 65,
-  },
-  {
-    id: 'pdi-2',
-    userId: 'usr-101',
-    title: 'Curso de Comunicação Não-Violenta e Liderança',
-    description: 'Concluir os módulos do LMS interno focados em gestão de conflitos e feedbacks.',
-    category: 'Liderança',
-    dueDate: '2026-09-15',
-    status: 'CONCLUIDO',
-    progressPercent: 100,
-  },
-  {
-    id: 'pdi-3',
-    userId: 'usr-101',
-    title: 'Implementação da Suíte de Testes Automatizados E2E',
-    description: 'Aumentar a cobertura de testes automatizados para 85% no repositório principal.',
-    category: 'Técnica',
-    dueDate: '2026-12-15',
-    status: 'EM_ANDAMENTO',
-    progressPercent: 40,
-  },
-];
-
 export const PerformancePDIScreen: React.FC = () => {
   const { profile } = useAuth();
-  
-  // ----------------------------------------------------------------------------
-  // ESTADOS DA TELA
-  // ----------------------------------------------------------------------------
-  const [activeSubTab, setActiveSubTab] = useState<'9BOX' | 'EVALUATION' | 'PDI'>('9BOX');
-  const [pdiGoals, setPdiGoals] = useState<PDIGoal[]>(MOCK_PDI_GOALS);
-  const [isGoalModalOpen, setIsGoalModalOpen] = useState<boolean>(false);
+  const { goals: pdiGoals, addGoal, toggleGoalStatus } = useEvaluations();
+  const { employees } = useNineBoxData();
+  const { submitEvaluation } = useSubmitEvaluation();
 
-  // Formulário de Nova Avaliação
+  const [activeSubTab, setActiveSubTab] = useState<'9BOX' | 'EVALUATION' | 'PDI'>('9BOX');
+  const [isGoalModalOpen, setIsGoalModalOpen] = useState<boolean>(false);
+  const [isSavingEvaluation, setIsSavingEvaluation] = useState(false);
+
   const [evalForm, setEvalForm] = useState({
     cycleName: 'Ciclo Anual de Desempenho 2026',
     evalType: 'GESTOR' as EvaluationType,
-    evaluatedId: 'usr-101',
+    evaluatedId: '',
     performance: 4,
     potential: 4,
     comments: '',
   });
 
-  // Formulário de Novo PDI
   const [goalForm, setGoalForm] = useState({
     title: '',
     description: '',
-    category: 'Técnica' as PDIGoal['category'],
+    category: 'Técnica' as PdiGoal['category'],
     dueDate: '2026-12-31',
   });
 
   const [toast, setToast] = useState<string | null>(null);
 
-  // Submeter Avaliação de Desempenho
-  const handleSaveEvaluation = (e: React.FormEvent) => {
+  const handleSaveEvaluation = async (e: React.FormEvent) => {
     e.preventDefault();
-    setToast(`Avaliação de Desempenho registrada com sucesso para o Ciclo 2026!`);
-    setTimeout(() => setToast(null), 4000);
-    setActiveSubTab('9BOX');
+    if (!evalForm.evaluatedId) {
+      setToast('Selecione o colaborador avaliado.');
+      setTimeout(() => setToast(null), 4000);
+      return;
+    }
+
+    setIsSavingEvaluation(true);
+    try {
+      await submitEvaluation({
+        cycleName: evalForm.cycleName,
+        evaluationType: evalForm.evalType,
+        evaluatedId: evalForm.evaluatedId,
+        performance: evalForm.performance,
+        potential: evalForm.potential,
+        comments: evalForm.comments,
+      });
+      setToast('Avaliação de Desempenho registrada com sucesso!');
+      setTimeout(() => setToast(null), 4000);
+      setActiveSubTab('9BOX');
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível salvar a avaliação.');
+      setTimeout(() => setToast(null), 4000);
+    } finally {
+      setIsSavingEvaluation(false);
+    }
   };
 
-  // Submeter Nova Meta de PDI
-  const handleCreateGoal = (e: React.FormEvent) => {
+  const handleCreateGoal = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newGoal: PDIGoal = {
-      id: `pdi-${Date.now()}`,
-      userId: profile?.id || 'usr-101',
-      title: goalForm.title,
-      description: goalForm.description,
-      category: goalForm.category,
-      dueDate: goalForm.dueDate,
-      status: 'EM_ANDAMENTO',
-      progressPercent: 10,
-    };
+    if (!profile?.id) return;
 
-    setPdiGoals((prev) => [...prev, newGoal]);
-    setIsGoalModalOpen(false);
-    setGoalForm({ title: '', description: '', category: 'Técnica', dueDate: '2026-12-31' });
-    setToast('Nova meta de PDI adicionada ao plano de desenvolvimento!');
-    setTimeout(() => setToast(null), 4000);
+    try {
+      await addGoal({
+        user_id: profile.id,
+        title: goalForm.title,
+        description: goalForm.description,
+        category: goalForm.category,
+        due_date: goalForm.dueDate,
+        status: 'EM_ANDAMENTO',
+      });
+      setIsGoalModalOpen(false);
+      setGoalForm({ title: '', description: '', category: 'Técnica', dueDate: '2026-12-31' });
+      setToast('Nova meta de PDI adicionada ao plano de desenvolvimento!');
+      setTimeout(() => setToast(null), 4000);
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível salvar a meta.');
+      setTimeout(() => setToast(null), 4000);
+    }
   };
+
+  const progressForStatus = (status: PdiGoal['status']) =>
+    status === 'CONCLUIDO' ? 100 : status === 'EM_ANDAMENTO' ? 50 : 0;
 
   return (
     <MotionContainer className="space-y-6 font-sans text-ink selection:bg-accent selection:text-white">
@@ -143,7 +112,6 @@ export const PerformancePDIScreen: React.FC = () => {
               </p>
             </div>
 
-            {/* Abas Alternadoras com Mola */}
             <div className="flex items-center gap-1.5 bg-app-raised p-1 rounded-lg border border-line">
               <button
                 onClick={() => setActiveSubTab('9BOX')}
@@ -152,11 +120,7 @@ export const PerformancePDIScreen: React.FC = () => {
                 }`}
               >
                 {activeSubTab === '9BOX' && (
-                  <m.div
-                    layoutId="pdi-tab-indicator"
-                    className="absolute inset-0 bg-accent rounded-md shadow-xs"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
+                  <m.div layoutId="pdi-tab-indicator" className="absolute inset-0 bg-accent rounded-md shadow-xs" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
                 )}
                 <span className="relative z-10">Matriz 9-Box</span>
               </button>
@@ -168,11 +132,7 @@ export const PerformancePDIScreen: React.FC = () => {
                 }`}
               >
                 {activeSubTab === 'EVALUATION' && (
-                  <m.div
-                    layoutId="pdi-tab-indicator"
-                    className="absolute inset-0 bg-accent rounded-md shadow-xs"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
+                  <m.div layoutId="pdi-tab-indicator" className="absolute inset-0 bg-accent rounded-md shadow-xs" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
                 )}
                 <span className="relative z-10">Nova Avaliação</span>
               </button>
@@ -184,11 +144,7 @@ export const PerformancePDIScreen: React.FC = () => {
                 }`}
               >
                 {activeSubTab === 'PDI' && (
-                  <m.div
-                    layoutId="pdi-tab-indicator"
-                    className="absolute inset-0 bg-accent rounded-md shadow-xs"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
+                  <m.div layoutId="pdi-tab-indicator" className="absolute inset-0 bg-accent rounded-md shadow-xs" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
                 )}
                 <span className="relative z-10">Meu PDI</span>
               </button>
@@ -196,7 +152,6 @@ export const PerformancePDIScreen: React.FC = () => {
           </header>
         </MotionItem>
 
-        {/* TOAST DE FEEDBACK */}
         {toast && (
           <MotionItem>
             <div className="p-4 bg-ok-soft border border-ok/20 text-ok-text rounded-lg text-xs font-semibold flex justify-between shadow-xs">
@@ -206,14 +161,12 @@ export const PerformancePDIScreen: React.FC = () => {
           </MotionItem>
         )}
 
-        {/* VISÃO MATRIZ 9-BOX */}
         {activeSubTab === '9BOX' && (
           <MotionItem>
             <InteractiveNineBoxGrid />
           </MotionItem>
         )}
 
-        {/* FORMULÁRIO DE AVALIAÇÃO */}
         {activeSubTab === 'EVALUATION' && (
           <MotionItem>
             <form onSubmit={handleSaveEvaluation} className="bg-app-surface border border-line rounded-lg p-6 shadow-xs space-y-6">
@@ -224,9 +177,24 @@ export const PerformancePDIScreen: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-ink-muted mb-1">
-                    Nome do Ciclo de Avaliação *
-                  </label>
+                  <label className="block text-xs font-bold text-ink-muted mb-1">Colaborador Avaliado *</label>
+                  <select
+                    required
+                    value={evalForm.evaluatedId}
+                    onChange={(e) => setEvalForm({ ...evalForm, evaluatedId: e.target.value })}
+                    className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+                  >
+                    <option value="">Selecione...</option>
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name} — {emp.role}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-ink-muted mb-1">Nome do Ciclo de Avaliação *</label>
                   <input
                     type="text"
                     required
@@ -237,9 +205,7 @@ export const PerformancePDIScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-ink-muted mb-1">
-                    Tipo de Avaliação *
-                  </label>
+                  <label className="block text-xs font-bold text-ink-muted mb-1">Tipo de Avaliação *</label>
                   <select
                     value={evalForm.evalType}
                     onChange={(e) => setEvalForm({ ...evalForm, evalType: e.target.value as EvaluationType })}
@@ -251,7 +217,6 @@ export const PerformancePDIScreen: React.FC = () => {
                   </select>
                 </div>
 
-                {/* Slider de Desempenho */}
                 <div className="bg-app-raised p-4 rounded-lg border border-line space-y-2">
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-ink uppercase tracking-wider text-[11px]">Nota de Desempenho</span>
@@ -268,7 +233,6 @@ export const PerformancePDIScreen: React.FC = () => {
                   />
                 </div>
 
-                {/* Slider de Potencial */}
                 <div className="bg-app-raised p-4 rounded-lg border border-line space-y-2">
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-ink uppercase tracking-wider text-[11px]">Nota de Potencial</span>
@@ -286,9 +250,7 @@ export const PerformancePDIScreen: React.FC = () => {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-ink-muted mb-1">
-                    Parecer Qualitativo e Feedback *
-                  </label>
+                  <label className="block text-xs font-bold text-ink-muted mb-1">Parecer Qualitativo e Feedback *</label>
                   <textarea
                     rows={3}
                     required
@@ -303,24 +265,23 @@ export const PerformancePDIScreen: React.FC = () => {
               <div className="pt-2 flex justify-end">
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors"
+                  disabled={isSavingEvaluation}
+                  className="px-5 py-2.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors disabled:opacity-60"
                 >
-                  Salvar Avaliação
+                  {isSavingEvaluation ? 'Salvando...' : 'Salvar Avaliação'}
                 </button>
               </div>
             </form>
           </MotionItem>
         )}
 
-        {/* PLANO DE DESENVOLVIMENTO INDIVIDUAL (PDI) */}
         {activeSubTab === 'PDI' && (
           <MotionItem>
             <div className="bg-app-surface border border-line rounded-lg p-6 shadow-xs space-y-6">
-              
               <div className="flex justify-between items-center border-b border-line pb-4">
                 <div>
                   <h2 className="text-base font-bold text-ink">Plano de Desenvolvimento Individual (PDI)</h2>
-                  <p className="text-xs text-ink-muted mt-0.5 font-normal">Acompanhamento das metas de evolução profissional e carreira do colaborador.</p>
+                  <p className="text-xs text-ink-muted mt-0.5 font-normal">Acompanhamento das suas metas de evolução profissional e carreira.</p>
                 </div>
 
                 <button
@@ -331,55 +292,61 @@ export const PerformancePDIScreen: React.FC = () => {
                 </button>
               </div>
 
-              {/* LISTA DE METAS DE PDI */}
-              <div className="space-y-3">
-                {pdiGoals.map((goal) => (
-                  <MotionCard key={goal.id} className="p-4 space-y-3">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <span className="text-[10px] font-bold text-accent bg-accent-soft px-2 py-0.5 rounded border border-accent/20">
-                          {goal.category}
-                        </span>
-                        <h3 className="text-sm font-bold text-ink mt-1.5">{goal.title}</h3>
-                      </div>
-
-                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded border ${
-                        goal.status === 'CONCLUIDO'
-                          ? 'bg-ok-soft text-ok border-ok/30'
-                          : 'bg-warn-soft text-warn border-warn/30'
-                      }`}>
-                        {goal.status === 'CONCLUIDO' ? 'Concluído' : 'Em Andamento'}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-ink-muted font-normal">{goal.description}</p>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-line">
-                      <span className="text-xs text-ink-muted font-mono">
-                        Prazo Limite: <strong className="text-ink">{goal.dueDate}</strong>
-                      </span>
-
-                      <div className="flex items-center gap-3 w-48">
-                        <div className="flex-1 h-2 bg-app-sunk rounded-full overflow-hidden">
-                          <m.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${goal.progressPercent}%` }}
-                            transition={{ duration: 0.6, ease: 'easeOut' }}
-                            className="h-full bg-accent rounded-full"
-                          />
+              {pdiGoals.length === 0 ? (
+                <p className="text-xs text-ink-muted text-center py-8">Nenhuma meta de PDI cadastrada ainda.</p>
+              ) : (
+                <div className="space-y-3">
+                  {pdiGoals.map((goal) => (
+                    <MotionCard key={goal.id} className="p-4 space-y-3">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <span className="text-[10px] font-bold text-accent bg-accent-soft px-2 py-0.5 rounded border border-accent/20">
+                            {goal.category}
+                          </span>
+                          <h3 className="text-sm font-bold text-ink mt-1.5">{goal.title}</h3>
                         </div>
-                        <span className="text-xs font-mono font-bold text-accent tabular-nums">{goal.progressPercent}%</span>
-                      </div>
-                    </div>
-                  </MotionCard>
-                ))}
-              </div>
 
+                        <button
+                          onClick={() => toggleGoalStatus(goal)}
+                          className={`text-xs font-bold px-2.5 py-0.5 rounded border transition-colors ${
+                            goal.status === 'CONCLUIDO'
+                              ? 'bg-ok-soft text-ok border-ok/30'
+                              : goal.status === 'EM_ANDAMENTO'
+                              ? 'bg-warn-soft text-warn border-warn/30'
+                              : 'bg-app-raised text-ink-muted border-line'
+                          }`}
+                        >
+                          {goal.status === 'CONCLUIDO' ? 'Concluído' : goal.status === 'EM_ANDAMENTO' ? 'Em Andamento' : 'Não Iniciado'}
+                        </button>
+                      </div>
+
+                      <p className="text-xs text-ink-muted font-normal">{goal.description}</p>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-line">
+                        <span className="text-xs text-ink-muted font-mono">
+                          Prazo Limite: <strong className="text-ink">{goal.due_date}</strong>
+                        </span>
+
+                        <div className="flex items-center gap-3 w-48">
+                          <div className="flex-1 h-2 bg-app-sunk rounded-full overflow-hidden">
+                            <m.div
+                              initial={{ width: 0 }}
+                              animate={{ width: `${progressForStatus(goal.status)}%` }}
+                              transition={{ duration: 0.6, ease: 'easeOut' }}
+                              className="h-full bg-accent rounded-full"
+                            />
+                          </div>
+                          <span className="text-xs font-mono font-bold text-accent tabular-nums">{progressForStatus(goal.status)}%</span>
+                        </div>
+                      </div>
+                    </MotionCard>
+                  ))}
+                </div>
+              )}
             </div>
           </MotionItem>
         )}
 
-        {/* MODAL DE CADASTRO DE META DE PDI */}
         <AnimatePresence>
           {isGoalModalOpen && (
             <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">

@@ -1,102 +1,78 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import { PdiGoal } from '../types/rh';
 
-export const MOCK_PDI_GOALS: PdiGoal[] = [
-  {
-    id: 'pdi-01',
-    user_id: 'usr-colab-101',
-    title: 'Certificação AWS Solutions Architect Associate',
-    description: 'Aprofundamento técnico em arquitetura de nuvem e segurança distribuída.',
-    category: 'Técnica',
-    due_date: '2026-10-31',
-    status: 'EM_ANDAMENTO',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: 'pdi-02',
-    user_id: 'usr-colab-101',
-    title: 'Workshop de Comunicação Assertiva para Liderança',
-    description: 'Desenvolvimento de soft skills e apresentação de projetos para diretoria.',
-    category: 'Liderança',
-    due_date: '2026-09-15',
-    status: 'CONCLUIDO',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: 'pdi-03',
-    user_id: 'usr-colab-101',
-    title: 'Mentoria Externa de Arquitetura Microfrontends',
-    description: 'Participação em sessões mensais de mentoria técnica para evolução da plataforma.',
-    category: 'Inovação',
-    due_date: '2026-12-20',
-    status: 'NAO_INICIADO',
-    created_at: new Date().toISOString(),
-  },
-];
+async function fetchGoals(userId: string): Promise<PdiGoal[]> {
+  if (!isSupabaseConfigured) return [];
 
-async function fetchGoals(): Promise<PdiGoal[]> {
-  if (isSupabaseConfigured) {
-    try {
-      const { data, error } = await supabase.from('pdi_goals').select('*');
-      if (error) throw error;
-      return (data ?? []).map((g: any) => ({
-        id: g.id,
-        user_id: g.user_id,
-        title: g.title,
-        description: g.description,
-        category: g.category,
-        due_date: g.due_date,
-        status: g.status,
-        created_at: g.created_at,
-      }));
-    } catch (e) {
-      console.warn('Fallback MOCK para PDI:', e);
-    }
-  }
-  return MOCK_PDI_GOALS;
+  const { data, error } = await supabase.from('pdi_goals').select('*').eq('user_id', userId).order('due_date', { ascending: true });
+  if (error) throw error;
+
+  return (data ?? []).map((g: any) => ({
+    id: g.id,
+    user_id: g.user_id,
+    title: g.title,
+    description: g.description,
+    category: g.category,
+    due_date: g.due_date,
+    status: g.status,
+    created_at: g.created_at,
+  }));
 }
 
 export function useEvaluations() {
+  const { profile } = useAuth();
   const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useQuery<PdiGoal[]>({
-    queryKey: ['pdi_goals'],
-    queryFn: fetchGoals,
+    queryKey: ['pdi_goals', profile?.id],
+    queryFn: () => fetchGoals(profile!.id),
+    enabled: Boolean(profile?.id),
   });
 
-  const addGoal = (newGoal: Omit<PdiGoal, 'id' | 'created_at'>) => {
-    const goalItem: PdiGoal = {
-      ...newGoal,
-      id: `pdi-${Date.now()}`,
-      created_at: new Date().toISOString(),
-    };
-    queryClient.setQueryData<PdiGoal[]>(['pdi_goals'], (old) => [goalItem, ...(old ?? MOCK_PDI_GOALS)]);
-  };
+  const addGoalMutation = useMutation({
+    mutationFn: async (newGoal: Omit<PdiGoal, 'id' | 'created_at'>) => {
+      const { data: inserted, error } = await supabase
+        .from('pdi_goals')
+        .insert({
+          user_id: newGoal.user_id,
+          title: newGoal.title,
+          description: newGoal.description,
+          category: newGoal.category,
+          due_date: newGoal.due_date,
+          status: newGoal.status,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return inserted as PdiGoal;
+    },
+    onSuccess: (inserted) => {
+      queryClient.setQueryData<PdiGoal[]>(['pdi_goals', profile?.id], (old) => [inserted, ...(old ?? [])]);
+    },
+  });
 
-  const toggleGoalStatus = (goalId: string) => {
-    queryClient.setQueryData<PdiGoal[]>(['pdi_goals'], (old) => {
-      const list = old ?? MOCK_PDI_GOALS;
-      return list.map((item) => {
-        if (item.id === goalId) {
-          const nextStatus =
-            item.status === 'NAO_INICIADO'
-              ? 'EM_ANDAMENTO'
-              : item.status === 'EM_ANDAMENTO'
-              ? 'CONCLUIDO'
-              : 'NAO_INICIADO';
-          return { ...item, status: nextStatus };
-        }
-        return item;
-      });
-    });
-  };
+  const toggleGoalStatusMutation = useMutation({
+    mutationFn: async (goal: PdiGoal) => {
+      const nextStatus =
+        goal.status === 'NAO_INICIADO' ? 'EM_ANDAMENTO' : goal.status === 'EM_ANDAMENTO' ? 'CONCLUIDO' : 'NAO_INICIADO';
+      const { error } = await supabase.from('pdi_goals').update({ status: nextStatus }).eq('id', goal.id);
+      if (error) throw error;
+      return nextStatus;
+    },
+    onSuccess: (nextStatus, goal) => {
+      queryClient.setQueryData<PdiGoal[]>(['pdi_goals', profile?.id], (old) =>
+        (old ?? []).map((item) => (item.id === goal.id ? { ...item, status: nextStatus as PdiGoal['status'] } : item))
+      );
+    },
+  });
 
   return {
-    goals: data ?? MOCK_PDI_GOALS,
+    goals: data ?? [],
     loading: isLoading,
     refresh: () => refetch().then(() => {}),
-    addGoal,
-    toggleGoalStatus,
+    addGoal: addGoalMutation.mutateAsync,
+    toggleGoalStatus: (goal: PdiGoal) => toggleGoalStatusMutation.mutateAsync(goal),
   };
 }
