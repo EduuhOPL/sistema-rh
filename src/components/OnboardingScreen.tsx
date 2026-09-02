@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { PDF417DocumentDecoder, DecodedCNHData } from '../lib/scanner/pdf417DocumentDecoder';
 import { validateCPF } from '../lib/validation/validators';
 import { supabase } from '../lib/supabaseClient';
+import { uploadHrDocument } from '../lib/storage/hrDocuments';
 import { useAuth } from '../context/AuthContext';
 import {
   CheckCircle2,
@@ -40,6 +41,7 @@ export const OnboardingScreen: React.FC = () => {
   const { profile } = useAuth();
   const [isProcessingBarcode, setIsProcessingBarcode] = useState<boolean>(false);
   const [cnhDecodedData, setCnhDecodedData] = useState<DecodedCNHData | null>(null);
+  const [cnhFile, setCnhFile] = useState<File | null>(null);
 
   const cpfInputRef = useRef<HTMLInputElement>(null);
   const birthDateInputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +76,7 @@ export const OnboardingScreen: React.FC = () => {
 
   const handleBarcodeUpload = async (file: File) => {
     setIsProcessingBarcode(true);
+    setCnhFile(file);
     try {
       const decoded = await PDF417DocumentDecoder.scanImageAndDecodePDF417(file);
       setCnhDecodedData(decoded);
@@ -190,26 +193,49 @@ export const OnboardingScreen: React.FC = () => {
 
     // Cria o profile como pendente de aprovação (is_active = false) — a Mesa de
     // Validação do RH (OnboardingValidationScreen) revisa e ativa o cadastro.
-    const { error } = await supabase.from('profiles').insert({
-      company_id: caller.company_id,
-      full_name: formData.fullName,
-      cpf: formData.cpf,
-      email: formData.email,
-      cargo: formData.cargo,
-      departamento: formData.departamento,
-      birth_date: formData.birthDate || null,
-      rg_number: formData.rgNumber || null,
-      mother_name: formData.motherName || null,
-      is_active: false,
-    });
+    const { data: newProfile, error } = await supabase
+      .from('profiles')
+      .insert({
+        company_id: caller.company_id,
+        full_name: formData.fullName,
+        cpf: formData.cpf,
+        email: formData.email,
+        cargo: formData.cargo,
+        departamento: formData.departamento,
+        birth_date: formData.birthDate || null,
+        rg_number: formData.rgNumber || null,
+        mother_name: formData.motherName || null,
+        is_active: false,
+      })
+      .select('id')
+      .single();
 
-    setIsSubmitting(false);
-
-    if (error) {
-      setSubmitError(error.message || 'Não foi possível enviar a admissão. Tente novamente.');
+    if (error || !newProfile) {
+      setIsSubmitting(false);
+      setSubmitError(error?.message || 'Não foi possível enviar a admissão. Tente novamente.');
       return;
     }
 
+    // Anexa a foto da CNH lida no passo 1 ao dossiê do candidato, para o RH
+    // conferir o documento original na Mesa de Validação (não é só a leitura
+    // por OCR, é a imagem em si).
+    if (cnhFile) {
+      try {
+        const path = await uploadHrDocument(caller.company_id, newProfile.id, cnhFile);
+        await supabase.from('documents').insert({
+          company_id: caller.company_id,
+          user_id: newProfile.id,
+          doc_type: 'CNH',
+          title: 'CNH - Leitura de Admissão',
+          file_url: path,
+          status: 'PENDENTE',
+        });
+      } catch (uploadErr) {
+        console.error('Erro ao anexar foto da CNH ao dossiê:', uploadErr);
+      }
+    }
+
+    setIsSubmitting(false);
     setSubmittedSuccess(true);
   };
 
@@ -245,6 +271,7 @@ export const OnboardingScreen: React.FC = () => {
             onClick={() => {
               setSubmittedSuccess(false);
               setCnhDecodedData(null);
+              setCnhFile(null);
               setCpfValidationStatus('EMPTY');
               setFormData({
                 fullName: '', cpf: '', birthDate: '', rgNumber: '', motherName: '',

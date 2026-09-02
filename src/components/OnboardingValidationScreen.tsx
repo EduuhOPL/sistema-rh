@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { FileImage } from 'lucide-react';
 import { PageHeader, Card, Badge, HoldToConfirm } from './ui';
 import { useOnboardingValidationData, PendingCandidate } from './onboarding-validation/useOnboardingValidationData';
 
 export const OnboardingValidationScreen: React.FC = () => {
-  const { candidates, loading, approveCandidate } = useOnboardingValidationData();
+  const { candidates, loading, approveCandidate, viewCandidateDocument } = useOnboardingValidationData();
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -14,6 +15,16 @@ export const OnboardingValidationScreen: React.FC = () => {
   }, [candidates, selectedCandidateId]);
 
   const selectedCandidate = candidates.find((c) => c.id === selectedCandidateId) || null;
+
+  const handleViewDocument = async (documentPath: string) => {
+    try {
+      const signedUrl = await viewCandidateDocument(documentPath);
+      window.open(signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível abrir o documento.');
+      setTimeout(() => setToast(null), 4000);
+    }
+  };
 
   const handleApproveCandidate = async (candidate: PendingCandidate) => {
     try {
@@ -88,9 +99,20 @@ export const OnboardingValidationScreen: React.FC = () => {
               </div>
 
               <div className="space-y-3 bg-app-raised p-4 rounded-xl border border-line">
-                <span className="text-xs font-bold uppercase tracking-wider text-accent block pb-2 border-b border-line">
-                  Dados Cadastrais Enviados na Admissão
-                </span>
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
+                    Dados Cadastrais Enviados na Admissão
+                  </span>
+                  {selectedCandidate.documentPath && (
+                    <button
+                      onClick={() => handleViewDocument(selectedCandidate.documentPath!)}
+                      className="text-[11px] font-bold text-accent hover:text-accent-hover flex items-center gap-1.5"
+                    >
+                      <FileImage className="w-3.5 h-3.5" />
+                      <span>Ver Foto da CNH Enviada</span>
+                    </button>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>

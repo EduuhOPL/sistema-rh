@@ -1,14 +1,27 @@
 import React, { useState, useMemo } from 'react';
 import { m, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
-import { FolderArchive, FileText, Check, PenTool, ShieldCheck } from 'lucide-react';
+import { FolderArchive, FileText, Check, PenTool, ShieldCheck, Upload } from 'lucide-react';
 import { MotionContainer, MotionItem } from './ui/motion/MotionWrapper';
 import { DigitalDocument, DocumentFolder, FOLDER_CONFIG } from './dossier/types';
 import { useDigitalDossierData } from './dossier/useDigitalDossierData';
 
+const UPLOADABLE_DOC_TYPES = ['RG', 'CPF', 'CNH', 'COMPROVANTE_RESIDENCIA', 'DIPLOMA', 'CONTRATO_TRABALHO', 'ATESTADO_MEDICO', 'OUTROS'];
+
+const DOC_TYPE_LABELS: Record<string, string> = {
+  RG: 'RG',
+  CPF: 'CPF',
+  CNH: 'CNH',
+  COMPROVANTE_RESIDENCIA: 'Comprovante de Residência',
+  DIPLOMA: 'Diploma',
+  CONTRATO_TRABALHO: 'Contrato de Trabalho',
+  ATESTADO_MEDICO: 'Atestado Médico',
+  OUTROS: 'Outros',
+};
+
 export const DigitalDossierScreen: React.FC = () => {
   const { profile } = useAuth();
-  const { documents, loading, signDocument } = useDigitalDossierData();
+  const { documents, loading, signDocument, uploadDocument, viewDocument, canSeeAll, employees } = useDigitalDossierData();
 
   const [selectedFolder, setSelectedFolder] = useState<DocumentFolder | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -18,6 +31,15 @@ export const DigitalDossierScreen: React.FC = () => {
 
   const [auditDoc, setAuditDoc] = useState<DigitalDocument | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const [uploadModalOpen, setUploadModalOpen] = useState<boolean>(false);
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [uploadForm, setUploadForm] = useState<{ targetUserId: string; docType: string; title: string; file: File | null }>({
+    targetUserId: profile?.id || '',
+    docType: 'OUTROS',
+    title: '',
+    file: null,
+  });
 
   const filteredDocuments = useMemo(() => {
     return documents.filter((doc) => {
@@ -39,6 +61,39 @@ export const DigitalDossierScreen: React.FC = () => {
       return diffDays > 0 && diffDays <= 30;
     }).length;
   }, [documents]);
+
+  const handleUploadDocument = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadForm.file || !uploadForm.targetUserId) return;
+
+    setIsUploading(true);
+    try {
+      await uploadDocument({
+        targetUserId: uploadForm.targetUserId,
+        docType: uploadForm.docType,
+        title: uploadForm.title || DOC_TYPE_LABELS[uploadForm.docType] || 'Documento',
+        file: uploadForm.file,
+      });
+      setToast('Documento enviado com sucesso para o Prontuário Digital!');
+      setTimeout(() => setToast(null), 4000);
+      setUploadModalOpen(false);
+      setUploadForm({ targetUserId: profile?.id || '', docType: 'OUTROS', title: '', file: null });
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível enviar o documento.');
+      setTimeout(() => setToast(null), 4000);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleViewDocument = async (doc: DigitalDocument) => {
+    try {
+      await viewDocument(doc);
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível abrir o documento.');
+      setTimeout(() => setToast(null), 4000);
+    }
+  };
 
   const handleConfirmSignature = async () => {
     if (!signingDoc || !profile) return;
@@ -91,12 +146,21 @@ export const DigitalDossierScreen: React.FC = () => {
               </p>
             </div>
 
-            {expiringSoonCount > 0 && (
-              <div className="p-3 bg-warn-soft border border-warn/20 rounded-lg text-xs flex items-center gap-2.5 text-warn">
-                <span className="font-bold">Atenção RH:</span>
-                <span>{expiringSoonCount} documento(s) vencendo nos próximos 30 dias.</span>
-              </div>
-            )}
+            <div className="flex items-center gap-3">
+              {expiringSoonCount > 0 && (
+                <div className="p-3 bg-warn-soft border border-warn/20 rounded-lg text-xs flex items-center gap-2.5 text-warn">
+                  <span className="font-bold">Atenção RH:</span>
+                  <span>{expiringSoonCount} documento(s) vencendo nos próximos 30 dias.</span>
+                </div>
+              )}
+              <button
+                onClick={() => setUploadModalOpen(true)}
+                className="px-3.5 py-2 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors flex items-center gap-1.5 shrink-0"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Enviar Documento</span>
+              </button>
+            </div>
           </header>
         </MotionItem>
 
@@ -216,14 +280,12 @@ export const DigitalDossierScreen: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        onClick={() => handleViewDocument(doc)}
                         className="px-3 py-1.5 rounded-md text-xs font-semibold text-ink-muted hover:text-ink hover:bg-app-raised border border-line transition-colors"
                       >
                         Visualizar
-                      </a>
+                      </button>
 
                       {doc.requiresSignature && !doc.isSigned && (
                         <button
@@ -251,6 +313,91 @@ export const DigitalDossierScreen: React.FC = () => {
             </div>
           )}
         </MotionItem>
+
+        {/* MODAL DE ENVIO DE DOCUMENTO */}
+        <AnimatePresence>
+          {uploadModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+              <m.div
+                initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={{ duration: 0.2 }}
+                className="bg-app-surface border border-line w-full max-w-lg rounded-lg shadow-lg overflow-hidden p-6 space-y-4 text-ink"
+              >
+                <div className="flex justify-between items-center pb-3 border-b border-line">
+                  <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                    <Upload className="w-4 h-4 text-accent" />
+                    <span>Enviar Documento ao Prontuário</span>
+                  </h3>
+                  <button onClick={() => setUploadModalOpen(false)} className="text-ink-faint hover:text-ink">✕</button>
+                </div>
+
+                <form onSubmit={handleUploadDocument} className="space-y-3 text-xs">
+                  {canSeeAll && (
+                    <div>
+                      <label className="block text-xs font-bold text-ink-muted mb-1">Colaborador *</label>
+                      <select
+                        required
+                        value={uploadForm.targetUserId}
+                        onChange={(e) => setUploadForm({ ...uploadForm, targetUserId: e.target.value })}
+                        className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+                      >
+                        <option value="">Selecione...</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>{emp.fullName}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-ink-muted mb-1">Tipo de Documento *</label>
+                    <select
+                      value={uploadForm.docType}
+                      onChange={(e) => setUploadForm({ ...uploadForm, docType: e.target.value })}
+                      className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+                    >
+                      {UPLOADABLE_DOC_TYPES.map((type) => (
+                        <option key={type} value={type}>{DOC_TYPE_LABELS[type]}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-ink-muted mb-1">Título</label>
+                    <input
+                      type="text"
+                      value={uploadForm.title}
+                      onChange={(e) => setUploadForm({ ...uploadForm, title: e.target.value })}
+                      placeholder={DOC_TYPE_LABELS[uploadForm.docType]}
+                      className="w-full bg-app-surface border border-line rounded px-3 py-2 text-xs text-ink focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-ink-muted mb-1">Arquivo *</label>
+                    <input
+                      type="file"
+                      required
+                      onChange={(e) => setUploadForm({ ...uploadForm, file: e.target.files?.[0] || null })}
+                      className="w-full text-xs text-ink-muted file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-app-raised file:text-ink hover:file:bg-app-sunk"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-3 border-t border-line">
+                    <button type="button" onClick={() => setUploadModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-ink-muted hover:bg-app-raised rounded-md">
+                      Cancelar
+                    </button>
+                    <button type="submit" disabled={isUploading || !uploadForm.targetUserId} className="px-4 py-2 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-xs transition-colors disabled:opacity-60">
+                      {isUploading ? 'Enviando...' : 'Enviar Documento'}
+                    </button>
+                  </div>
+                </form>
+              </m.div>
+            </div>
+          )}
+        </AnimatePresence>
 
         {/* MODAL DE ASSINATURA ELETRÔNICA */}
         <AnimatePresence>

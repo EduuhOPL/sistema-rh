@@ -1,7 +1,22 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import { uploadHrDocument, getHrDocumentSignedUrl } from '../../lib/storage/hrDocuments';
 import { DigitalDocument, DocumentFolder } from './types';
+
+export interface UploadDocumentInput {
+  targetUserId: string;
+  docType: string;
+  title: string;
+  file: File;
+}
+
+export interface DossierEmployeeOption {
+  id: string;
+  fullName: string;
+}
+
+const SIGNATURE_REQUIRED_DOC_TYPES = new Set(['CONTRATO_TRABALHO']);
 
 const DOC_TYPE_TO_FOLDER: Record<string, DocumentFolder> = {
   RG: 'ADMISSIONAIS',
@@ -44,6 +59,20 @@ async function fetchDocuments(userId: string, canSeeAll: boolean): Promise<Digit
   }));
 }
 
+async function fetchCompanyEmployees(): Promise<DossierEmployeeOption[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name')
+    .eq('is_active', true)
+    .eq('is_platform_owner', false)
+    .order('full_name');
+  if (error) throw error;
+
+  return (data ?? []).map((p: any) => ({ id: p.id, fullName: p.full_name }));
+}
+
 export function useDigitalDossierData() {
   const { profile } = useAuth();
   const queryClient = useQueryClient();
@@ -54,6 +83,46 @@ export function useDigitalDossierData() {
     queryFn: () => fetchDocuments(profile!.id, canSeeAll),
     enabled: Boolean(profile?.id),
   });
+
+  const employeesQuery = useQuery<DossierEmployeeOption[]>({
+    queryKey: ['dossier-employees'],
+    queryFn: fetchCompanyEmployees,
+    enabled: canSeeAll,
+  });
+
+  const uploadDocumentMutation = useMutation({
+    mutationFn: async (input: UploadDocumentInput) => {
+      if (!profile?.id) throw new Error('Sessão não encontrada.');
+
+      const { data: caller, error: callerError } = await supabase
+        .from('profiles')
+        .select('company_id')
+        .eq('id', profile.id)
+        .single();
+      if (callerError || !caller) throw new Error('Não foi possível identificar a empresa do usuário.');
+
+      const path = await uploadHrDocument(caller.company_id, input.targetUserId, input.file);
+
+      const { error } = await supabase.from('documents').insert({
+        company_id: caller.company_id,
+        user_id: input.targetUserId,
+        doc_type: input.docType,
+        title: input.title,
+        file_url: path,
+        requires_signature: SIGNATURE_REQUIRED_DOC_TYPES.has(input.docType),
+        status: 'PENDENTE',
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['documents', profile?.id, canSeeAll] });
+    },
+  });
+
+  const viewDocument = async (doc: DigitalDocument) => {
+    const signedUrl = await getHrDocumentSignedUrl(doc.fileUrl);
+    window.open(signedUrl, '_blank', 'noopener,noreferrer');
+  };
 
   const signDocumentMutation = useMutation({
     mutationFn: async (doc: DigitalDocument) => {
@@ -100,5 +169,9 @@ export function useDigitalDossierData() {
     documents: data ?? [],
     loading: isLoading,
     signDocument: signDocumentMutation.mutateAsync,
+    uploadDocument: uploadDocumentMutation.mutateAsync,
+    viewDocument,
+    canSeeAll,
+    employees: employeesQuery.data ?? [],
   };
 }
