@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth, UserRole } from '../context/AuthContext';
+import { supabase } from '../lib/supabaseClient';
 import { RateLimiter } from '../lib/security/rateLimiter';
 import {
   ShieldCheck,
@@ -7,13 +8,8 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Building2,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
-  ArrowRight,
-  UserCheck,
-  User
 } from 'lucide-react';
 
 interface LoginScreenProps {
@@ -21,21 +17,19 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
-  const { signIn, signInAsDemo, loading } = useAuth();
+  const { signIn, loading } = useAuth();
 
-  const [email, setEmail] = useState<string>('colaborador@rh.com');
-  const [password, setPassword] = useState<string>('123456');
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  // Modais de suporte ao usuário
+  // Modal de recuperação de senha
   const [isForgotModalOpen, setIsForgotModalOpen] = useState<boolean>(false);
-  const [isCpfActivationOpen, setIsCpfActivationOpen] = useState<boolean>(false);
-  const [cpfInput, setCpfInput] = useState<string>('');
-  const [activationFeedback, setActivationFeedback] = useState<string | null>(null);
   const [forgotEmail, setForgotEmail] = useState<string>('');
   const [forgotFeedback, setForgotFeedback] = useState<string | null>(null);
+  const [isSendingReset, setIsSendingReset] = useState<boolean>(false);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,36 +56,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleDemoClick = (role: UserRole) => {
-    signInAsDemo(role);
-    onLoginSuccess(role);
-  };
-
-  const handleSsoClick = () => {
-    // Simula login SSO Corporativo / Google Workspace / Azure AD
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      handleDemoClick('RH_ADMIN');
-    }, 600);
-  };
-
-  const handleCpfActivationSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (cpfInput.replace(/\D/g, '').length === 11) {
-      setActivationFeedback('Cadastro localizado com sucesso! Enviamos um link de primeiro acesso para o seu e-mail institucional.');
-    } else {
-      setActivationFeedback('Por favor, informe um CPF válido com 11 dígitos.');
-    }
-  };
-
-  const handleForgotSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (forgotEmail.includes('@')) {
-      setForgotFeedback(`Instruções de redefinição de senha foram enviadas para ${forgotEmail}.`);
-    } else {
+    if (!forgotEmail.includes('@')) {
       setForgotFeedback('Informe um e-mail corporativo válido.');
+      return;
     }
+
+    setIsSendingReset(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail);
+    setIsSendingReset(false);
+
+    if (error) {
+      setForgotFeedback(error.message || 'Não foi possível enviar o link de redefinição.');
+      return;
+    }
+
+    setForgotFeedback(`Se houver uma conta cadastrada com ${forgotEmail}, um link de redefinição de senha foi enviado.`);
   };
 
   return (
@@ -290,152 +271,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
           </form>
 
-          {/* Divisor "ou" */}
-          <div className="relative flex items-center justify-center my-4">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-line" />
-            </div>
-            <div className="relative bg-app-surface px-3 text-xs text-ink-muted uppercase font-medium">
-              ou
-            </div>
-          </div>
-
-          {/* Botão SSO Login Corporativo */}
-          <button
-            type="button"
-            onClick={handleSsoClick}
-            className="w-full py-3 px-4 bg-app-surface hover:bg-app-raised border border-line rounded-xl text-xs sm:text-sm font-semibold text-ink transition-all flex items-center justify-center gap-2.5 shadow-sm active:scale-[0.99] cursor-pointer"
-          >
-            <Building2 className="w-4 h-4 text-ink-muted" />
-            <span>Entrar com o login da empresa</span>
-          </button>
-
-          {/* Acesso Rápido de Teste (Pills Discretas para Demo e Homologação) */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between gap-2 p-2 bg-app-raised border border-line rounded-xl">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted pl-1">
-                Atalhos Demo:
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleDemoClick('RH_ADMIN')}
-                  className="px-2.5 py-1 bg-app-surface hover:bg-line/60 border border-line rounded-lg text-[11px] font-bold text-ink hover:text-accent transition-colors"
-                >
-                  Admin RH
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoClick('GESTOR')}
-                  className="px-2.5 py-1 bg-app-surface hover:bg-line/60 border border-line rounded-lg text-[11px] font-bold text-ink hover:text-warn transition-colors"
-                >
-                  Gestor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoClick('COLABORADOR')}
-                  className="px-2.5 py-1 bg-app-surface hover:bg-line/60 border border-line rounded-lg text-[11px] font-bold text-ink hover:text-ok transition-colors"
-                >
-                  Colaborador
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Link de Primeiro Acesso */}
-          <div className="text-center text-xs text-ink-muted pt-1">
-            <span>Primeiro acesso? </span>
-            <button
-              type="button"
-              onClick={() => {
-                setIsCpfActivationOpen(true);
-                setActivationFeedback(null);
-              }}
-              className="font-bold text-accent hover:underline focus:outline-none"
-            >
-              Ative sua conta com o CPF
-            </button>
-          </div>
-
         </div>
 
       </div>
-
-      {/* ========================================================================= */}
-      {/* MODAL: ATIVAÇÃO DE CONTA COM CPF */}
-      {/* ========================================================================= */}
-      {isCpfActivationOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-app-surface border border-line w-full max-w-md rounded-2xl shadow-xl p-6 space-y-4 text-ink animate-fadeIn">
-            <div className="flex justify-between items-center pb-3 border-b border-line">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-accent" />
-                <span>Primeiro Acesso com CPF</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsCpfActivationOpen(false)}
-                className="text-ink-faint hover:text-ink text-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            {activationFeedback ? (
-              <div className="p-4 bg-ok-soft border border-ok/20 rounded-xl text-xs text-ok space-y-3">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-ok flex-shrink-0 mt-0.5" />
-                  <p>{activationFeedback}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsCpfActivationOpen(false)}
-                  className="w-full py-2 bg-ok text-white font-bold rounded-lg text-xs hover:opacity-90"
-                >
-                  Entendido
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleCpfActivationSubmit} className="space-y-4">
-                <p className="text-xs text-ink-muted">
-                  Informe o seu CPF cadastrado pelo RH para validar seus dados e receber o link de criação de senha.
-                </p>
-
-                <div>
-                  <label className="block text-xs font-bold text-ink mb-1">
-                    CPF do Colaborador
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={cpfInput}
-                    onChange={(e) => setCpfInput(e.target.value)}
-                    placeholder="000.000.000-00"
-                    className="w-full bg-app-surface border border-line rounded-xl px-3.5 py-2.5 text-xs text-ink font-mono focus:outline-none focus:border-accent"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2 border-t border-line">
-                  <button
-                    type="button"
-                    onClick={() => setIsCpfActivationOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:bg-app-raised"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-accent text-white rounded-xl text-xs font-bold hover:bg-accent-hover flex items-center gap-1.5"
-                  >
-                    <span>Localizar Cadastro</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* MODAL: ESQUECI MINHA SENHA */}
@@ -501,9 +339,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-accent text-white rounded-xl text-xs font-bold hover:bg-accent-hover"
+                    disabled={isSendingReset}
+                    className="px-4 py-2 bg-accent text-white rounded-xl text-xs font-bold hover:bg-accent-hover disabled:opacity-60"
                   >
-                    Enviar Link de Recuperação
+                    {isSendingReset ? 'Enviando...' : 'Enviar Link de Recuperação'}
                   </button>
                 </div>
               </form>
