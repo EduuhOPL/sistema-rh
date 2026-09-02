@@ -413,6 +413,8 @@ CREATE TABLE IF NOT EXISTS public.employee_benefits (
     status VARCHAR(50) NOT NULL DEFAULT 'ATIVO',
     monthly_allowance NUMERIC(10,2),
     opt_in_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    reviewed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE(user_id, benefit_id)
 );

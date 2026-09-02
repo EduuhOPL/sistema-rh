@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
-import { BenefitItem } from '../../types/rh';
+import { BenefitItem, EmployeeBenefit } from '../../types/rh';
 
 async function fetchBenefits(): Promise<BenefitItem[]> {
   if (!isSupabaseConfigured) return [];
@@ -84,5 +84,128 @@ export function useBenefitsData() {
     benefits: data ?? [],
     loading: isLoading,
     createBenefit: createBenefitMutation.mutateAsync,
+  };
+}
+
+export type MyEnrollmentStatus = Record<string, { id: string; status: EmployeeBenefit['status'] }>;
+
+async function fetchMyEnrollments(userId: string): Promise<MyEnrollmentStatus> {
+  if (!isSupabaseConfigured) return {};
+
+  const { data, error } = await supabase
+    .from('employee_benefits')
+    .select('id, benefit_id, status')
+    .eq('user_id', userId);
+  if (error) throw error;
+
+  const map: MyEnrollmentStatus = {};
+  for (const row of data ?? []) {
+    map[row.benefit_id] = { id: row.id, status: row.status };
+  }
+  return map;
+}
+
+export function useMyBenefitEnrollments(userId: string | undefined) {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery<MyEnrollmentStatus>({
+    queryKey: ['my-benefit-enrollments', userId],
+    queryFn: () => fetchMyEnrollments(userId as string),
+    enabled: Boolean(userId),
+  });
+
+  const requestEnrollmentMutation = useMutation({
+    mutationFn: async (benefitId: string) => {
+      if (!userId) throw new Error('Sessão não encontrada.');
+
+      const { data: caller, error: callerError } = await supabase
+        .from('profiles')
+        .select('company_id')
+        .eq('id', userId)
+        .single();
+      if (callerError || !caller) throw new Error('Não foi possível identificar a empresa do usuário.');
+
+      const { error } = await supabase.from('employee_benefits').upsert(
+        {
+          user_id: userId,
+          company_id: caller.company_id,
+          benefit_id: benefitId,
+          status: 'PENDENTE',
+          opt_in_date: new Date().toISOString().slice(0, 10),
+          reviewed_by: null,
+          reviewed_at: null,
+        },
+        { onConflict: 'user_id,benefit_id' }
+      );
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-benefit-enrollments', userId] });
+      queryClient.invalidateQueries({ queryKey: ['pending-benefit-approvals'] });
+    },
+  });
+
+  return {
+    enrollments: data ?? {},
+    loading: isLoading,
+    requestEnrollment: requestEnrollmentMutation.mutateAsync,
+  };
+}
+
+export interface PendingBenefitRequest {
+  id: string;
+  employeeName: string;
+  benefitName: string;
+  costEmployee: number;
+  optInDate: string;
+}
+
+async function fetchPendingBenefitApprovals(): Promise<PendingBenefitRequest[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const { data, error } = await supabase
+    .from('employee_benefits')
+    .select('id, opt_in_date, profiles(full_name), benefits_catalog(name, cost_employee)')
+    .eq('status', 'PENDENTE')
+    .order('opt_in_date', { ascending: true });
+  if (error) throw error;
+
+  return (data ?? []).map((row: any) => ({
+    id: row.id,
+    employeeName: row.profiles?.full_name ?? 'Colaborador',
+    benefitName: row.benefits_catalog?.name ?? 'Benefício',
+    costEmployee: Number(row.benefits_catalog?.cost_employee ?? 0),
+    optInDate: row.opt_in_date,
+  }));
+}
+
+export function usePendingBenefitApprovals(enabled: boolean) {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery<PendingBenefitRequest[]>({
+    queryKey: ['pending-benefit-approvals'],
+    queryFn: fetchPendingBenefitApprovals,
+    enabled,
+  });
+
+  const reviewEnrollmentMutation = useMutation({
+    mutationFn: async ({ id, status, reviewerId }: { id: string; status: 'ATIVO' | 'RECUSADO'; reviewerId: string }) => {
+      const { error } = await supabase
+        .from('employee_benefits')
+        .update({ status, reviewed_by: reviewerId, reviewed_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pending-benefit-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['benefits_catalog'] });
+      queryClient.invalidateQueries({ queryKey: ['my-benefit-enrollments'] });
+    },
+  });
+
+  return {
+    pendingRequests: data ?? [],
+    loading: isLoading,
+    reviewEnrollment: reviewEnrollmentMutation.mutateAsync,
   };
 }

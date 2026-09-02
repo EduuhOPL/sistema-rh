@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -13,9 +14,10 @@ import {
   Plus,
   CheckCircle2,
   Users,
+  Clock,
 } from 'lucide-react';
 import { BenefitCategory } from '../types/rh';
-import { useBenefitsData } from './benefits/useBenefitsData';
+import { useBenefitsData, useMyBenefitEnrollments, usePendingBenefitApprovals } from './benefits/useBenefitsData';
 
 const EMPTY_FORM = {
   name: '',
@@ -28,11 +30,18 @@ const EMPTY_FORM = {
 };
 
 export const BenefitsManagementScreen: React.FC = () => {
+  const { profile } = useAuth();
+  const isGestor = profile?.role === 'GESTOR' || profile?.role === 'RH_ADMIN';
+
   const { benefits, loading, createBenefit } = useBenefitsData();
+  const { enrollments, requestEnrollment } = useMyBenefitEnrollments(profile?.id);
+  const { pendingRequests, reviewEnrollment } = usePendingBenefitApprovals(isGestor);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
+  const [requestingBenefitId, setRequestingBenefitId] = useState<string | null>(null);
 
   const totalCostCompany = benefits.reduce((acc, b) => acc + (b.cost_company * (b.enrolled_count || 0)), 0);
   const totalCostEmployee = benefits.reduce((acc, b) => acc + (b.cost_employee * (b.enrolled_count || 0)), 0);
@@ -76,6 +85,27 @@ export const BenefitsManagementScreen: React.FC = () => {
     }
   };
 
+  const handleRequestEnrollment = async (benefitId: string, benefitName: string) => {
+    setRequestingBenefitId(benefitId);
+    try {
+      await requestEnrollment(benefitId);
+      showToast(`Solicitação de adesão a "${benefitName}" enviada para aprovação!`);
+    } catch (err: any) {
+      showToast(err?.message || 'Não foi possível enviar a solicitação.');
+    } finally {
+      setRequestingBenefitId(null);
+    }
+  };
+
+  const handleReview = async (id: string, status: 'ATIVO' | 'RECUSADO') => {
+    try {
+      await reviewEnrollment({ id, status, reviewerId: profile!.id });
+      showToast(status === 'ATIVO' ? 'Adesão aprovada com sucesso!' : 'Adesão recusada.');
+    } catch (err: any) {
+      showToast(err?.message || 'Não foi possível processar a solicitação.');
+    }
+  };
+
   return (
     <div className="space-y-6 font-sans text-slate-800">
       {/* Header */}
@@ -88,20 +118,24 @@ export const BenefitsManagementScreen: React.FC = () => {
             Gestão de Benefícios Corporativos
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Administração de planos de saúde, vale refeição/transporte, co-participação e rateio de custos.
+            {isGestor
+              ? 'Administração de planos, co-participação, rateio de custos e aprovação de adesões.'
+              : 'Consulte o catálogo de benefícios disponíveis e solicite sua adesão.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button size="sm" variant="outline" onClick={() => showToast('Arquivo de conciliação para operadoras gerado!')}>
-            <Download className="w-4 h-4 mr-1.5" />
-            Exportar Pedido às Operadoras
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            Novo Benefício
-          </Button>
-        </div>
+        {isGestor && (
+          <div className="flex items-center gap-3">
+            <Button size="sm" variant="outline" onClick={() => showToast('Arquivo de conciliação para operadoras gerado!')}>
+              <Download className="w-4 h-4 mr-1.5" />
+              Exportar Pedido às Operadoras
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
+              <Plus className="w-4 h-4 mr-1.5" />
+              Novo Benefício
+            </Button>
+          </div>
+        )}
       </div>
 
       {toastMessage && (
@@ -111,27 +145,65 @@ export const BenefitsManagementScreen: React.FC = () => {
         </div>
       )}
 
-      {/* KPIs de Custos de Benefícios */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-white border-slate-200">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Investimento Empresa / Mês</span>
-          <p className="text-lg font-extrabold text-slate-800 font-mono mt-1">
-            R$ {totalCostCompany.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-          </p>
-        </Card>
-        <Card className="p-4 bg-white border-slate-200">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Desconto Colaboradores</span>
-          <p className="text-lg font-extrabold text-amber-600 font-mono mt-1">
-            R$ {totalCostEmployee.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-          </p>
-        </Card>
-        <Card className="p-4 bg-white border-slate-200">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Benefícios Ativos</span>
-          <p className="text-lg font-extrabold text-accent font-mono mt-1">
-            {benefits.length} Programas
-          </p>
-        </Card>
-      </div>
+      {isGestor && (
+        <>
+          {/* KPIs de Custos de Benefícios */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="p-4 bg-white border-slate-200">
+              <span className="text-[11px] font-bold text-slate-400 uppercase">Investimento Empresa / Mês</span>
+              <p className="text-lg font-extrabold text-slate-800 font-mono mt-1">
+                R$ {totalCostCompany.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </p>
+            </Card>
+            <Card className="p-4 bg-white border-slate-200">
+              <span className="text-[11px] font-bold text-slate-400 uppercase">Desconto Colaboradores</span>
+              <p className="text-lg font-extrabold text-amber-600 font-mono mt-1">
+                R$ {totalCostEmployee.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </p>
+            </Card>
+            <Card className="p-4 bg-white border-slate-200">
+              <span className="text-[11px] font-bold text-slate-400 uppercase">Benefícios Ativos</span>
+              <p className="text-lg font-extrabold text-accent font-mono mt-1">
+                {benefits.length} Programas
+              </p>
+            </Card>
+          </div>
+
+          {/* FILA DE APROVAÇÃO DE ADESÕES */}
+          <Card className="p-5 space-y-3">
+            <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-500" />
+              Adesões Pendentes de Aprovação ({pendingRequests.length})
+            </h2>
+
+            {pendingRequests.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-4">Nenhuma solicitação de adesão pendente.</p>
+            ) : (
+              <div className="space-y-2">
+                {pendingRequests.map((req) => (
+                  <div key={req.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <span className="font-bold text-slate-800 block">{req.employeeName}</span>
+                      <span className="text-slate-500">
+                        Quer aderir a <strong className="text-slate-700">{req.benefitName}</strong>
+                        {req.costEmployee > 0 && ` (co-participação R$ ${req.costEmployee.toFixed(2)})`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 justify-end shrink-0">
+                      <button onClick={() => handleReview(req.id, 'RECUSADO')} className="px-3 py-1.5 rounded-md text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200">
+                        Recusar
+                      </button>
+                      <button onClick={() => handleReview(req.id, 'ATIVO')} className="px-3 py-1.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover">
+                        Aprovar
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      )}
 
       {loading && <p className="text-xs text-slate-500 text-center py-8">Carregando...</p>}
 
@@ -144,42 +216,73 @@ export const BenefitsManagementScreen: React.FC = () => {
       {/* Grade de Benefícios */}
       {!loading && benefits.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {benefits.map((b) => (
-            <Card key={b.id} className="p-5 bg-white border-slate-200 space-y-4 hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-2">
-                  <span className="p-2 bg-slate-50 rounded border border-slate-100">
-                    {getCategoryIcon(b.category)}
-                  </span>
+          {benefits.map((b) => {
+            const myEnrollment = enrollments[b.id];
+
+            return (
+              <Card key={b.id} className="p-5 bg-white border-slate-200 space-y-4 hover:shadow-md transition-shadow">
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 bg-slate-50 rounded border border-slate-100">
+                      {getCategoryIcon(b.category)}
+                    </span>
+                    <div>
+                      <h3 className="font-bold text-sm text-slate-900">{b.name}</h3>
+                      <p className="text-xs text-slate-500 font-medium">{b.provider_name}</p>
+                    </div>
+                  </div>
+                  <Badge variant={b.is_active ? 'success' : 'outline'}>{b.is_active ? 'Ativo' : 'Inativo'}</Badge>
+                </div>
+
+                <p className="text-xs text-slate-600 line-clamp-2">{b.description}</p>
+
+                <div className="bg-slate-50 p-3 rounded border border-slate-100 grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <h3 className="font-bold text-sm text-slate-900">{b.name}</h3>
-                    <p className="text-xs text-slate-500 font-medium">{b.provider_name}</p>
+                    <span className="text-[10px] text-slate-400 block">Custo Empresa</span>
+                    <strong className="font-mono text-slate-800">R$ {b.cost_company.toFixed(2)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Co-participação</span>
+                    <strong className="font-mono text-amber-600">R$ {b.cost_employee.toFixed(2)}</strong>
                   </div>
                 </div>
-                <Badge variant={b.is_active ? 'success' : 'outline'}>{b.is_active ? 'Ativo' : 'Inativo'}</Badge>
-              </div>
 
-              <p className="text-xs text-slate-600 line-clamp-2">{b.description}</p>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 gap-2">
+                  {isGestor && (
+                    <span className="flex items-center gap-1 shrink-0">
+                      <Users className="w-3.5 h-3.5 text-slate-400" />
+                      {b.enrolled_count} colaboradores
+                    </span>
+                  )}
 
-              <div className="bg-slate-50 p-3 rounded border border-slate-100 grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-[10px] text-slate-400 block">Custo Empresa</span>
-                  <strong className="font-mono text-slate-800">R$ {b.cost_company.toFixed(2)}</strong>
+                  {!myEnrollment && (
+                    <button
+                      onClick={() => handleRequestEnrollment(b.id, b.name)}
+                      disabled={requestingBenefitId === b.id}
+                      className="ml-auto px-3 py-1.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover disabled:opacity-60"
+                    >
+                      {requestingBenefitId === b.id ? 'Enviando...' : 'Aderir'}
+                    </button>
+                  )}
+                  {myEnrollment?.status === 'PENDENTE' && (
+                    <Badge variant="warning" size="sm" className="ml-auto">Aguardando Aprovação</Badge>
+                  )}
+                  {myEnrollment?.status === 'ATIVO' && (
+                    <Badge variant="success" size="sm" className="ml-auto">Você Aderiu</Badge>
+                  )}
+                  {myEnrollment?.status === 'RECUSADO' && (
+                    <button
+                      onClick={() => handleRequestEnrollment(b.id, b.name)}
+                      disabled={requestingBenefitId === b.id}
+                      className="ml-auto px-3 py-1.5 rounded-md text-xs font-bold text-white bg-accent hover:bg-accent-hover disabled:opacity-60"
+                    >
+                      Recusado — Solicitar Novamente
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 block">Co-participação</span>
-                  <strong className="font-mono text-amber-600">R$ {b.cost_employee.toFixed(2)}</strong>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span className="flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
-                  {b.enrolled_count} colaboradores
-                </span>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 

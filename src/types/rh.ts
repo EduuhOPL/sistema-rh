@@ -328,7 +328,7 @@ export interface EmployeeBenefit {
   monthly_allowance?: number;
   cost_company: number;
   cost_employee: number;
-  status: 'ATIVO' | 'SUSPENSO';
+  status: 'PENDENTE' | 'ATIVO' | 'RECUSADO' | 'SUSPENSO';
   opt_in_date: string;
 }
 
