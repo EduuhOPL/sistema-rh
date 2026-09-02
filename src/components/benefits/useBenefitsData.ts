@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { sendNotificationEmail, emailLayout } from '../../lib/notifications/sendEmail';
 import { BenefitItem, EmployeeBenefit } from '../../types/rh';
 
 async function fetchBenefits(): Promise<BenefitItem[]> {
@@ -190,11 +191,35 @@ export function usePendingBenefitApprovals(enabled: boolean) {
 
   const reviewEnrollmentMutation = useMutation({
     mutationFn: async ({ id, status, reviewerId }: { id: string; status: 'ATIVO' | 'RECUSADO'; reviewerId: string }) => {
+      const { data: enrollment, error: fetchError } = await supabase
+        .from('employee_benefits')
+        .select('user_id, profiles(email, full_name), benefits_catalog(name)')
+        .eq('id', id)
+        .single();
+      if (fetchError) throw fetchError;
+
       const { error } = await supabase
         .from('employee_benefits')
         .update({ status, reviewed_by: reviewerId, reviewed_at: new Date().toISOString() })
         .eq('id', id);
       if (error) throw error;
+
+      const employee = (enrollment as any)?.profiles;
+      const benefitName = (enrollment as any)?.benefits_catalog?.name ?? 'benefício';
+
+      if (employee?.email) {
+        const isApproved = status === 'ATIVO';
+        await sendNotificationEmail(
+          employee.email,
+          isApproved ? 'Sua adesão a um benefício foi aprovada!' : 'Solicitação de benefício recusada',
+          emailLayout(
+            isApproved ? 'Adesão Aprovada' : 'Adesão Recusada',
+            isApproved
+              ? `<p>Olá, ${employee.full_name}!</p><p>Sua adesão ao benefício <strong>${benefitName}</strong> foi aprovada e já está ativa.</p>`
+              : `<p>Olá, ${employee.full_name}.</p><p>Sua solicitação de adesão ao benefício <strong>${benefitName}</strong> foi recusada. Entre em contato com o RH para mais detalhes.</p>`
+          )
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pending-benefit-approvals'] });

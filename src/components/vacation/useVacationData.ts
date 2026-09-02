@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { sendNotificationEmail, emailLayout } from '../../lib/notifications/sendEmail';
 import { VacationRequest, VacationRequestFormData, EmployeeVacationRisk } from './types';
 import { getClosedVacationCycle, getOpenVacationCycle, daysAccruedForMonths, computeRiskStatus } from './clt';
 
@@ -198,11 +199,38 @@ export function useTeamVacationData(enabled: boolean) {
 
   const reviewMutation = useMutation({
     mutationFn: async ({ id, status, reviewerId }: { id: string; status: 'APROVADO' | 'RECUSADO'; reviewerId: string }) => {
+      const { data: request, error: fetchError } = await supabase
+        .from('vacation_requests')
+        .select('user_id, start_date, end_date')
+        .eq('id', id)
+        .single();
+      if (fetchError) throw fetchError;
+
       const { error } = await supabase
         .from('vacation_requests')
         .update({ status, reviewed_by: reviewerId, reviewed_at: new Date().toISOString() })
         .eq('id', id);
       if (error) throw error;
+
+      const { data: employee } = await supabase
+        .from('profiles')
+        .select('email, full_name')
+        .eq('id', request.user_id)
+        .single();
+
+      if (employee?.email) {
+        const isApproved = status === 'APROVADO';
+        await sendNotificationEmail(
+          employee.email,
+          isApproved ? 'Suas férias foram aprovadas!' : 'Solicitação de férias recusada',
+          emailLayout(
+            isApproved ? 'Férias Aprovadas' : 'Solicitação Recusada',
+            isApproved
+              ? `<p>Olá, ${employee.full_name}!</p><p>Sua solicitação de férias de <strong>${request.start_date}</strong> a <strong>${request.end_date}</strong> foi aprovada.</p>`
+              : `<p>Olá, ${employee.full_name}.</p><p>Sua solicitação de férias de <strong>${request.start_date}</strong> a <strong>${request.end_date}</strong> foi recusada pelo seu gestor. Entre em contato com o RH para mais detalhes.</p>`
+          )
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['team-vacation-data'] });

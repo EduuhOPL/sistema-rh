@@ -27,6 +27,7 @@ export const PerformancePDIScreen: React.FC = () => {
     performance: 4,
     potential: 4,
     comments: '',
+    notifyEmployee: false,
   });
 
   const [goalForm, setGoalForm] = useState({
@@ -55,8 +56,13 @@ export const PerformancePDIScreen: React.FC = () => {
         performance: evalForm.performance,
         potential: evalForm.potential,
         comments: evalForm.comments,
+        notifyEmployee: evalForm.notifyEmployee,
       });
-      setToast('Avaliação de Desempenho registrada com sucesso!');
+      setToast(
+        evalForm.notifyEmployee
+          ? 'Avaliação de Desempenho registrada e colaborador notificado por e-mail!'
+          : 'Avaliação de Desempenho registrada com sucesso!'
+      );
       setTimeout(() => setToast(null), 4000);
       setActiveSubTab('9BOX');
     } catch (err: any) {
@@ -259,6 +265,19 @@ export const PerformancePDIScreen: React.FC = () => {
                     placeholder="Comentários sobre entregas, comportamento e oportunidades..."
                     className="w-full bg-app-surface border border-line rounded p-2.5 text-xs text-ink resize-none focus:outline-none focus:border-accent"
                   />
+                </div>
+
+                <div className="sm:col-span-2 flex items-center gap-2 bg-app-raised p-3 rounded-lg border border-line">
+                  <input
+                    type="checkbox"
+                    id="notify-employee"
+                    checked={evalForm.notifyEmployee}
+                    onChange={(e) => setEvalForm({ ...evalForm, notifyEmployee: e.target.checked })}
+                    className="w-4 h-4"
+                  />
+                  <label htmlFor="notify-employee" className="text-xs font-semibold text-ink cursor-pointer">
+                    Notificar o colaborador por e-mail sobre esta avaliação
+                  </label>
                 </div>
               </div>
 

@@ -1,6 +1,13 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { sendNotificationEmail, emailLayout } from '../../lib/notifications/sendEmail';
 import { useAuth } from '../../context/AuthContext';
+
+const EVALUATION_TYPE_LABELS: Record<string, string> = {
+  AUTOAVALIACAO: 'Autoavaliação',
+  GESTOR: 'Avaliação do Gestor',
+  '360': 'Avaliação 360°',
+};
 
 export interface NineBoxEmployee {
   id: string;
@@ -124,6 +131,7 @@ export interface NewEvaluationInput {
   performance: number;
   potential: number;
   comments: string;
+  notifyEmployee?: boolean;
 }
 
 export function useSubmitEvaluation() {
@@ -142,6 +150,28 @@ export function useSubmitEvaluation() {
         comments: input.comments,
       });
       if (error) throw error;
+
+      if (input.notifyEmployee) {
+        const { data: employee } = await supabase
+          .from('profiles')
+          .select('email, full_name')
+          .eq('id', input.evaluatedId)
+          .single();
+
+        if (employee?.email) {
+          await sendNotificationEmail(
+            employee.email,
+            'Nova avaliação de desempenho registrada',
+            emailLayout(
+              'Nova Avaliação de Desempenho',
+              `<p>Olá, ${employee.full_name}!</p>
+               <p>Uma nova avaliação (${EVALUATION_TYPE_LABELS[input.evaluationType] ?? input.evaluationType}) foi registrada no ciclo <strong>${input.cycleName}</strong>.</p>
+               <p><strong>Desempenho:</strong> ${input.performance}/5 &bull; <strong>Potencial:</strong> ${input.potential}/5</p>
+               <p><strong>Parecer:</strong> ${input.comments}</p>`
+            )
+          );
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['nine-box-employees'] });
