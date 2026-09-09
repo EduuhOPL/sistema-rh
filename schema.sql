@@ -595,6 +595,10 @@ CREATE POLICY "jobs_policy" ON public.job_openings FOR ALL USING (company_id = p
 CREATE POLICY "candidates_policy" ON public.candidate_applications FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "payroll_policy" ON public.payroll_runs FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "payslips_policy" ON public.payslips FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "payslip_items_policy" ON public.payslip_items FOR ALL USING (
+    EXISTS (SELECT 1 FROM public.payslips p WHERE p.id = payslip_items.payslip_id AND p.company_id = public.current_user_company_id())
+);
+CREATE POLICY "esocial_events_policy" ON public.esocial_events FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "benefits_policy" ON public.benefits_catalog FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "diversity_policy" ON public.diversity_demographics FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "vacation_requests_policy" ON public.vacation_requests FOR ALL USING (company_id = public.current_user_company_id());

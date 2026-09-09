@@ -1,16 +1,30 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PayrollScreen } from '../PayrollScreen';
 import { AuthProvider } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 
-const renderScreen = () =>
-  render(
-    <AuthProvider>
-      <PayrollScreen />
-    </AuthProvider>
+const createTestQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+const renderScreen = () => {
+  const queryClient = createTestQueryClient();
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <PayrollScreen />
+      </AuthProvider>
+    </QueryClientProvider>
   );
+};
 
 describe('PayrollScreen Component Integration', () => {
   beforeEach(() => {

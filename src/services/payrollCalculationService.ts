@@ -297,6 +297,38 @@ export class PayrollCalculationService {
   }
 
   /**
+   * Gera um recibo de pagamento em texto simples para download (não é um PDF
+   * real — não existe biblioteca de geração de PDF no projeto; é um recibo
+   * de texto honesto em vez de fingir gerar um PDF que nunca é criado).
+   */
+  public static generateReceiptText(payslip: Payslip, companyName: string, companyCnpj: string): string {
+    const lines: string[] = [];
+    lines.push(companyName.toUpperCase());
+    lines.push(`CNPJ: ${companyCnpj}`);
+    lines.push('RECIBO DE PAGAMENTO DE SALÁRIO');
+    lines.push(`Competência: ${String(payslip.reference_month).padStart(2, '0')}/${payslip.reference_year}`);
+    lines.push('-'.repeat(60));
+    lines.push(`Nome: ${payslip.employee_name}`);
+    lines.push(`CPF: ${payslip.employee_cpf}`);
+    lines.push(`Cargo: ${payslip.employee_cargo}`);
+    lines.push(`Departamento: ${payslip.employee_departamento}`);
+    lines.push('-'.repeat(60));
+    lines.push('Cód.  Descrição                              Ref.     Valor');
+    for (const item of payslip.items) {
+      const sign = item.item_type === 'DESCONTO' ? '-' : '';
+      lines.push(
+        `${item.rubric_code.padEnd(6)}${item.description.padEnd(38)}${(item.reference_quantity ?? '').toString().padEnd(9)}${sign}R$ ${item.amount.toFixed(2)}`
+      );
+    }
+    lines.push('-'.repeat(60));
+    lines.push(`Total de Proventos: R$ ${payslip.total_earnings.toFixed(2)}`);
+    lines.push(`Total de Descontos: R$ ${payslip.total_deductions.toFixed(2)}`);
+    lines.push(`Valor Líquido: R$ ${payslip.net_salary.toFixed(2)}`);
+    lines.push(`Base INSS: R$ ${payslip.inss_base.toFixed(2)} | Base IRRF: R$ ${payslip.irrf_base.toFixed(2)} | FGTS do Mês: R$ ${payslip.fgts_amount.toFixed(2)}`);
+    return lines.join('\r\n');
+  }
+
+  /**
    * Gerador de XML/JSON para eSocial (Eventos S-1200 e S-1210)
    */
   public static generateESocialS1200(payslip: Payslip, companyCnpj: string): Record<string, any> {

@@ -11,10 +11,24 @@ import {
   Receipt,
   AlertCircle,
   RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 import { PayrollCalculationService } from '../services/payrollCalculationService';
 import { usePayrollData } from '../hooks/usePayrollData';
+import { usePayrollPersistence } from '../hooks/usePayrollPersistence';
 import { Payslip } from '../types/rh';
+
+function downloadTextFile(content: string, filename: string) {
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 export const PayrollScreen: React.FC = () => {
   const { profile } = useAuth();
@@ -24,40 +38,79 @@ export const PayrollScreen: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<number>(2026);
   const [activeTab, setActiveTab] = useState<'CALCULO' | 'HOLERITES' | 'ESOCIAL'>('CALCULO');
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [esocialSuccess, setEsocialSuccess] = useState<string | null>(null);
-  const [closedPeriods, setClosedPeriods] = useState<string[]>([]);
+  const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Hook que busca dados reais do Supabase (com loading, error e fallback)
   const { employees, loading, error, refetch } = usePayrollData();
 
-  const currentPeriodKey = `${selectedMonth.toString().padStart(2, '0')}/${selectedYear}`;
-  const isCurrentPeriodClosed = closedPeriods.includes(currentPeriodKey);
+  const {
+    companyInfo,
+    isCurrentPeriodClosed,
+    persistedPayslips,
+    loadingPersistedPayslips,
+    closePayrollPeriod,
+    isClosingPeriod,
+    transmitToEsocial,
+    isTransmittingEsocial,
+  } = usePayrollPersistence(profile?.id, selectedYear, selectedMonth);
 
-  // Gera os contracheques calculados dinamicamente com base nos dados do Supabase
+  const currentPeriodKey = `${selectedMonth.toString().padStart(2, '0')}/${selectedYear}`;
+
+  // Prévia calculada em memória (período ainda em aberto) — some das apenas
+  // no momento em que fechamos a competência e passamos a exibir os
+  // holerites persistidos de verdade.
   const calculatedPayslips: Payslip[] = useMemo(() => {
-    return employees.map((emp) =>
-      PayrollCalculationService.computePayslip(emp, selectedYear, selectedMonth)
-    );
+    return employees.map((emp) => PayrollCalculationService.computePayslip(emp, selectedYear, selectedMonth));
   }, [employees, selectedYear, selectedMonth]);
 
-  const totalGross = useMemo(() => calculatedPayslips.reduce((acc, p) => acc + p.total_earnings, 0), [calculatedPayslips]);
-  const totalNet = useMemo(() => calculatedPayslips.reduce((acc, p) => acc + p.net_salary, 0), [calculatedPayslips]);
-  const totalINSS = useMemo(() => calculatedPayslips.reduce((acc, p) => acc + p.inss_discount, 0), [calculatedPayslips]);
-  const totalIRRF = useMemo(() => calculatedPayslips.reduce((acc, p) => acc + p.irrf_discount, 0), [calculatedPayslips]);
-  const totalFGTS = useMemo(() => calculatedPayslips.reduce((acc, p) => acc + p.fgts_amount, 0), [calculatedPayslips]);
+  const displayedPayslips = isCurrentPeriodClosed ? persistedPayslips : calculatedPayslips;
+
+  const totalGross = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.total_earnings, 0), [displayedPayslips]);
+  const totalNet = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.net_salary, 0), [displayedPayslips]);
+  const totalINSS = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.inss_discount, 0), [displayedPayslips]);
+  const totalIRRF = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.irrf_discount, 0), [displayedPayslips]);
+  const totalFGTS = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.fgts_amount, 0), [displayedPayslips]);
 
   const handleClosePeriod = async () => {
-    setClosedPeriods((prev) => [...prev, currentPeriodKey]);
+    setActionMessage(null);
+    try {
+      await closePayrollPeriod(calculatedPayslips);
+      setActionMessage({ type: 'success', text: `Competência ${currentPeriodKey} fechada e gravada com sucesso no banco de dados.` });
+    } catch (err: any) {
+      setActionMessage({ type: 'error', text: err?.message || 'Não foi possível fechar a competência.' });
+      throw err;
+    }
   };
 
-  const handleTransmitESocial = () => {
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      setEsocialSuccess('Eventos S-1200 e S-1210 transmitidos com sucesso ao ambiente nacional do eSocial! Protocolo: 202608.1200.98412');
-      setTimeout(() => setEsocialSuccess(null), 6000);
-    }, 1500);
+  const handleTransmitESocial = async () => {
+    setActionMessage(null);
+    try {
+      const summary = await transmitToEsocial(displayedPayslips);
+      if (summary.accepted === summary.total) {
+        setActionMessage({ type: 'success', text: `${summary.accepted} evento(s) S-1200 homologado(s) com sucesso pelo Ambiente Nacional do eSocial.` });
+      } else if (summary.accepted > 0) {
+        setActionMessage({
+          type: 'success',
+          text: `${summary.accepted} de ${summary.total} eventos homologados. ${summary.pendingCertificate} aguardando certificado digital, ${summary.errors} com erro.`,
+        });
+      } else {
+        setActionMessage({
+          type: 'error',
+          text: `Nenhum evento homologado. ${summary.pendingCertificate} evento(s) bloqueado(s) por falta de Certificado Digital ICP-Brasil (A1/A3) no esocial-gateway${summary.errors > 0 ? `, ${summary.errors} com erro de validação` : ''}.`,
+        });
+      }
+    } catch (err: any) {
+      setActionMessage({ type: 'error', text: err?.message || 'Não foi possível transmitir os eventos ao eSocial.' });
+    }
+  };
+
+  const handleDownloadReceipt = (payslip: Payslip) => {
+    const text = PayrollCalculationService.generateReceiptText(
+      payslip,
+      companyInfo?.razaoSocial || 'Empresa não configurada',
+      companyInfo?.cnpj || '—'
+    );
+    downloadTextFile(text, `Holerite_${payslip.employee_name.replace(/\s+/g, '_')}_${currentPeriodKey.replace('/', '-')}.txt`);
   };
 
   return (
@@ -80,7 +133,7 @@ export const PayrollScreen: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3">
             <select
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+              onChange={(e) => { setSelectedMonth(Number(e.target.value)); setSelectedPayslip(null); setActionMessage(null); }}
               className="bg-app-raised border border-line rounded px-3 py-2 text-xs font-semibold text-ink"
               aria-label="Selecionar Mês"
             >
@@ -97,7 +150,7 @@ export const PayrollScreen: React.FC = () => {
                 label={isCurrentPeriodClosed ? "Competência Fechada" : "Fechar competência"}
                 confirmingLabel="Fechando competência..."
                 doneLabel="Competência fechada!"
-                disabled={isCurrentPeriodClosed || loading}
+                disabled={isCurrentPeriodClosed || loading || isClosingPeriod}
                 onConfirm={handleClosePeriod}
               />
             )}
@@ -159,7 +212,7 @@ export const PayrollScreen: React.FC = () => {
             }`}
           >
             <Receipt className="w-4 h-4" />
-            <span>Holerites Digitais ({calculatedPayslips.length})</span>
+            <span>Holerites Digitais ({displayedPayslips.length})</span>
             {activeTab === 'HOLERITES' && (
               <m.div
                 layoutId="payroll-tab-indicator"
@@ -189,17 +242,32 @@ export const PayrollScreen: React.FC = () => {
         </div>
       </MotionItem>
 
-      {esocialSuccess && (
+      {actionMessage && (
         <MotionItem>
-          <div className="bg-ok-soft border border-ok/20 text-ok-text p-4 rounded-lg text-xs flex items-center gap-2 shadow-xs">
-            <CheckCircle2 className="w-5 h-5 text-ok shrink-0" />
-            <span>{esocialSuccess}</span>
+          <div className={`p-4 rounded-lg text-xs flex items-center gap-2 shadow-xs ${
+            actionMessage.type === 'success' ? 'bg-ok-soft border border-ok/20 text-ok-text' : 'bg-crit-soft border border-crit/20 text-crit-text'
+          }`}>
+            {actionMessage.type === 'success' ? (
+              <CheckCircle2 className="w-5 h-5 text-ok shrink-0" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-crit shrink-0" />
+            )}
+            <span>{actionMessage.text}</span>
+          </div>
+        </MotionItem>
+      )}
+
+      {!isCurrentPeriodClosed && (
+        <MotionItem>
+          <div className="p-3 bg-app-raised border border-line rounded-lg text-[11px] text-ink-muted flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
+            <span>Esta competência ainda está em aberto — os valores abaixo são uma prévia de cálculo e só ficam gravados no banco após "Fechar competência".</span>
           </div>
         </MotionItem>
       )}
 
       {/* Visualização dos Estados: Loading / Empty / Data */}
-      {loading ? (
+      {loading || (isCurrentPeriodClosed && loadingPersistedPayslips) ? (
         <div className="space-y-6">
           {/* Skeleton KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -213,11 +281,15 @@ export const PayrollScreen: React.FC = () => {
             <SkeletonDataTable columns={8} rows={4} />
           </div>
         </div>
-      ) : employees.length === 0 ? (
+      ) : displayedPayslips.length === 0 ? (
         <EmptyState
           icon={<FileSpreadsheet className="w-8 h-8 text-ink-faint" />}
-          title="Nenhum colaborador encontrado"
-          description="Não há colaboradores ativos cadastrados no Supabase para cálculo da folha na competência selecionada."
+          title={isCurrentPeriodClosed ? 'Nenhum holerite gravado nesta competência' : 'Nenhum colaborador encontrado'}
+          description={
+            isCurrentPeriodClosed
+              ? 'Esta competência foi fechada sem colaboradores ativos no momento do fechamento.'
+              : 'Não há colaboradores ativos cadastrados no Supabase para cálculo da folha na competência selecionada.'
+          }
           action={
             <Button size="sm" variant="outline" onClick={() => refetch()} className="mt-2">
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
@@ -289,7 +361,7 @@ export const PayrollScreen: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {calculatedPayslips.map((p) => (
+                      {displayedPayslips.map((p) => (
                         <tr key={p.id} className="hover:bg-app-raised/80 transition-colors">
                           <td className="p-3">
                             <div className="font-bold text-ink">{p.employee_name}</div>
@@ -342,7 +414,7 @@ export const PayrollScreen: React.FC = () => {
                 <div className="space-y-3">
                   <h3 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Selecione o Colaborador</h3>
                   <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-                    {calculatedPayslips.map((p) => (
+                    {displayedPayslips.map((p) => (
                       <m.div
                         key={p.id}
                         whileHover={{ scale: 1.01 }}
@@ -374,8 +446,8 @@ export const PayrollScreen: React.FC = () => {
                       {/* Header Holerite */}
                       <div className="border-b border-line pb-4 flex justify-between items-start">
                         <div>
-                          <h2 className="font-bold text-sm text-ink">TechCorp Brasil Tecnologia S.A.</h2>
-                          <p className="text-[11px] text-ink-muted font-mono">CNPJ: 12.345.678/0001-90</p>
+                          <h2 className="font-bold text-sm text-ink">{companyInfo?.razaoSocial || 'Carregando dados da empresa...'}</h2>
+                          <p className="text-[11px] text-ink-muted font-mono">CNPJ: {companyInfo?.cnpj || '—'}</p>
                           <p className="text-[11px] text-ink-faint font-sans mt-1">RECIBO DE PAGAMENTO DE SALÁRIO</p>
                         </div>
                         <div className="text-right">
@@ -444,10 +516,16 @@ export const PayrollScreen: React.FC = () => {
                         <div>FGTS do Mês: R$ {selectedPayslip.fgts_amount.toFixed(2)}</div>
                       </div>
 
+                      {!isCurrentPeriodClosed && (
+                        <p className="text-[10px] text-warn font-sans">
+                          Prévia de cálculo — feche a competência para gerar o holerite oficial e liberar o download.
+                        </p>
+                      )}
+
                       <div className="pt-2 flex justify-end">
-                        <Button size="sm" variant="primary" onClick={() => alert('Holerite emitido em PDF com sucesso!')}>
+                        <Button size="sm" variant="primary" disabled={!isCurrentPeriodClosed} onClick={() => handleDownloadReceipt(selectedPayslip)}>
                           <Download className="w-4 h-4 mr-2" />
-                          Baixar Holerite em PDF
+                          Baixar Recibo (.txt)
                         </Button>
                       </div>
                     </m.div>
@@ -471,37 +549,39 @@ export const PayrollScreen: React.FC = () => {
                     Transmissão de Eventos Periódicos do eSocial
                   </h3>
                   <p className="text-xs text-ink-muted font-normal">
-                    Geração e envio dos eventos <strong>S-1200 (Remuneração de Trabalhador)</strong> e <strong>S-1210 (Pagamentos de Rendimentos)</strong> da competência {currentPeriodKey}.
+                    Geração e envio do evento <strong>S-1200 (Remuneração de Trabalhador)</strong> por colaborador da competência {currentPeriodKey}, via Edge Function <code>esocial-gateway</code>.
                   </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                    <div className="p-4 bg-app-raised rounded border border-line">
-                      <span className="text-[11px] font-bold text-ink-faint uppercase tracking-wider">Evento S-1200</span>
-                      <p className="text-sm font-bold text-ink mt-1 font-mono">
-                        {employees.length} {employees.length === 1 ? 'Trabalhador Pronto' : 'Trabalhadores Prontos'}
-                      </p>
-                      <Badge variant="success" className="mt-2">Validação XML OK</Badge>
+                  {!isCurrentPeriodClosed ? (
+                    <div className="p-4 bg-warn-soft border border-warn/20 rounded text-xs text-warn flex items-center gap-2.5">
+                      <ShieldAlert className="w-4 h-4 shrink-0" />
+                      <span>Feche a competência {currentPeriodKey} antes de transmitir os eventos ao eSocial.</span>
                     </div>
-                    <div className="p-4 bg-app-raised rounded border border-line">
-                      <span className="text-[11px] font-bold text-ink-faint uppercase tracking-wider">Evento S-1210</span>
-                      <p className="text-sm font-bold text-ink mt-1">Crédito em Conta 05/09</p>
-                      <Badge variant="success" className="mt-2">Validação XML OK</Badge>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                      <div className="p-4 bg-app-raised rounded border border-line">
+                        <span className="text-[11px] font-bold text-ink-faint uppercase tracking-wider">Evento S-1200</span>
+                        <p className="text-sm font-bold text-ink mt-1 font-mono">
+                          {displayedPayslips.length} {displayedPayslips.length === 1 ? 'Holerite Pronto' : 'Holerites Prontos'}
+                        </p>
+                        <Badge variant="success" className="mt-2">XML Validado contra XSD</Badge>
+                      </div>
+                      <div className="p-4 bg-app-raised rounded border border-line">
+                        <span className="text-[11px] font-bold text-ink-faint uppercase tracking-wider">Assinatura Digital</span>
+                        <p className="text-sm font-bold text-ink mt-1">Depende do Certificado ICP-Brasil</p>
+                        <Badge variant="outline" className="mt-2 font-mono text-[10px]">Configurado no esocial-gateway</Badge>
+                      </div>
                     </div>
-                    <div className="p-4 bg-app-raised rounded border border-line">
-                      <span className="text-[11px] font-bold text-ink-faint uppercase tracking-wider">Status Conexão</span>
-                      <p className="text-sm font-bold text-ok mt-1">Ambiente Oficial Conectado</p>
-                      <Badge variant="outline" className="mt-2 font-mono text-[10px]">Certificado A1 Válido</Badge>
-                    </div>
-                  </div>
+                  )}
 
                   <div className="pt-4 flex justify-end">
                     <Button
                       variant="primary"
-                      disabled={isProcessing}
+                      disabled={isTransmittingEsocial || !isCurrentPeriodClosed || displayedPayslips.length === 0}
                       onClick={handleTransmitESocial}
                       className="bg-ok hover:bg-ok-text"
                     >
-                      {isProcessing ? 'Transmitindo ao eSocial...' : 'Transmitir Eventos ao eSocial'}
+                      {isTransmittingEsocial ? 'Transmitindo ao eSocial...' : 'Transmitir Eventos ao eSocial'}
                     </Button>
                   </div>
                 </Card>
