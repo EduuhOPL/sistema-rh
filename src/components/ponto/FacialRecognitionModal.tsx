@@ -25,6 +25,54 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sampleCanvasRef = useRef<HTMLCanvasElement>(null);
+  const prevFrameRef = useRef<Uint8ClampedArray | null>(null);
+  const motionHitsRef = useRef<number>(0);
+  const motionIntervalRef = useRef<number | null>(null);
+
+  // Amostragem de baixa resolução (32x24) do quadro atual para detectar
+  // movimento real entre quadros (pisco, oscilação natural da cabeça) — em
+  // vez de liberar a captura após um tempo fixo, o que passaria igualmente
+  // com uma foto estática parada na frente da câmera.
+  const MOTION_SAMPLE_WIDTH = 32;
+  const MOTION_SAMPLE_HEIGHT = 24;
+  const MOTION_DIFF_THRESHOLD = 10; // diferença média de intensidade (0-255) por pixel amostrado
+  const MOTION_HITS_REQUIRED = 3; // nº de amostras com movimento real antes de liberar a captura
+
+  const checkMotion = () => {
+    const video = videoRef.current;
+    const sampleCanvas = sampleCanvasRef.current;
+    if (!video || !sampleCanvas || video.readyState < 2) return;
+
+    const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, MOTION_SAMPLE_WIDTH, MOTION_SAMPLE_HEIGHT);
+    const frame = ctx.getImageData(0, 0, MOTION_SAMPLE_WIDTH, MOTION_SAMPLE_HEIGHT).data;
+
+    if (prevFrameRef.current) {
+      let diffSum = 0;
+      let sampleCount = 0;
+      for (let i = 0; i < frame.length; i += 4) {
+        diffSum += Math.abs(frame[i] - prevFrameRef.current[i]);
+        sampleCount++;
+      }
+      const avgDiff = diffSum / sampleCount;
+
+      if (avgDiff > MOTION_DIFF_THRESHOLD) {
+        motionHitsRef.current += 1;
+        if (motionHitsRef.current >= MOTION_HITS_REQUIRED) {
+          setLivenessPassed(true);
+          if (motionIntervalRef.current) {
+            window.clearInterval(motionIntervalRef.current);
+            motionIntervalRef.current = null;
+          }
+        }
+      }
+    }
+
+    prevFrameRef.current = frame;
+  };
 
   useEffect(() => {
     if (isOpen && hasLgpdConsent && !stream) {
@@ -48,9 +96,9 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
         videoRef.current.srcObject = mediaStream;
       }
 
-      setTimeout(() => {
-        setLivenessPassed(true);
-      }, 1500);
+      prevFrameRef.current = null;
+      motionHitsRef.current = 0;
+      motionIntervalRef.current = window.setInterval(checkMotion, 200);
     } catch (err) {
       console.error('Erro ao acessar câmera:', err);
       setCameraError('Não foi possível acessar a câmera. Verifique as permissões do seu navegador.');
@@ -58,6 +106,10 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
   };
 
   const stopCamera = () => {
+    if (motionIntervalRef.current) {
+      window.clearInterval(motionIntervalRef.current);
+      motionIntervalRef.current = null;
+    }
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
       setStream(null);
@@ -138,6 +190,7 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
       ) : (
         <div className="flex flex-col items-center gap-4 font-sans text-ink">
           <canvas ref={canvasRef} className="hidden" />
+          <canvas ref={sampleCanvasRef} width={MOTION_SAMPLE_WIDTH} height={MOTION_SAMPLE_HEIGHT} className="hidden" />
 
           {cameraError ? (
             <div className="p-4 bg-crit-soft border border-crit/20 rounded-xl text-crit text-xs w-full text-center">
@@ -164,8 +217,8 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
               {/* Moldura Guia de Rosto */}
               <div className="absolute inset-0 border-2 border-dashed border-accent/60 rounded-full m-8 pointer-events-none flex items-center justify-center">
                 {!livenessPassed && (
-                  <span className="bg-nav-bg/80 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full animate-pulse">
-                    Centralize seu rosto...
+                  <span className="bg-nav-bg/80 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full animate-pulse text-center">
+                    Centralize o rosto e pisque ou incline levemente a cabeça...
                   </span>
                 )}
               </div>
@@ -173,7 +226,7 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
               {livenessPassed && (
                 <div className="absolute top-3 left-3 bg-ok text-white px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                  Vivacidade Confirmada
+                  Movimento Detectado
                 </div>
               )}
             </div>
