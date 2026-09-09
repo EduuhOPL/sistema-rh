@@ -2,21 +2,16 @@ import React from 'react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { ShieldCheck, Scale, ArrowRight } from 'lucide-react';
-import { BusinessRuleAlertEngine, EmployeeRiskProfile } from '../../services/businessRuleAlertEngine';
+import { useBusinessRuleAlerts } from './useBusinessRuleAlerts';
 
 export const AIPredictiveInsightsCard: React.FC = () => {
-  // O motor de regras precisa de horas extras do mês, meses sem reajuste,
-  // nota de avaliação, dias para vencer o período concessivo de férias etc.
-  // por colaborador — hoje só profiles.base_salary/cargo/departamento tem
-  // fonte real no banco; os demais campos exigiriam agregações de
-  // time_logs/evaluations/time_adjustments e um controle de período
-  // concessivo de férias que ainda não existe. Alimentar o motor com zeros
-  // fabricados geraria alertas "auditáveis" incorretos, então por enquanto
-  // ele roda sobre uma lista vazia (0 alertas reais) até essa base de dados
-  // por colaborador ser construída.
-  const employeeRiskProfiles: EmployeeRiskProfile[] = [];
-
-  const alerts = BusinessRuleAlertEngine.evaluateCompanyHeadcount(employeeRiskProfiles);
+  // 3 das 5 regras têm fonte real hoje: férias vencendo (vacation_requests +
+  // data_admissao), absenteísmo (time_adjustments aprovados no mês) e
+  // disparidade salarial (profiles.base_salary por cargo). Burnout (precisa
+  // de horas extras) e turnover por estagnação (precisa de histórico de
+  // promoção/reajuste) ainda não têm fonte no schema — o hook mantém esses
+  // dois campos zerados para nunca disparar alerta com dado fabricado.
+  const { alerts } = useBusinessRuleAlerts();
 
   return (
     <Card

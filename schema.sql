@@ -119,6 +119,16 @@ RETURNS BOOLEAN AS $$
     );
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
+-- Checa se o usuário atual é GESTOR ou RH_ADMIN (qualquer gestor da empresa,
+-- não só o gestor direto — usado para aprovações de férias/benefícios/docs)
+CREATE OR REPLACE FUNCTION public.is_manager_or_admin()
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role IN ('GESTOR', 'RH_ADMIN')
+    );
+$$ LANGUAGE sql SECURITY DEFINER STABLE;
+
 -- ==============================================================================
 -- 3. TABELAS DO SISTEMA
 -- ==============================================================================
@@ -590,11 +600,14 @@ CREATE POLICY "companies_update_policy" ON public.companies FOR UPDATE
     WITH CHECK (id = public.current_user_company_id() AND public.is_admin_rh());
 CREATE POLICY "profiles_policy" ON public.profiles FOR ALL USING (company_id = public.current_user_company_id());
 
--- Nota: documents/climate_surveys usam o nome "_tenant_policy" de propósito —
--- é o mesmo nome criado por supabase/migrations/20260826000001_fix_rls_anonymous_bypass.sql,
+-- Nota: climate_surveys usa o nome "_tenant_policy" de propósito — é o
+-- mesmo nome criado por supabase/migrations/20260826000001_fix_rls_anonymous_bypass.sql,
 -- que deve rodar logo após este schema.sql (ela substitui esta política pela
--- versão final, sem duplicar).
-CREATE POLICY "documents_tenant_policy" ON public.documents FOR ALL USING (company_id = public.current_user_company_id());
+-- versão final, sem duplicar). documents já nasce com a policy final
+-- (dono do registro OU gestor/RH_ADMIN — ver 20260909000003_tighten_rls_owner_or_admin.sql).
+CREATE POLICY "documents_owner_or_admin_policy" ON public.documents FOR ALL
+    USING (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()))
+    WITH CHECK (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()));
 CREATE POLICY "climate_surveys_tenant_policy" ON public.climate_surveys FOR ALL USING (company_id = public.current_user_company_id());
 
 CREATE POLICY "trainings_policy" ON public.trainings FOR ALL USING (company_id = public.current_user_company_id());
@@ -604,7 +617,9 @@ CREATE POLICY "training_modules_policy" ON public.training_modules FOR ALL USING
 CREATE POLICY "user_trainings_policy" ON public.user_trainings FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "evaluations_policy" ON public.evaluations FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "pdi_goals_policy" ON public.pdi_goals FOR ALL USING (company_id = public.current_user_company_id());
-CREATE POLICY "employee_benefits_policy" ON public.employee_benefits FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "employee_benefits_owner_or_admin_policy" ON public.employee_benefits FOR ALL
+    USING (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()))
+    WITH CHECK (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()));
 
 CREATE POLICY "jobs_policy" ON public.job_openings FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "candidates_policy" ON public.candidate_applications FOR ALL USING (company_id = public.current_user_company_id());
@@ -615,8 +630,38 @@ CREATE POLICY "payslip_items_policy" ON public.payslip_items FOR ALL USING (
 );
 CREATE POLICY "esocial_events_policy" ON public.esocial_events FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "benefits_policy" ON public.benefits_catalog FOR ALL USING (company_id = public.current_user_company_id());
-CREATE POLICY "diversity_policy" ON public.diversity_demographics FOR ALL USING (company_id = public.current_user_company_id());
-CREATE POLICY "vacation_requests_policy" ON public.vacation_requests FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "diversity_select_policy" ON public.diversity_demographics FOR SELECT
+    USING (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_admin_rh()));
+CREATE POLICY "diversity_insert_policy" ON public.diversity_demographics FOR INSERT
+    WITH CHECK (company_id = public.current_user_company_id() AND user_id = auth.uid());
+CREATE POLICY "diversity_update_policy" ON public.diversity_demographics FOR UPDATE
+    USING (company_id = public.current_user_company_id() AND user_id = auth.uid())
+    WITH CHECK (company_id = public.current_user_company_id() AND user_id = auth.uid());
+CREATE POLICY "vacation_requests_owner_or_admin_policy" ON public.vacation_requests FOR ALL
+    USING (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()))
+    WITH CHECK (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()));
+
+-- Linhas anonimizadas (sem user_id) para os indicadores agregados de D&I,
+-- visíveis a qualquer colaborador da empresa mesmo com a RLS acima
+-- restringindo a leitura das linhas brutas de diversity_demographics.
+CREATE OR REPLACE FUNCTION public.get_diversity_metrics_rows()
+RETURNS TABLE (
+    gender_identity VARCHAR(50),
+    race_ethnicity VARCHAR(50),
+    is_pcd BOOLEAN,
+    role user_role_enum,
+    base_salary NUMERIC(10,2)
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
+    SELECT d.gender_identity, d.race_ethnicity, d.is_pcd, p.role, p.base_salary
+    FROM public.diversity_demographics d
+    JOIN public.profiles p ON p.id = d.user_id
+    WHERE d.company_id = public.current_user_company_id();
+$$;
 CREATE POLICY "audit_logs_policy" ON public.audit_logs FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "background_jobs_policy" ON public.background_jobs FOR ALL USING (company_id = public.current_user_company_id());
 

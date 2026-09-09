@@ -9,6 +9,7 @@ import { TimeLog, TimeLogType } from './types';
 import { LOG_TYPE_CONFIG } from './constants';
 import { useGeolocation } from './useGeolocation';
 import { useDeviceTrust } from './useDeviceTrust';
+import { saveOfflinePunch, getPendingOfflineCount } from '../../lib/pwa/offlineStorage';
 
 export function useTimeClockData() {
   const { profile } = useAuth();
@@ -195,6 +196,11 @@ export function useTimeClockData() {
 
       const signedPunch = await signTimePunch(rawPunchItem);
       signedPunch.alg = 'SHA-256-LOCAL-PENDING-SYNC';
+
+      // Enfileira no IndexedDB para envio real ao voltar a conexão
+      // (syncOfflineQueue chama a mesma RPC oficial do fluxo online).
+      await saveOfflinePunch(rawPunchItem, signedPunch.hashSignature);
+      usePontoStore.getState().setPendingOfflineCount(await getPendingOfflineCount());
 
       const updatedLogs = [...todayLogs, signedPunch];
       setTodayLogs(updatedLogs);

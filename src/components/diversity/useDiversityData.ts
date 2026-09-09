@@ -5,10 +5,11 @@ import { DiversityMetricSummary } from '../../types/rh';
 const BLACK_CATEGORIES = ['Preta', 'Parda'];
 
 interface RawDemographic {
-  user_id: string;
   gender_identity: string | null;
   race_ethnicity: string | null;
   is_pcd: boolean;
+  role: 'COLABORADOR' | 'GESTOR' | 'RH_ADMIN';
+  base_salary: number | null;
 }
 
 function groupByCategory(rows: RawDemographic[], field: 'gender_identity' | 'race_ethnicity') {
@@ -39,27 +40,16 @@ async function fetchDiversityMetrics(): Promise<DiversityMetricSummary> {
   };
   if (!isSupabaseConfigured) return empty;
 
-  const { data: demographics, error } = await supabase
-    .from('diversity_demographics')
-    .select('user_id, gender_identity, race_ethnicity, is_pcd');
+  // Linhas já vêm anonimizadas (sem user_id/nome) — a função no banco só
+  // devolve as categorias autodeclaradas + cargo/salário para o cálculo de
+  // liderança e equidade salarial, nunca a identidade de quem respondeu.
+  const { data: demographics, error } = await supabase.rpc('get_diversity_metrics_rows');
   if (error) throw error;
 
   const rows = (demographics ?? []) as RawDemographic[];
   if (rows.length === 0) return empty;
 
-  const userIds = rows.map((r) => r.user_id);
-  const { data: profiles, error: profilesError } = await supabase
-    .from('profiles')
-    .select('id, role, base_salary')
-    .in('id', userIds);
-  if (profilesError) throw profilesError;
-
-  const profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-
-  const leaders = rows.filter((r) => {
-    const p = profileById.get(r.user_id);
-    return p && (p.role === 'GESTOR' || p.role === 'RH_ADMIN');
-  });
+  const leaders = rows.filter((r) => r.role === 'GESTOR' || r.role === 'RH_ADMIN');
 
   const femaleLeaders = leaders.filter((r) => (r.gender_identity ?? '').startsWith('Mulher'));
   const blackLeaders = leaders.filter((r) => r.race_ethnicity && BLACK_CATEGORIES.includes(r.race_ethnicity));
@@ -67,7 +57,7 @@ async function fetchDiversityMetrics(): Promise<DiversityMetricSummary> {
   const salariesByGender = (prefix: string) =>
     rows
       .filter((r) => (r.gender_identity ?? '').startsWith(prefix))
-      .map((r) => Number(profileById.get(r.user_id)?.base_salary ?? 0))
+      .map((r) => Number(r.base_salary ?? 0))
       .filter((v) => v > 0);
 
   const femaleSalaries = salariesByGender('Mulher');
