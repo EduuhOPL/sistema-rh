@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { sendNotificationEmail, emailLayout } from '../../lib/notifications/sendEmail';
+import { logAuditEvent } from '../../lib/audit/logAuditEvent';
 import { VacationRequest, VacationRequestFormData, EmployeeVacationRisk } from './types';
 import { getClosedVacationCycle, getOpenVacationCycle, daysAccruedForMonths, computeRiskStatus } from './clt';
 
@@ -198,7 +199,17 @@ export function useTeamVacationData(enabled: boolean) {
   });
 
   const reviewMutation = useMutation({
-    mutationFn: async ({ id, status, reviewerId }: { id: string; status: 'APROVADO' | 'RECUSADO'; reviewerId: string }) => {
+    mutationFn: async ({
+      id,
+      status,
+      reviewerId,
+      reviewerEmail,
+    }: {
+      id: string;
+      status: 'APROVADO' | 'RECUSADO';
+      reviewerId: string;
+      reviewerEmail?: string;
+    }) => {
       const { data: request, error: fetchError } = await supabase
         .from('vacation_requests')
         .select('user_id, start_date, end_date')
@@ -217,6 +228,16 @@ export function useTeamVacationData(enabled: boolean) {
         .select('email, full_name')
         .eq('id', request.user_id)
         .single();
+
+      if (reviewerEmail) {
+        logAuditEvent({
+          actorId: reviewerId,
+          actorEmail: reviewerEmail,
+          actionType: 'UPDATE',
+          targetResource: `Solicitação de Férias de ${employee?.full_name ?? request.user_id}`,
+          details: `${status === 'APROVADO' ? 'Aprovação' : 'Recusa'} de férias (${request.start_date} a ${request.end_date}).`,
+        });
+      }
 
       if (employee?.email) {
         const isApproved = status === 'APROVADO';

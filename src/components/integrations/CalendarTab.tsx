@@ -4,11 +4,13 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { CalendarSyncService } from '../../services/calendarSyncService';
-import { MOCK_CALENDAR_EVENTS } from './mockData';
+import { useCalendarEvents } from './useCalendarEvents';
 
 export const CalendarTab: React.FC = () => {
+  const { events, loading } = useCalendarEvents();
+
   const handleDownloadICal = () => {
-    const ics = CalendarSyncService.generateICalendarFeed(MOCK_CALENDAR_EVENTS, 'Grid RH - Calendário Corporativo');
+    const ics = CalendarSyncService.generateICalendarFeed(events, 'Grid RH - Calendário Corporativo');
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -17,6 +19,7 @@ export const CalendarTab: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -29,53 +32,60 @@ export const CalendarTab: React.FC = () => {
             </div>
             <div>
               <h2 className="text-sm font-bold text-ink">Calendário Corporativo de Ausências & Férias</h2>
-              <p className="text-xs text-ink-muted">Sincronize períodos de férias e folgas para evitar conflitos de agenda.</p>
+              <p className="text-xs text-ink-muted">Férias aprovadas e feriados nacionais do ano corrente.</p>
             </div>
           </div>
 
-          <Button variant="outline" size="sm" onClick={handleDownloadICal} leftIcon={<Download className="w-3.5 h-3.5" />}>
+          <Button variant="outline" size="sm" onClick={handleDownloadICal} disabled={events.length === 0} leftIcon={<Download className="w-3.5 h-3.5" />}>
             Baixar Feed iCal (.ics)
           </Button>
         </div>
 
-        <div className="space-y-3">
-          {MOCK_CALENDAR_EVENTS.map((evt) => (
-            <div key={evt.id} className="p-4 bg-app-raised rounded-xl border border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-ink text-sm">{evt.title}</span>
-                  <Badge variant="info" size="sm">{evt.category}</Badge>
+        {loading ? (
+          <p className="text-xs text-ink-muted text-center py-8">Carregando eventos...</p>
+        ) : events.length === 0 ? (
+          <p className="text-xs text-ink-muted text-center py-8">Nenhum evento encontrado.</p>
+        ) : (
+          <div className="space-y-3">
+            {events.map((evt) => (
+              <div key={evt.id} className="p-4 bg-app-raised rounded-xl border border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-ink text-sm">{evt.title}</span>
+                    <Badge variant="info" size="sm">{evt.category}</Badge>
+                  </div>
+                  <p className="text-ink-muted mt-0.5">{evt.description}</p>
+                  <span className="font-mono text-ink-muted mt-1 block tabular-nums">
+                    {evt.employeeName !== 'Todos' && `${evt.employeeName} • `}
+                    Período: {evt.startDate} até {evt.endDate}
+                  </span>
                 </div>
-                <p className="text-ink-muted mt-0.5">{evt.description}</p>
-                <span className="font-mono text-ink-muted mt-1 block tabular-nums">
-                  Período: {evt.startDate} até {evt.endDate}
-                </span>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <a
-                  href={CalendarSyncService.getGoogleCalendarQuickAddUrl(evt)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 bg-app-surface border border-line rounded-lg text-ink font-semibold hover:bg-app-raised flex items-center gap-1 shadow-sm"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  Google Calendar
-                </a>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={CalendarSyncService.getGoogleCalendarQuickAddUrl(evt)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 bg-app-surface border border-line rounded-lg text-ink font-semibold hover:bg-app-raised flex items-center gap-1 shadow-sm"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Google Calendar
+                  </a>
 
-                <a
-                  href={CalendarSyncService.getOutlookWebQuickAddUrl(evt)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 bg-app-surface border border-line rounded-lg text-ink font-semibold hover:bg-app-raised flex items-center gap-1 shadow-sm"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  Outlook 365
-                </a>
+                  <a
+                    href={CalendarSyncService.getOutlookWebQuickAddUrl(evt)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 bg-app-surface border border-line rounded-lg text-ink font-semibold hover:bg-app-raised flex items-center gap-1 shadow-sm"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Outlook 365
+                  </a>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );

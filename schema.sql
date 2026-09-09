@@ -497,6 +497,20 @@ CREATE TABLE IF NOT EXISTS public.diversity_demographics (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 3.7a TRILHA DE AUDITORIA
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+    actor_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    actor_email VARCHAR(255) NOT NULL,
+    action_type VARCHAR(20) NOT NULL,
+    target_resource VARCHAR(255) NOT NULL,
+    details TEXT,
+    device_info TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_company_created ON public.audit_logs(company_id, created_at DESC);
+
 -- 3.7b GESTÃO DE FÉRIAS (CLT ART. 129-153)
 CREATE TABLE IF NOT EXISTS public.vacation_requests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -561,6 +575,7 @@ ALTER TABLE public.payslips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payslip_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.esocial_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diversity_demographics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vacation_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.background_jobs ENABLE ROW LEVEL SECURITY;
 
@@ -602,6 +617,7 @@ CREATE POLICY "esocial_events_policy" ON public.esocial_events FOR ALL USING (co
 CREATE POLICY "benefits_policy" ON public.benefits_catalog FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "diversity_policy" ON public.diversity_demographics FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "vacation_requests_policy" ON public.vacation_requests FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "audit_logs_policy" ON public.audit_logs FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "background_jobs_policy" ON public.background_jobs FOR ALL USING (company_id = public.current_user_company_id());
 
 -- Provisionamento de novas empresas clientes: só o dono da plataforma

@@ -1,19 +1,34 @@
 import { useState } from 'react';
 import { AFDPunchImporterService, AFDParseResult } from '../../services/afdPunchImporterService';
-import { SAMPLE_AFD_FILE } from './mockData';
 
 export function useAfdImport() {
   const [afdParseResult, setAfdParseResult] = useState<AFDParseResult | null>(null);
   const [isParsingAfd, setIsParsingAfd] = useState(false);
+  const [afdError, setAfdError] = useState<string | null>(null);
 
-  const handleSimulateAfdUpload = () => {
+  const handleUploadAfdFile = (file: File) => {
     setIsParsingAfd(true);
-    setTimeout(() => {
-      const result = AFDPunchImporterService.parseAFD(SAMPLE_AFD_FILE);
-      setAfdParseResult(result);
+    setAfdError(null);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const content = String(reader.result ?? '');
+        const result = AFDPunchImporterService.parseAFD(content);
+        setAfdParseResult(result);
+      } catch (err: any) {
+        setAfdError(err?.message || 'Não foi possível processar o arquivo AFD selecionado.');
+        setAfdParseResult(null);
+      } finally {
+        setIsParsingAfd(false);
+      }
+    };
+    reader.onerror = () => {
+      setAfdError('Não foi possível ler o arquivo selecionado.');
       setIsParsingAfd(false);
-    }, 600);
+    };
+    reader.readAsText(file, 'ISO-8859-1');
   };
 
-  return { afdParseResult, isParsingAfd, handleSimulateAfdUpload };
+  return { afdParseResult, isParsingAfd, afdError, handleUploadAfdFile };
 }

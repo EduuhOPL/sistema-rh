@@ -3,71 +3,18 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { PageHeader } from '../ui/PageHeader';
-import { ShieldCheck } from 'lucide-react';
-
-export interface AuditLogItem {
-  id: string;
-  timestamp: string;
-  actorEmail: string;
-  actionType: 'INSERT' | 'UPDATE' | 'DELETE' | 'EXPORT' | 'LOGIN';
-  targetResource: string;
-  ipAddress: string;
-  deviceInfo: string;
-  details: string;
-}
+import { useAuditLogs } from './useAuditLogs';
 
 export const AuditTrailScreen: React.FC = () => {
+  const { logs, loading } = useAuditLogs();
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('TODOS');
-
-  const logs: AuditLogItem[] = [
-    {
-      id: 'log-101',
-      timestamp: new Date(Date.now() - 600000).toISOString(),
-      actorEmail: 'admin@rh.com',
-      actionType: 'EXPORT',
-      targetResource: 'Espelho de Ponto (Portaria 671)',
-      ipAddress: '192.168.11.143',
-      deviceInfo: 'Chrome / Windows 11',
-      details: 'Exportação de Arquivo Eletrônico de Jornada (AEJ) com hash SHA-256.',
-    },
-    {
-      id: 'log-102',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      actorEmail: 'gestor@rh.com',
-      actionType: 'UPDATE',
-      targetResource: 'Ajuste de Ponto #adj-404',
-      ipAddress: '192.168.11.105',
-      deviceInfo: 'Safari / macOS',
-      details: 'Aprovação de atestado médico para Eduardo Souza.',
-    },
-    {
-      id: 'log-103',
-      timestamp: new Date(Date.now() - 7200000).toISOString(),
-      actorEmail: 'colaborador@rh.com',
-      actionType: 'INSERT',
-      targetResource: 'TimeLog (Portaria 671)',
-      ipAddress: '192.168.11.143',
-      deviceInfo: 'Edge / Windows 11',
-      details: 'Marcação de Entrada realizada com validação de geolocalização.',
-    },
-    {
-      id: 'log-104',
-      timestamp: new Date(Date.now() - 86400000).toISOString(),
-      actorEmail: 'admin@rh.com',
-      actionType: 'LOGIN',
-      targetResource: 'Autenticação Supabase Auth',
-      ipAddress: '177.12.44.89',
-      deviceInfo: 'Chrome / Windows 11',
-      details: 'Login bem-sucedido via e-mail e senha.',
-    },
-  ];
 
   const filteredLogs = logs.filter((log) => {
     const matchesSearch =
       log.actorEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
       log.targetResource.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.details.toLowerCase().includes(searchTerm.toLowerCase());
+      (log.details ?? '').toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesAction = actionFilter === 'TODOS' || log.actionType === actionFilter;
 
@@ -78,8 +25,8 @@ export const AuditTrailScreen: React.FC = () => {
     <div className="space-y-6 font-sans text-ink max-w-7xl mx-auto pb-12">
       <PageHeader
         title="Trilha de Auditoria & Segurança LGPD (Audit Trail)"
-        subtitle="Logs imutáveis de acessos, alterações, exportações e operações críticas do sistema"
-        badge={<Badge variant="success" size="sm">Conformidade LGPD Ativa</Badge>}
+        subtitle="Logs de acessos e operações críticas registrados em tempo real (login, assinatura de documentos, aprovações de férias/benefícios, fechamento de folha)"
+        badge={<Badge variant="success" size="sm">Registro Contínuo</Badge>}
       />
 
       <Card
@@ -88,7 +35,7 @@ export const AuditTrailScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4">
             <div className="w-full sm:w-72">
               <Input
-                placeholder="Buscar por e-mail, IP ou recurso..."
+                placeholder="Buscar por e-mail, recurso ou detalhe..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -112,55 +59,67 @@ export const AuditTrailScreen: React.FC = () => {
           </div>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-app-raised text-ink-faint font-mono text-[9.5px] uppercase tracking-wider border-b border-line">
-              <tr>
-                <th className="py-2.5 px-4">Data / Hora</th>
-                <th className="py-2.5 px-3">Usuário (Ator)</th>
-                <th className="py-2.5 px-3">Tipo de Operação</th>
-                <th className="py-2.5 px-3">Recurso Afetado</th>
-                <th className="py-2.5 px-3">IP & Dispositivo</th>
-                <th className="py-2.5 px-4">Detalhes da Ação</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line font-sans">
-              {filteredLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-app-raised/50 transition-colors">
-                  <td className="py-3 px-4 font-mono text-ink-muted whitespace-nowrap tabular-nums">
-                    {new Date(log.timestamp).toLocaleString('pt-BR')}
-                  </td>
-                  <td className="py-3 px-3 font-semibold text-ink">
-                    {log.actorEmail}
-                  </td>
-                  <td className="py-3 px-3">
-                    <Badge
-                      variant={
-                        log.actionType === 'INSERT' ? 'success' :
-                        log.actionType === 'UPDATE' ? 'warning' :
-                        log.actionType === 'DELETE' ? 'danger' :
-                        log.actionType === 'EXPORT' ? 'info' : 'neutral'
-                      }
-                      size="sm"
-                    >
-                      {log.actionType}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-3 text-ink-muted">
-                    {log.targetResource}
-                  </td>
-                  <td className="py-3 px-3 font-mono text-[11px] text-ink-faint tabular-nums">
-                    <div>{log.ipAddress}</div>
-                    <div className="text-[10px] text-ink-muted">{log.deviceInfo}</div>
-                  </td>
-                  <td className="py-3 px-4 text-xs text-ink max-w-xs">
-                    {log.details}
-                  </td>
+        {loading ? (
+          <p className="text-xs text-ink-muted text-center py-12">Carregando...</p>
+        ) : filteredLogs.length === 0 ? (
+          <div className="p-8 text-center">
+            <p className="text-sm font-bold text-ink">Nenhum registro de auditoria encontrado.</p>
+            <p className="text-xs text-ink-muted mt-1">
+              {logs.length === 0
+                ? 'Os registros aparecem aqui à medida que ações reais ocorrem no sistema (login, assinatura de documentos, aprovações, fechamento de folha).'
+                : 'Ajuste a busca ou o filtro selecionado.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-app-raised text-ink-faint font-mono text-[9.5px] uppercase tracking-wider border-b border-line">
+                <tr>
+                  <th className="py-2.5 px-4">Data / Hora</th>
+                  <th className="py-2.5 px-3">Usuário (Ator)</th>
+                  <th className="py-2.5 px-3">Tipo de Operação</th>
+                  <th className="py-2.5 px-3">Recurso Afetado</th>
+                  <th className="py-2.5 px-3">Dispositivo</th>
+                  <th className="py-2.5 px-4">Detalhes da Ação</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-line font-sans">
+                {filteredLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-app-raised/50 transition-colors">
+                    <td className="py-3 px-4 font-mono text-ink-muted whitespace-nowrap tabular-nums">
+                      {new Date(log.timestamp).toLocaleString('pt-BR')}
+                    </td>
+                    <td className="py-3 px-3 font-semibold text-ink">
+                      {log.actorEmail}
+                    </td>
+                    <td className="py-3 px-3">
+                      <Badge
+                        variant={
+                          log.actionType === 'INSERT' ? 'success' :
+                          log.actionType === 'UPDATE' ? 'warning' :
+                          log.actionType === 'DELETE' ? 'danger' :
+                          log.actionType === 'EXPORT' ? 'info' : 'neutral'
+                        }
+                        size="sm"
+                      >
+                        {log.actionType}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-3 text-ink-muted">
+                      {log.targetResource}
+                    </td>
+                    <td className="py-3 px-3 font-mono text-[11px] text-ink-faint max-w-[220px] truncate" title={log.deviceInfo ?? ''}>
+                      {log.deviceInfo ?? '—'}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-ink max-w-xs">
+                      {log.details ?? '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </div>
   );

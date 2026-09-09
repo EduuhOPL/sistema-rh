@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import { uploadHrDocument, getHrDocumentSignedUrl } from '../../lib/storage/hrDocuments';
+import { logAuditEvent } from '../../lib/audit/logAuditEvent';
 import { DigitalDocument, DocumentFolder } from './types';
 
 export interface UploadDocumentInput {
@@ -148,6 +149,16 @@ export function useDigitalDossierData() {
         .eq('id', doc.id);
 
       if (error) throw error;
+
+      if (profile) {
+        logAuditEvent({
+          actorId: profile.id,
+          actorEmail: profile.email,
+          actionType: 'UPDATE',
+          targetResource: `Documento "${doc.title}"`,
+          details: 'Assinatura eletrônica de documento no Prontuário Digital.',
+        });
+      }
 
       return {
         ...doc,

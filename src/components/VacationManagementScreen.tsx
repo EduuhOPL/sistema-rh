@@ -58,7 +58,7 @@ export const VacationManagementScreen: React.FC = () => {
 
   const handleApproveRequest = async (id: string) => {
     try {
-      await reviewRequest({ id, status: 'APROVADO', reviewerId: profile!.id });
+      await reviewRequest({ id, status: 'APROVADO', reviewerId: profile!.id, reviewerEmail: profile!.email });
       addNotification({ type: 'success', message: 'Solicitação de férias aprovada com sucesso!' });
     } catch (err: any) {
       addNotification({ type: 'error', message: err?.message || 'Não foi possível aprovar a solicitação.' });
@@ -67,7 +67,7 @@ export const VacationManagementScreen: React.FC = () => {
 
   const handleRejectRequest = async (id: string) => {
     try {
-      await reviewRequest({ id, status: 'RECUSADO', reviewerId: profile!.id });
+      await reviewRequest({ id, status: 'RECUSADO', reviewerId: profile!.id, reviewerEmail: profile!.email });
       addNotification({ type: 'error', message: 'Solicitação de férias recusada.' });
     } catch (err: any) {
       addNotification({ type: 'error', message: err?.message || 'Não foi possível recusar a solicitação.' });

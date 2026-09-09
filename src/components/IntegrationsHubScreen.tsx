@@ -41,7 +41,12 @@ export const IntegrationsHubScreen: React.FC = () => {
       {activeTab === 'erp' && <ErpTab />}
       {activeTab === 'calendar' && <CalendarTab />}
       {activeTab === 'afd' && (
-        <AfdImportTab afdParseResult={afd.afdParseResult} isParsingAfd={afd.isParsingAfd} onUpload={afd.handleSimulateAfdUpload} />
+        <AfdImportTab
+          afdParseResult={afd.afdParseResult}
+          isParsingAfd={afd.isParsingAfd}
+          afdError={afd.afdError}
+          onUpload={afd.handleUploadAfdFile}
+        />
       )}
     </div>
   );

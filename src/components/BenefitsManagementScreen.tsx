@@ -99,7 +99,7 @@ export const BenefitsManagementScreen: React.FC = () => {
 
   const handleReview = async (id: string, status: 'ATIVO' | 'RECUSADO') => {
     try {
-      await reviewEnrollment({ id, status, reviewerId: profile!.id });
+      await reviewEnrollment({ id, status, reviewerId: profile!.id, reviewerEmail: profile!.email });
       showToast(status === 'ATIVO' ? 'Adesão aprovada com sucesso!' : 'Adesão recusada.');
     } catch (err: any) {
       showToast(err?.message || 'Não foi possível processar a solicitação.');

@@ -52,7 +52,7 @@ export const PayrollScreen: React.FC = () => {
     isClosingPeriod,
     transmitToEsocial,
     isTransmittingEsocial,
-  } = usePayrollPersistence(profile?.id, selectedYear, selectedMonth);
+  } = usePayrollPersistence(profile?.id, profile?.email, selectedYear, selectedMonth);
 
   const currentPeriodKey = `${selectedMonth.toString().padStart(2, '0')}/${selectedYear}`;
 

@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { ESocialIntegrationService } from '../services/esocialIntegrationService';
+import { logAuditEvent } from '../lib/audit/logAuditEvent';
 import { Payslip } from '../types/rh';
 
 function periodKey(year: number, month: number): string {
   return `${String(month).padStart(2, '0')}/${year}`;
 }
 
-async function fetchOwnCompanyId(userId: string): Promise<string | null> {
+export async function fetchOwnCompanyId(userId: string): Promise<string | null> {
   if (!isSupabaseConfigured) return null;
   const { data, error } = await supabase.from('profiles').select('company_id').eq('id', userId).single();
   if (error || !data) return null;
@@ -19,7 +20,7 @@ export interface CompanyInfo {
   cnpj: string;
 }
 
-async function fetchCompanyInfo(companyId: string): Promise<CompanyInfo | null> {
+export async function fetchCompanyInfo(companyId: string): Promise<CompanyInfo | null> {
   const { data, error } = await supabase.from('companies').select('razao_social, cnpj').eq('id', companyId).single();
   if (error || !data) return null;
   return { razaoSocial: data.razao_social, cnpj: data.cnpj };
@@ -31,7 +32,7 @@ async function fetchClosedPeriods(companyId: string): Promise<Set<string>> {
   return new Set((data ?? []).map((r: any) => periodKey(r.reference_year, r.reference_month)));
 }
 
-async function fetchPersistedPayslips(companyId: string, year: number, month: number): Promise<Payslip[]> {
+export async function fetchPersistedPayslips(companyId: string, year: number, month: number): Promise<Payslip[]> {
   const { data: run } = await supabase
     .from('payroll_runs')
     .select('id')
@@ -86,7 +87,14 @@ async function fetchPersistedPayslips(companyId: string, year: number, month: nu
   }));
 }
 
-async function closePayrollPeriod(payslips: Payslip[], year: number, month: number, companyId: string): Promise<void> {
+async function closePayrollPeriod(
+  payslips: Payslip[],
+  year: number,
+  month: number,
+  companyId: string,
+  actorId?: string,
+  actorEmail?: string
+): Promise<void> {
   const { data: existing } = await supabase
     .from('payroll_runs')
     .select('id')
@@ -162,6 +170,16 @@ async function closePayrollPeriod(payslips: Payslip[], year: number, month: numb
     const { error: itemsError } = await supabase.from('payslip_items').insert(itemsToInsert);
     if (itemsError) throw itemsError;
   }
+
+  if (actorId && actorEmail) {
+    logAuditEvent({
+      actorId,
+      actorEmail,
+      actionType: 'INSERT',
+      targetResource: `Folha de Pagamento ${String(month).padStart(2, '0')}/${year}`,
+      details: `Competência fechada com ${payslips.length} holerite(s) gerado(s).`,
+    });
+  }
 }
 
 function mapEsocialStatus(status: string): 'GERADO' | 'ENVIADO' | 'PROCESSADO_SUCESSO' | 'ERRO_VALIDACAO' {
@@ -215,7 +233,7 @@ async function transmitPayrollToEsocial(
   return summary;
 }
 
-export function usePayrollPersistence(userId: string | undefined, year: number, month: number) {
+export function usePayrollPersistence(userId: string | undefined, userEmail: string | undefined, year: number, month: number) {
   const queryClient = useQueryClient();
 
   const companyIdQuery = useQuery<string | null>({
@@ -248,7 +266,7 @@ export function usePayrollPersistence(userId: string | undefined, year: number, 
   const closePeriodMutation = useMutation({
     mutationFn: (payslips: Payslip[]) => {
       if (!companyId) throw new Error('Não foi possível identificar a empresa do usuário.');
-      return closePayrollPeriod(payslips, year, month, companyId);
+      return closePayrollPeriod(payslips, year, month, companyId, userId, userEmail);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-closed-periods', companyId] });

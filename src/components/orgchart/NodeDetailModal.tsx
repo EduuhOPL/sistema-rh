@@ -23,7 +23,13 @@ export const NodeDetailModal: React.FC<NodeDetailModalProps> = ({
     <div className="bg-white border border-slate-200 w-full max-w-md rounded-xl shadow-lg overflow-hidden p-6 space-y-4 text-slate-800">
       <div className="flex justify-between items-start">
         <div className="flex items-center gap-3">
-          <img src={node.avatarUrl} alt={node.fullName} className="w-12 h-12 rounded-full object-cover border border-slate-300" />
+          {node.avatarUrl ? (
+            <img src={node.avatarUrl} alt={node.fullName} className="w-12 h-12 rounded-full object-cover border border-slate-300" />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-sm flex-shrink-0">
+              {node.fullName.charAt(0)}
+            </div>
+          )}
           <div>
             <h3 className="text-base font-bold text-slate-800">{node.fullName}</h3>
             <p className="text-xs text-slate-500">{node.cargo}</p>

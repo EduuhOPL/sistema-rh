@@ -1,6 +1,4 @@
 import { ESocialEventRecord } from '../../services/esocialIntegrationService';
-import { Payslip } from '../../types/rh';
-import { CalendarEventItem } from '../../services/calendarSyncService';
 
 export const INITIAL_ESOCIAL_EVENTS: ESocialEventRecord[] = [
   {
@@ -105,60 +103,3 @@ export const INITIAL_ESOCIAL_EVENTS: ESocialEventRecord[] = [
     createdAt: '2026-08-26T11:00:00.000Z',
   },
 ];
-
-export const MOCK_PAYSLIPS: Payslip[] = [
-  {
-    id: 'hol-001',
-    user_id: 'c3333333-3333-3333-3333-333333333333',
-    employee_name: 'Eduardo Souza',
-    employee_cpf: '333.444.555-66',
-    employee_cargo: 'Engenheiro de Software Senior',
-    employee_departamento: 'Tecnologia da Informação',
-    reference_year: 2026,
-    reference_month: 8,
-    base_salary: 8000.0,
-    total_earnings: 9250.0,
-    total_deductions: 2180.5,
-    net_salary: 7069.5,
-    inss_discount: 908.86,
-    irrf_discount: 1121.64,
-    fgts_amount: 740.0,
-    fgts_base: 9250.0,
-    inss_base: 9250.0,
-    irrf_base: 8341.14,
-    created_at: new Date().toISOString(),
-    items: [
-      { rubric_code: '050', description: 'Horas Extras 50%', item_type: 'PROVENTO', reference_quantity: 10, amount: 545.45 },
-      { rubric_code: '055', description: 'DSR s/ Horas Extras', item_type: 'PROVENTO', reference_quantity: 0, amount: 109.09 },
-      { rubric_code: '410', description: 'Vale-Transporte', item_type: 'DESCONTO', reference_quantity: 0, amount: 480.0 },
-    ],
-  },
-];
-
-export const MOCK_CALENDAR_EVENTS: CalendarEventItem[] = [
-  {
-    id: 'cal-1',
-    title: 'Férias Regulamentares - Eduardo Souza',
-    startDate: '2026-09-01',
-    endDate: '2026-09-15',
-    employeeName: 'Eduardo Souza',
-    category: 'FERIAS',
-    description: 'Período de descanso anual aprovado pelo gestor.',
-  },
-  {
-    id: 'cal-2',
-    title: 'Feriado Nacional - Independência do Brasil',
-    startDate: '2026-09-07',
-    endDate: '2026-09-07',
-    employeeName: 'Todos',
-    category: 'FERIADO',
-    description: 'Feriado Nacional obrigatório sem expediente.',
-  },
-];
-
-export const SAMPLE_AFD_FILE = `000000000112345678000190123456789110TechCorp Matriz SP000123456789010120260821
-0000000002210820260800012345678901
-0000000003210820261200012345678901
-0000000004210820261300012345678901
-0000000005210820261800012345678901
-99999999900000000400000000000000000001`;

@@ -4,7 +4,7 @@ export interface OrgProfile {
   cargo: string;
   departamento: string;
   email: string;
-  avatarUrl: string;
+  avatarUrl?: string;
   gestorId: string | null;
 }
 

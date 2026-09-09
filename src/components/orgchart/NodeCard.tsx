@@ -77,11 +77,17 @@ export const NodeCard: React.FC<NodeCardProps> = ({
           </div>
         )}
 
-        <img
-          src={node.avatarUrl}
-          alt={node.fullName}
-          className="w-10 h-10 rounded-full object-cover border border-slate-300 shadow-sm flex-shrink-0"
-        />
+        {node.avatarUrl ? (
+          <img
+            src={node.avatarUrl}
+            alt={node.fullName}
+            className="w-10 h-10 rounded-full object-cover border border-slate-300 shadow-sm flex-shrink-0"
+          />
+        ) : (
+          <div className="w-10 h-10 rounded-full bg-accent-soft text-accent border border-accent/20 flex items-center justify-center font-bold text-xs flex-shrink-0">
+            {node.fullName.charAt(0)}
+          </div>
+        )}
 
         <div className="truncate flex-1">
           <h3 className="text-xs font-bold text-slate-800 hover:text-accent transition-colors truncate">

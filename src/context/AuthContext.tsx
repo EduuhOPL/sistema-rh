@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { queryClient } from '../lib/queryClient';
+import { logAuditEvent } from '../lib/audit/logAuditEvent';
 
 // ==============================================================================
 // TIPOS E INTERFACES DE AUTENTICAÇÃO E RBAC
@@ -136,6 +137,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(data.user);
       await fetchProfile(data.user.id, data.user.email);
       setLoading(false);
+      logAuditEvent({
+        actorId: data.user.id,
+        actorEmail: data.user.email || email,
+        actionType: 'LOGIN',
+        targetResource: 'Autenticação Supabase Auth',
+        details: 'Login bem-sucedido via e-mail e senha.',
+      });
       return { error: null };
     } catch (err: any) {
       setLoading(false);

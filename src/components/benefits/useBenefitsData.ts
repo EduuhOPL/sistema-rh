@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { sendNotificationEmail, emailLayout } from '../../lib/notifications/sendEmail';
+import { logAuditEvent } from '../../lib/audit/logAuditEvent';
 import { BenefitItem, EmployeeBenefit } from '../../types/rh';
 
 async function fetchBenefits(): Promise<BenefitItem[]> {
@@ -190,7 +191,17 @@ export function usePendingBenefitApprovals(enabled: boolean) {
   });
 
   const reviewEnrollmentMutation = useMutation({
-    mutationFn: async ({ id, status, reviewerId }: { id: string; status: 'ATIVO' | 'RECUSADO'; reviewerId: string }) => {
+    mutationFn: async ({
+      id,
+      status,
+      reviewerId,
+      reviewerEmail,
+    }: {
+      id: string;
+      status: 'ATIVO' | 'RECUSADO';
+      reviewerId: string;
+      reviewerEmail?: string;
+    }) => {
       const { data: enrollment, error: fetchError } = await supabase
         .from('employee_benefits')
         .select('user_id, profiles(email, full_name), benefits_catalog(name)')
@@ -206,6 +217,16 @@ export function usePendingBenefitApprovals(enabled: boolean) {
 
       const employee = (enrollment as any)?.profiles;
       const benefitName = (enrollment as any)?.benefits_catalog?.name ?? 'benefício';
+
+      if (reviewerEmail) {
+        logAuditEvent({
+          actorId: reviewerId,
+          actorEmail: reviewerEmail,
+          actionType: 'UPDATE',
+          targetResource: `Adesão a Benefício "${benefitName}" de ${employee?.full_name ?? ''}`,
+          details: status === 'ATIVO' ? 'Adesão a benefício aprovada.' : 'Adesão a benefício recusada.',
+        });
+      }
 
       if (employee?.email) {
         const isApproved = status === 'ATIVO';
