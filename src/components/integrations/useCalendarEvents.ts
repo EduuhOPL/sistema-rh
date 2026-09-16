@@ -16,7 +16,7 @@ async function fetchCalendarEvents(userId: string): Promise<CalendarEventItem[]>
 
   const { data: vacations, error } = await supabase
     .from('vacation_requests')
-    .select('id, start_date, end_date, status, profiles(full_name, email)')
+    .select('id, start_date, end_date, status, profiles!user_id(full_name, email)')
     .eq('company_id', caller.company_id)
     .in('status', ['APROVADO', 'EM_GOZO']);
   if (error) throw error;
