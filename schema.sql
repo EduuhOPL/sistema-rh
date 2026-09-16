@@ -599,6 +599,8 @@ CREATE POLICY "companies_update_policy" ON public.companies FOR UPDATE
     USING (id = public.current_user_company_id() AND public.is_admin_rh())
     WITH CHECK (id = public.current_user_company_id() AND public.is_admin_rh());
 CREATE POLICY "profiles_policy" ON public.profiles FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "time_logs_tenant_policy" ON public.time_logs FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "time_adjustments_tenant_policy" ON public.time_adjustments FOR ALL USING (company_id = public.current_user_company_id());
 
 -- Nota: climate_surveys usa o nome "_tenant_policy" de propósito — é o
 -- mesmo nome criado por supabase/migrations/20260826000001_fix_rls_anonymous_bypass.sql,

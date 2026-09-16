@@ -4,8 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
 import { useApprovals } from '../hooks/useApprovals';
 import { useUIStore } from '../store/useUIStore';
-import { PageHeader, Badge, EmptyState, StatTile, SkeletonApprovalCard, MotionContainer, MotionItem, MotionCard } from './ui';
-import { CheckSquare, Check, Clock, X } from 'lucide-react';
+import { PageHeader, Badge, EmptyState, StatTile, SkeletonApprovalCard, MotionContainer, MotionItem, MotionCard, Button } from './ui';
+import { CheckSquare, Check, Clock, X, AlertCircle, RefreshCw } from 'lucide-react';
 import { TimeAdjustment } from '../types/rh';
 import { ApprovalFilters } from './approvals/ApprovalFilters';
 import { ApprovalCard } from './approvals/ApprovalCard';
@@ -15,7 +15,7 @@ import { useUndoQueue } from './approvals/useUndoQueue';
 
 export const ApprovalsHubScreen: React.FC = () => {
   const { profile } = useAuth();
-  const { adjustments, loading: isLoading, updateStatus } = useApprovals();
+  const { adjustments, loading: isLoading, error, refresh, updateStatus } = useApprovals();
   const addNotification = useUIStore((s) => s.addNotification);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -82,6 +82,24 @@ export const ApprovalsHubScreen: React.FC = () => {
     <LazyMotion features={domMax}>
       <MotionContainer className="space-y-6 font-sans text-ink">
         <UndoBanner pendingUndos={pendingUndos} onUndo={handleUndo} />
+
+        {error && (
+          <MotionItem>
+            <div className="bg-crit-soft border border-crit/20 text-crit-text p-4 rounded-lg text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <AlertCircle className="w-5 h-5 text-crit shrink-0" />
+                <div>
+                  <p className="font-bold text-crit-text">Erro ao carregar solicitações do Supabase</p>
+                  <p className="text-crit text-[11px] mt-0.5">{error}</p>
+                </div>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => refresh()} className="border-crit/30 bg-white hover:bg-crit-soft text-crit-text shrink-0">
+                <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                Tentar novamente
+              </Button>
+            </div>
+          </MotionItem>
+        )}
 
         <MotionItem>
           <PageHeader

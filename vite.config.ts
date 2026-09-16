@@ -12,6 +12,16 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/cypress/**',
+      '**/.{idea,git,cache,output,temp}/**',
+      '**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build}.config.*',
+      // Pacote de terceiros solto na raiz do projeto (não pertence a este
+      // repositório) cujos próprios testes não são compatíveis com Vitest.
+      '**/ponytail/**',
+    ],
   },
   build: {
     chunkSizeWarningLimit: 600,

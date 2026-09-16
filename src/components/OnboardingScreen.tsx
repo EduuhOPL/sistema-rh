@@ -460,6 +460,63 @@ export const OnboardingScreen: React.FC = () => {
                     />
                   </div>
 
+                  {/* Cargo */}
+                  <div>
+                    <label className="block text-xs font-bold text-ink mb-1">
+                      Cargo *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.cargo}
+                      onChange={(e) => setFormData({ ...formData, cargo: e.target.value })}
+                      className="w-full border border-line rounded-xl p-2.5 text-xs text-ink bg-app-surface focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  {/* Departamento */}
+                  <div>
+                    <label className="block text-xs font-bold text-ink mb-1">
+                      Departamento *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.departamento}
+                      onChange={(e) => setFormData({ ...formData, departamento: e.target.value })}
+                      className="w-full border border-line rounded-xl p-2.5 text-xs text-ink bg-app-surface focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  {/* E-mail */}
+                  <div>
+                    <label className="block text-xs font-bold text-ink mb-1">
+                      E-mail Corporativo *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder="nome.sobrenome@empresa.com.br"
+                      className="w-full border border-line rounded-xl p-2.5 text-xs text-ink bg-app-surface focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  {/* Telefone */}
+                  <div>
+                    <label className="block text-xs font-bold text-ink mb-1">
+                      Telefone / Celular
+                    </label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      placeholder="(00) 00000-0000"
+                      className="w-full border border-line rounded-xl p-2.5 text-xs text-ink font-mono bg-app-surface focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
                 </div>
 
                 {/* Bloco de Assinatura Digital */}

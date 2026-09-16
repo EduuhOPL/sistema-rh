@@ -2,7 +2,7 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useApprovals, MOCK_ADJUSTMENTS } from '../useApprovals';
+import { useApprovals } from '../useApprovals';
 import { supabase } from '../../lib/supabaseClient';
 
 const createWrapper = () => {
@@ -64,6 +64,26 @@ describe('useApprovals Hook with React Query', () => {
     expect(result.current.adjustments[0].userName).toBe('Beatriz Lima');
   });
 
+  it('deve retornar o erro real em vez de mascarar com dado fake quando a busca falhar', async () => {
+    vi.spyOn(supabase, 'from').mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        order: vi.fn().mockResolvedValue({
+          data: null,
+          error: { message: 'Could not embed because more than one relationship was found' },
+        }),
+      }),
+    } as any);
+
+    const { result } = renderHook(() => useApprovals(), { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    expect(result.current.adjustments).toEqual([]);
+    expect(result.current.error).toBe('Could not embed because more than one relationship was found');
+  });
+
   it('deve atualizar o status com sucesso e retornar true', async () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
@@ -110,7 +130,17 @@ describe('useApprovals Hook with React Query', () => {
     vi.spyOn(supabase, 'from').mockReturnValue({
       select: vi.fn().mockReturnValue({
         order: vi.fn().mockResolvedValue({
-          data: MOCK_ADJUSTMENTS,
+          data: [
+            {
+              id: 'adj-001',
+              user_id: 'usr-colab-101',
+              adjustment_type: 'ESQUECIMENTO_PONTO',
+              status: 'PENDING',
+              target_date: '2026-08-12',
+              justificativa: 'Teste',
+              created_at: new Date().toISOString(),
+            },
+          ],
           error: null,
         }),
       }),
