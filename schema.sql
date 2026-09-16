@@ -154,7 +154,10 @@ CREATE TABLE IF NOT EXISTS public.companies (
 
 -- 3.1 TABELA: PROFILES
 CREATE TABLE IF NOT EXISTS public.profiles (
-    id UUID PRIMARY KEY,
+    -- Sem DEFAULT em instalações antigas: a Admissão Digital cria o registro
+    -- do candidato como pendente (is_active=false) antes de existir um login
+    -- em auth.users. Ver supabase/migrations/20260916000002_profiles_id_default.sql.
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT,
     full_name VARCHAR(255) NOT NULL,
     cpf VARCHAR(14) UNIQUE,
