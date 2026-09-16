@@ -167,7 +167,7 @@ async function fetchPendingBenefitApprovals(): Promise<PendingBenefitRequest[]> 
 
   const { data, error } = await supabase
     .from('employee_benefits')
-    .select('id, opt_in_date, profiles(full_name), benefits_catalog(name, cost_employee)')
+    .select('id, opt_in_date, profiles!user_id(full_name), benefits_catalog(name, cost_employee)')
     .eq('status', 'PENDENTE')
     .order('opt_in_date', { ascending: true });
   if (error) throw error;
@@ -184,7 +184,7 @@ async function fetchPendingBenefitApprovals(): Promise<PendingBenefitRequest[]> 
 export function usePendingBenefitApprovals(enabled: boolean) {
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery<PendingBenefitRequest[]>({
+  const { data, isLoading, error, refetch } = useQuery<PendingBenefitRequest[]>({
     queryKey: ['pending-benefit-approvals'],
     queryFn: fetchPendingBenefitApprovals,
     enabled,
@@ -204,7 +204,7 @@ export function usePendingBenefitApprovals(enabled: boolean) {
     }) => {
       const { data: enrollment, error: fetchError } = await supabase
         .from('employee_benefits')
-        .select('user_id, profiles(email, full_name), benefits_catalog(name)')
+        .select('user_id, profiles!user_id(email, full_name), benefits_catalog(name)')
         .eq('id', id)
         .single();
       if (fetchError) throw fetchError;
@@ -252,6 +252,8 @@ export function usePendingBenefitApprovals(enabled: boolean) {
   return {
     pendingRequests: data ?? [],
     loading: isLoading,
+    error: error ? (error as Error).message : null,
+    refresh: refetch,
     reviewEnrollment: reviewEnrollmentMutation.mutateAsync,
   };
 }

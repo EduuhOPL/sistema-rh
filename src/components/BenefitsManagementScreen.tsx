@@ -35,7 +35,7 @@ export const BenefitsManagementScreen: React.FC = () => {
 
   const { benefits, loading, createBenefit } = useBenefitsData();
   const { enrollments, requestEnrollment } = useMyBenefitEnrollments(profile?.id);
-  const { pendingRequests, reviewEnrollment } = usePendingBenefitApprovals(isGestor);
+  const { pendingRequests, error: pendingRequestsError, refresh: refreshPendingRequests, reviewEnrollment } = usePendingBenefitApprovals(isGestor);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -176,7 +176,14 @@ export const BenefitsManagementScreen: React.FC = () => {
               Adesões Pendentes de Aprovação ({pendingRequests.length})
             </h2>
 
-            {pendingRequests.length === 0 ? (
+            {pendingRequestsError ? (
+              <div className="bg-crit-soft border border-crit/20 text-crit-text p-3 rounded-lg text-xs flex items-center justify-between gap-3">
+                <span>Erro ao carregar adesões pendentes: {pendingRequestsError}</span>
+                <Button size="sm" variant="outline" onClick={() => refreshPendingRequests()}>
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : pendingRequests.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-4">Nenhuma solicitação de adesão pendente.</p>
             ) : (
               <div className="space-y-2">
