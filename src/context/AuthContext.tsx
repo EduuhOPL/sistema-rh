@@ -19,6 +19,7 @@ export interface UserProfile {
   gestorId?: string | null;
   avatarUrl?: string;
   isPlatformOwner?: boolean;
+  companyId?: string;
 }
 
 export interface AuthContextType {
@@ -105,6 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         departamento: data.departamento,
         gestorId: data.gestor_id,
         isPlatformOwner: Boolean(data.is_platform_owner),
+        companyId: data.company_id,
       });
     } catch (err) {
       console.error('Erro ao buscar profile no banco:', err);

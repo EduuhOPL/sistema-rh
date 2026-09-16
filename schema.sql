@@ -598,7 +598,11 @@ CREATE POLICY "companies_policy" ON public.companies FOR SELECT USING (id = publ
 CREATE POLICY "companies_update_policy" ON public.companies FOR UPDATE
     USING (id = public.current_user_company_id() AND public.is_admin_rh())
     WITH CHECK (id = public.current_user_company_id() AND public.is_admin_rh());
-CREATE POLICY "profiles_policy" ON public.profiles FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "profiles_tenant_policy" ON public.profiles FOR SELECT USING (company_id = public.current_user_company_id());
+CREATE POLICY "profiles_insert_policy" ON public.profiles FOR INSERT WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());
+CREATE POLICY "profiles_update_policy" ON public.profiles FOR UPDATE
+    USING (company_id = public.current_user_company_id() AND public.is_manager_or_admin())
+    WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());
 CREATE POLICY "time_logs_tenant_policy" ON public.time_logs FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "time_adjustments_tenant_policy" ON public.time_adjustments FOR ALL USING (company_id = public.current_user_company_id());
 

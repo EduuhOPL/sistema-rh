@@ -37,22 +37,30 @@ export const OrgChartScreen: React.FC = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false);
   const [deletingNode, setDeletingNode] = useState<OrgProfile | null>(null);
 
-  const { flatProfiles, nodePositions, setNodePositions, isLoading, resetLayout, moveNode, saveNode, deleteNode } =
+  const { flatProfiles, nodePositions, setNodePositions, isLoading, fetchError, resetLayout, moveNode, saveNode, deleteNode } =
     useOrgChartData();
 
   const notify = (result: { ok: boolean; message: string }) =>
     addNotification({ type: result.ok ? 'success' : 'error', message: result.message });
+
+  React.useEffect(() => {
+    if (fetchError) addNotification({ type: 'error', message: `Erro ao carregar organograma: ${fetchError}` });
+  }, [fetchError]);
 
   const handleReparent = async (sourceId: string, targetId: string) => {
     const sourceProfile = flatProfiles.find((p) => p.id === sourceId);
     const targetProfile = flatProfiles.find((p) => p.id === targetId);
     if (!sourceProfile || !targetProfile) return;
 
-    await moveNode(sourceId, targetId);
-    addNotification({
-      type: 'success',
-      message: `Hierarquia atualizada! ${sourceProfile.fullName} agora se reporta a ${targetProfile.fullName}.`,
-    });
+    const result = await moveNode(sourceId, targetId);
+    if (result.ok) {
+      addNotification({
+        type: 'success',
+        message: `Hierarquia atualizada! ${sourceProfile.fullName} agora se reporta a ${targetProfile.fullName}.`,
+      });
+    } else {
+      notify(result);
+    }
   };
 
   const {
@@ -116,10 +124,14 @@ export const OrgChartScreen: React.FC = () => {
     const newGestor = targetGestorId.trim() !== '' ? targetGestorId : null;
     const gestorName = flatProfiles.find((p) => p.id === newGestor)?.fullName || 'Diretoria Executiva (Raíz)';
 
-    await moveNode(movingNode.id, newGestor);
-    addNotification({ type: 'success', message: `"${movingNode.fullName}" agora se reporta a ${gestorName}.` });
-    setMoveModalOpen(false);
-    setMovingNode(null);
+    const result = await moveNode(movingNode.id, newGestor);
+    if (result.ok) {
+      addNotification({ type: 'success', message: `"${movingNode.fullName}" agora se reporta a ${gestorName}.` });
+      setMoveModalOpen(false);
+      setMovingNode(null);
+    } else {
+      notify(result);
+    }
   };
 
   const handleOpenDeleteModal = (node: OrgProfile) => {
