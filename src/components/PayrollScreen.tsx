@@ -65,6 +65,8 @@ export const PayrollScreen: React.FC = () => {
 
   const displayedPayslips = isCurrentPeriodClosed ? persistedPayslips : calculatedPayslips;
 
+  const employeesWithoutSalary = useMemo(() => employees.filter((e) => e.baseSalary === 0), [employees]);
+
   const totalGross = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.total_earnings, 0), [displayedPayslips]);
   const totalNet = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.net_salary, 0), [displayedPayslips]);
   const totalINSS = useMemo(() => displayedPayslips.reduce((acc, p) => acc + p.inss_discount, 0), [displayedPayslips]);
@@ -178,6 +180,24 @@ export const PayrollScreen: React.FC = () => {
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
               Tentar novamente
             </Button>
+          </div>
+        </MotionItem>
+      )}
+
+      {/* Alerta de colaboradores sem salário base configurado */}
+      {!isCurrentPeriodClosed && employeesWithoutSalary.length > 0 && (
+        <MotionItem>
+          <div className="bg-warn-soft border border-warn/20 text-warn p-4 rounded-lg text-xs flex items-start gap-3 shadow-xs">
+            <AlertCircle className="w-5 h-5 text-warn shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-warn">
+                {employeesWithoutSalary.length} colaborador(es) sem salário base configurado
+              </p>
+              <p className="text-warn text-[11px] mt-0.5">
+                {employeesWithoutSalary.map((e) => e.employeeName).join(', ')} — o holerite sairá com proventos
+                zerados até o salário ser cadastrado no perfil do colaborador.
+              </p>
+            </div>
           </div>
         </MotionItem>
       )}
