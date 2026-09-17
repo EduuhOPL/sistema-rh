@@ -8,7 +8,12 @@ const EMPTY_COMPANY_FORM: CompanyFormData = {
   nomeFantasia: '',
   cnpj: '',
   inscricaoEstadual: '',
-  enderecoMatriz: '',
+  logradouro: '',
+  numero: '',
+  bairro: '',
+  cidade: '',
+  uf: '',
+  cep: '',
   filiais: [],
 };
 
@@ -21,14 +26,6 @@ const DEFAULT_PONTO_FORM: PontoPolicyFormData = {
   overtimeLimitDaily: 2,
   automaticallyApproveOnTime: true,
 };
-
-function formatEndereco(endereco: any): string {
-  if (!endereco) return '';
-  const { logradouro, numero, bairro, cidade, uf, cep } = endereco;
-  return [logradouro && numero ? `${logradouro}, ${numero}` : logradouro, bairro, cidade && uf ? `${cidade}/${uf}` : cidade, cep]
-    .filter(Boolean)
-    .join(' - ');
-}
 
 export function useCompanySettings() {
   const { profile } = useAuth();
@@ -59,13 +56,19 @@ export function useCompanySettings() {
     }
 
     const company: any = data.companies;
+    const endereco = company.endereco || {};
     setCompanyId(company.id);
     setCompanyForm({
       razaoSocial: company.razao_social || '',
       nomeFantasia: company.nome_fantasia || '',
       cnpj: company.cnpj || '',
       inscricaoEstadual: company.inscricao_estadual || '',
-      enderecoMatriz: formatEndereco(company.endereco),
+      logradouro: endereco.logradouro || '',
+      numero: endereco.numero || '',
+      bairro: endereco.bairro || '',
+      cidade: endereco.cidade || '',
+      uf: endereco.uf || '',
+      cep: endereco.cep || '',
       filiais: [],
     });
     setPontoForm((prev) => ({
@@ -91,6 +94,14 @@ export function useCompanySettings() {
         nome_fantasia: companyForm.nomeFantasia,
         cnpj: companyForm.cnpj,
         inscricao_estadual: companyForm.inscricaoEstadual,
+        endereco: {
+          logradouro: companyForm.logradouro,
+          numero: companyForm.numero,
+          bairro: companyForm.bairro,
+          cidade: companyForm.cidade,
+          uf: companyForm.uf,
+          cep: companyForm.cep,
+        },
         tolerance_minutes: pontoForm.toleranceMinutes,
         geofence_enabled: pontoForm.requireGps,
       })

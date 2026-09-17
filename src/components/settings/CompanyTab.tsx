@@ -64,12 +64,65 @@ export const CompanyTab: React.FC<CompanyTabProps> = ({ companyForm, onChange })
         </div>
 
         <div className="md:col-span-2">
-          <label className="block font-medium text-ink mb-1">Endereço Completo da Sede</label>
+          <label className="block font-medium text-ink mb-1">Logradouro</label>
           <input
             type="text"
-            value={companyForm.enderecoMatriz}
-            onChange={(e) => onChange({ ...companyForm, enderecoMatriz: e.target.value })}
+            value={companyForm.logradouro}
+            onChange={(e) => onChange({ ...companyForm, logradouro: e.target.value })}
+            placeholder="Ex: Avenida Paulista"
             className="w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label className="block font-medium text-ink mb-1">Número</label>
+          <input
+            type="text"
+            value={companyForm.numero}
+            onChange={(e) => onChange({ ...companyForm, numero: e.target.value })}
+            className="w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label className="block font-medium text-ink mb-1">Bairro</label>
+          <input
+            type="text"
+            value={companyForm.bairro}
+            onChange={(e) => onChange({ ...companyForm, bairro: e.target.value })}
+            className="w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label className="block font-medium text-ink mb-1">Cidade</label>
+          <input
+            type="text"
+            value={companyForm.cidade}
+            onChange={(e) => onChange({ ...companyForm, cidade: e.target.value })}
+            className="w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label className="block font-medium text-ink mb-1">UF</label>
+          <input
+            type="text"
+            value={companyForm.uf}
+            onChange={(e) => onChange({ ...companyForm, uf: e.target.value.toUpperCase().slice(0, 2) })}
+            maxLength={2}
+            className="w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink font-mono focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label className="block font-medium text-ink mb-1">CEP</label>
+          <input
+            type="text"
+            value={companyForm.cep}
+            onChange={(e) => onChange({ ...companyForm, cep: e.target.value })}
+            placeholder="00000-000"
+            className="w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink font-mono focus:outline-none focus:border-accent"
           />
         </div>
       </div>

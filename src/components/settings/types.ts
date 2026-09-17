@@ -12,7 +12,12 @@ export interface CompanyFormData {
   nomeFantasia: string;
   cnpj: string;
   inscricaoEstadual: string;
-  enderecoMatriz: string;
+  logradouro: string;
+  numero: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  cep: string;
   filiais: Filial[];
 }
 
