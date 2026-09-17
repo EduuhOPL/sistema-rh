@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useUIStore } from '../store/useUIStore';
 import { PageHeader } from './ui/PageHeader';
 import { Badge } from './ui/Badge';
-import { SettingsTab, AutomationsFormData } from './settings/types';
+import { SettingsTab } from './settings/types';
 import { SettingsTabs } from './settings/SettingsTabs';
 import { CompanyTab } from './settings/CompanyTab';
 import { PontoPolicyTab } from './settings/PontoPolicyTab';
@@ -28,19 +28,17 @@ export const CompanySettingsScreen: React.FC<CompanySettingsScreenProps> = ({ in
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
 
-  const { companyForm, setCompanyForm, pontoForm, setPontoForm, loading: settingsLoading, saving, saveCompanySettings } =
-    useCompanySettings();
-
-  const [automationsForm, setAutomationsForm] = useState<AutomationsFormData>({
-    alertManagerOvertime: true,
-    alertUnjustifiedAbsence: true,
-    sendDailyReportEmail: true,
-    notifyMedicalCertificateExpiration: true,
-  });
-
-  const [apiKey, setApiKey] = useState<string>('sk_live_rh_98f7a2b1c4e3d5a6b7c8d9e0f1a2b3c4');
-  const [showApiKey, setShowApiKey] = useState<boolean>(false);
-  const [copiedToken, setCopiedToken] = useState<boolean>(false);
+  const {
+    companyForm,
+    setCompanyForm,
+    pontoForm,
+    setPontoForm,
+    automationsForm,
+    setAutomationsForm,
+    loading: settingsLoading,
+    saving,
+    saveCompanySettings,
+  } = useCompanySettings();
 
   const markDirty = () => {
     if (!isDirty) setIsDirty(true);
@@ -59,20 +57,6 @@ export const CompanySettingsScreen: React.FC<CompanySettingsScreenProps> = ({ in
   const handleResetSettings = () => {
     setIsDirty(false);
     addNotification({ type: 'info', message: 'Alterações descartadas.' });
-  };
-
-  const handleCopyApiKey = () => {
-    navigator.clipboard.writeText(apiKey);
-    setCopiedToken(true);
-    setTimeout(() => setCopiedToken(false), 2500);
-    addNotification({ type: 'success', message: 'Token de API copiado para a área de transferência.' });
-  };
-
-  const handleGenerateNewApiKey = () => {
-    const newKey = `sk_live_rh_${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`;
-    setApiKey(newKey);
-    markDirty();
-    addNotification({ type: 'info', message: 'Nova Chave de API gerada. Salve as alterações para ativar.' });
   };
 
   return (
@@ -121,16 +105,7 @@ export const CompanySettingsScreen: React.FC<CompanySettingsScreenProps> = ({ in
         />
       )}
 
-      {activeTab === 'INTEGRACOES' && (
-        <IntegrationsTab
-          apiKey={apiKey}
-          showApiKey={showApiKey}
-          onToggleShowApiKey={() => setShowApiKey(!showApiKey)}
-          copiedToken={copiedToken}
-          onCopyApiKey={handleCopyApiKey}
-          onGenerateNewApiKey={handleGenerateNewApiKey}
-        />
-      )}
+      {activeTab === 'INTEGRACOES' && <IntegrationsTab />}
 
       {activeTab === 'ACESSIBILIDADE' && (
         <AccessibilityTab

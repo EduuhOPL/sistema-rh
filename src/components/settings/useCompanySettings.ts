@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
-import { CompanyFormData, PontoPolicyFormData } from './types';
+import { AutomationsFormData, CompanyFormData, PontoPolicyFormData } from './types';
 
 const EMPTY_COMPANY_FORM: CompanyFormData = {
   razaoSocial: '',
@@ -27,10 +27,18 @@ const DEFAULT_PONTO_FORM: PontoPolicyFormData = {
   automaticallyApproveOnTime: true,
 };
 
+const DEFAULT_AUTOMATIONS_FORM: AutomationsFormData = {
+  alertManagerOvertime: true,
+  alertUnjustifiedAbsence: true,
+  sendDailyReportEmail: true,
+  notifyMedicalCertificateExpiration: true,
+};
+
 export function useCompanySettings() {
   const { profile } = useAuth();
   const [companyForm, setCompanyForm] = useState<CompanyFormData>(EMPTY_COMPANY_FORM);
   const [pontoForm, setPontoForm] = useState<PontoPolicyFormData>(DEFAULT_PONTO_FORM);
+  const [automationsForm, setAutomationsForm] = useState<AutomationsFormData>(DEFAULT_AUTOMATIONS_FORM);
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
@@ -75,6 +83,14 @@ export function useCompanySettings() {
       ...prev,
       toleranceMinutes: company.tolerance_minutes ?? prev.toleranceMinutes,
       requireGps: company.geofence_enabled ?? prev.requireGps,
+      requireFacialRecognition: company.require_facial_recognition ?? prev.requireFacialRecognition,
+      allowOfflineClockIn: company.allow_offline_clockin ?? prev.allowOfflineClockIn,
+      bancoHorasRule: company.banco_horas_rule ?? prev.bancoHorasRule,
+    }));
+    setAutomationsForm((prev) => ({
+      ...prev,
+      alertManagerOvertime: company.alert_manager_overtime ?? prev.alertManagerOvertime,
+      alertUnjustifiedAbsence: company.alert_unjustified_absence ?? prev.alertUnjustifiedAbsence,
     }));
     setLoading(false);
   }, [profile?.id]);
@@ -104,6 +120,11 @@ export function useCompanySettings() {
         },
         tolerance_minutes: pontoForm.toleranceMinutes,
         geofence_enabled: pontoForm.requireGps,
+        require_facial_recognition: pontoForm.requireFacialRecognition,
+        allow_offline_clockin: pontoForm.allowOfflineClockIn,
+        banco_horas_rule: pontoForm.bancoHorasRule,
+        alert_manager_overtime: automationsForm.alertManagerOvertime,
+        alert_unjustified_absence: automationsForm.alertUnjustifiedAbsence,
       })
       .eq('id', companyId);
 
@@ -121,6 +142,8 @@ export function useCompanySettings() {
     setCompanyForm,
     pontoForm,
     setPontoForm,
+    automationsForm,
+    setAutomationsForm,
     loading,
     saving,
     saveCompanySettings,

@@ -147,6 +147,11 @@ CREATE TABLE IF NOT EXISTS public.companies (
     geofence_radius_meters INTEGER NOT NULL DEFAULT 300,
     geofence_lat NUMERIC(10, 8) DEFAULT -23.550520,
     geofence_lng NUMERIC(11, 8) DEFAULT -46.633308,
+    require_facial_recognition BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_offline_clockin BOOLEAN NOT NULL DEFAULT TRUE,
+    banco_horas_rule VARCHAR(20) NOT NULL DEFAULT 'MENSAL',
+    alert_manager_overtime BOOLEAN NOT NULL DEFAULT TRUE,
+    alert_unjustified_absence BOOLEAN NOT NULL DEFAULT TRUE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
