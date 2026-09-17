@@ -52,24 +52,37 @@ export function generateESocialEventId(cnpjOrCpf: string, isCnpj: boolean = true
  * Constrói o XML oficial do evento S-2200 a partir dos dados do Supabase.
  */
 export function buildS2200Xml(data: S2200InputData): string {
+  const missing: string[] = [];
+  if (!data.profile.cpf) missing.push('CPF do colaborador');
+  if (!data.profile.birth_date) missing.push('data de nascimento do colaborador');
+  const addr = data.company.endereco || {};
+  if (!addr.logradouro) missing.push('logradouro do endereço da empresa');
+  if (!addr.cep) missing.push('CEP do endereço da empresa');
+  if (!addr.cidade) missing.push('cidade do endereço da empresa');
+  if (!addr.uf) missing.push('UF do endereço da empresa');
+  if (missing.length > 0) {
+    throw new Error(
+      `Dados obrigatórios ausentes para gerar o evento S-2200: ${missing.join(', ')}. Complete o cadastro antes de gerar o evento.`
+    );
+  }
+
   const cleanCnpj = data.company.cnpj.replace(/\D/g, '');
-  const cleanCpf = (data.profile.cpf || '11122233344').replace(/\D/g, '').padStart(11, '0');
+  const cleanCpf = data.profile.cpf!.replace(/\D/g, '').padStart(11, '0');
   const eventId = generateESocialEventId(cleanCnpj, true);
   const tpAmb = data.environment || '1';
-  
+
   const admDate = data.profile.data_admissao || new Date().toISOString().split('T')[0];
-  const birthDate = data.profile.birth_date || '1990-01-01';
+  const birthDate = data.profile.birth_date!;
   const salary = Number(data.profile.base_salary || 0).toFixed(2);
   const employeeName = data.profile.full_name.trim().toUpperCase();
   const cargoName = data.profile.cargo.trim().toUpperCase();
 
-  const addr = data.company.endereco || {};
-  const logradouro = addr.logradouro || 'Avenida Principal';
-  const numero = addr.numero || '100';
-  const bairro = addr.bairro || 'Centro';
-  const cidade = addr.cidade || 'Sao Paulo';
-  const uf = addr.uf || 'SP';
-  const cep = (addr.cep || '01001-000').replace(/\D/g, '');
+  const logradouro = addr.logradouro!;
+  const numero = addr.numero || 'S/N';
+  const bairro = addr.bairro || '';
+  const cidade = addr.cidade!;
+  const uf = addr.uf!;
+  const cep = addr.cep!.replace(/\D/g, '');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00">

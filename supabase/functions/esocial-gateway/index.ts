@@ -133,25 +133,34 @@ Deno.serve(async (req: Request) => {
       const company = companies[0];
 
       // Gerar XML canônico S-2200
-      const xml = buildS2200Xml({
-        company: {
-          id: company.id,
-          razao_social: company.razao_social,
-          cnpj: company.cnpj,
-          endereco: company.endereco,
-        },
-        profile: {
-          id: profile.id,
-          full_name: profile.full_name,
-          cpf: profile.cpf,
-          cargo: profile.cargo,
-          departamento: profile.departamento,
-          data_admissao: profile.data_admissao,
-          base_salary: profile.base_salary,
-          dependents_count: profile.dependents_count,
-        },
-        environment: body.environment === 'PRODUCAO' ? '1' : '2',
-      });
+      let xml: string;
+      try {
+        xml = buildS2200Xml({
+          company: {
+            id: company.id,
+            razao_social: company.razao_social,
+            cnpj: company.cnpj,
+            endereco: company.endereco,
+          },
+          profile: {
+            id: profile.id,
+            full_name: profile.full_name,
+            cpf: profile.cpf,
+            cargo: profile.cargo,
+            departamento: profile.departamento,
+            data_admissao: profile.data_admissao,
+            base_salary: profile.base_salary,
+            dependents_count: profile.dependents_count,
+            birth_date: profile.birth_date,
+          },
+          environment: body.environment === 'PRODUCAO' ? '1' : '2',
+        });
+      } catch (validationErr: any) {
+        return new Response(
+          JSON.stringify({ success: false, error: validationErr.message }),
+          { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
       // Validação contra XSD oficial S-2200
       const validation = validateESocialXml(xml, 'S-2200');
@@ -245,82 +254,61 @@ Deno.serve(async (req: Request) => {
         if (comps && comps.length > 0) companyData = comps[0];
       }
 
-      // Se não houver payslip no banco, buscar um profile ativo da PRÓPRIA empresa
-      // para gerar a partir dos dados contratuais.
+      // Sem payslip real, não há folha fechada para gerar o evento — gerar a
+      // partir de dados contratuais fabricaria um salário e uma folha que
+      // nunca existiram. O usuário precisa fechar a competência primeiro
+      // (PayrollScreen → "Fechar Competência"), que persiste um payslip real.
       if (!payslipData || !profileData || !companyData) {
-        const { data: profs } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('company_id', callerCompanyId)
-          .limit(1);
-        if (!profs || profs.length === 0) {
-          return new Response(
-            JSON.stringify({ success: false, error: 'Nenhum dado de folha ou colaborador encontrado na sua empresa.' }),
-            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-        profileData = profs[0];
-
-        const { data: comps } = await supabase.from('companies').select('*').eq('id', callerCompanyId).limit(1);
-        companyData = comps && comps.length > 0 ? comps[0] : {
-          id: callerCompanyId,
-          razao_social: 'TechCorp Brasil S.A.',
-          cnpj: '12.345.678/0001-90',
-        };
-
-        const now = new Date();
-        payslipData = {
-          id: `ps_${profileData.id.slice(0, 8)}`,
-          reference_year: now.getFullYear(),
-          reference_month: now.getMonth() + 1,
-          base_salary: profileData.base_salary || 5000.00,
-          total_earnings: profileData.base_salary || 5000.00,
-          total_deductions: 0,
-          net_salary: profileData.base_salary || 5000.00,
-          items: [
-            {
-              rubric_code: '1000',
-              description: 'Salario Base Mensal',
-              item_type: 'PROVENTO',
-              reference_quantity: 30,
-              amount: profileData.base_salary || 5000.00,
-            },
-          ],
-        };
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: 'Nenhuma folha de pagamento fechada encontrada para este colaborador. Feche a competência em Folha de Pagamento antes de gerar o evento S-1200.',
+          }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
 
       const items = payslipData.payslip_items || payslipData.items || [];
 
       // Gerar XML canônico S-1200
-      const xml = buildS1200Xml({
-        company: {
-          id: companyData.id,
-          razao_social: companyData.razao_social,
-          cnpj: companyData.cnpj,
-        },
-        profile: {
-          id: profileData.id,
-          full_name: profileData.full_name,
-          cpf: profileData.cpf,
-        },
-        payslip: {
-          id: payslipData.id,
-          reference_year: payslipData.reference_year,
-          reference_month: payslipData.reference_month,
-          base_salary: Number(payslipData.base_salary || 0),
-          total_earnings: Number(payslipData.total_earnings || 0),
-          total_deductions: Number(payslipData.total_deductions || 0),
-          net_salary: Number(payslipData.net_salary || 0),
-          items: items.map((i: any) => ({
-            rubric_code: i.rubric_code,
-            description: i.description,
-            item_type: i.item_type,
-            reference_quantity: i.reference_quantity,
-            amount: Number(i.amount || 0),
-          })),
-        },
-        environment: body.environment === 'PRODUCAO' ? '1' : '2',
-      });
+      let xml: string;
+      try {
+        xml = buildS1200Xml({
+          company: {
+            id: companyData.id,
+            razao_social: companyData.razao_social,
+            cnpj: companyData.cnpj,
+          },
+          profile: {
+            id: profileData.id,
+            full_name: profileData.full_name,
+            cpf: profileData.cpf,
+            birth_date: profileData.birth_date,
+          },
+          payslip: {
+            id: payslipData.id,
+            reference_year: payslipData.reference_year,
+            reference_month: payslipData.reference_month,
+            base_salary: Number(payslipData.base_salary || 0),
+            total_earnings: Number(payslipData.total_earnings || 0),
+            total_deductions: Number(payslipData.total_deductions || 0),
+            net_salary: Number(payslipData.net_salary || 0),
+            items: items.map((i: any) => ({
+              rubric_code: i.rubric_code,
+              description: i.description,
+              item_type: i.item_type,
+              reference_quantity: i.reference_quantity,
+              amount: Number(i.amount || 0),
+            })),
+          },
+          environment: body.environment === 'PRODUCAO' ? '1' : '2',
+        });
+      } catch (validationErr: any) {
+        return new Response(
+          JSON.stringify({ success: false, error: validationErr.message }),
+          { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
       // Validação contra XSD oficial S-1200
       const validation = validateESocialXml(xml, 'S-1200');

@@ -23,6 +23,7 @@ export interface S1200InputData {
     id: string;
     full_name: string;
     cpf?: string;
+    birth_date?: string;
   };
   payslip: {
     id: string;
@@ -41,28 +42,27 @@ export interface S1200InputData {
  * Constrói o XML oficial do evento S-1200 a partir dos dados de Folha de Pagamento do Supabase.
  */
 export function buildS1200Xml(data: S1200InputData): string {
+  const missing: string[] = [];
+  if (!data.profile.cpf) missing.push('CPF do colaborador');
+  if (!data.profile.birth_date) missing.push('data de nascimento do colaborador');
+  if (!data.payslip.items || data.payslip.items.length === 0) missing.push('rubricas de remuneração da folha');
+  if (missing.length > 0) {
+    throw new Error(
+      `Dados obrigatórios ausentes para gerar o evento S-1200: ${missing.join(', ')}. Complete o cadastro e feche a competência de folha antes de gerar o evento.`
+    );
+  }
+
   const cleanCnpj = data.company.cnpj.replace(/\D/g, '');
-  const cleanCpf = (data.profile.cpf || '11122233344').replace(/\D/g, '').padStart(11, '0');
+  const cleanCpf = data.profile.cpf!.replace(/\D/g, '').padStart(11, '0');
+  const birthDate = data.profile.birth_date!;
   const eventId = generateESocialEventId(cleanCnpj, true);
   const tpAmb = data.environment || '1';
-  
+
   const pad = (n: number) => String(n).padStart(2, '0');
   const perApur = `${data.payslip.reference_year}-${pad(data.payslip.reference_month)}`;
   const ideDmDev = `DEV_${data.payslip.id.slice(0, 24)}`;
   const employeeName = data.profile.full_name.trim().toUpperCase();
-
-  // Itens de Remuneração (Rubricas da Folha)
-  const items = (data.payslip.items && data.payslip.items.length > 0)
-    ? data.payslip.items
-    : [
-        {
-          rubric_code: '1000',
-          description: 'Salario Base Mensal',
-          item_type: 'PROVENTO' as const,
-          reference_quantity: 30,
-          amount: data.payslip.base_salary || 3000.00,
-        },
-      ];
+  const items = data.payslip.items!;
 
   const itensRemunXml = items
     .map((item) => {
@@ -97,7 +97,7 @@ export function buildS1200Xml(data: S1200InputData): string {
       <cpfTrab>${cleanCpf}</cpfTrab>
       <infoComplem>
         <nmTrab>${employeeName}</nmTrab>
-        <dtNascto>1990-01-01</dtNascto>
+        <dtNascto>${birthDate}</dtNascto>
       </infoComplem>
     </ideTrabalhador>
     <dmDev>
