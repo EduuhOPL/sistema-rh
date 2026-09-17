@@ -609,15 +609,13 @@ CREATE POLICY "profiles_update_policy" ON public.profiles FOR UPDATE
 CREATE POLICY "time_logs_tenant_policy" ON public.time_logs FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "time_adjustments_tenant_policy" ON public.time_adjustments FOR ALL USING (company_id = public.current_user_company_id());
 
--- Nota: climate_surveys usa o nome "_tenant_policy" de propósito — é o
--- mesmo nome criado por supabase/migrations/20260826000001_fix_rls_anonymous_bypass.sql,
--- que deve rodar logo após este schema.sql (ela substitui esta política pela
--- versão final, sem duplicar). documents já nasce com a policy final
+-- Nota: documents já nasce com a policy final
 -- (dono do registro OU gestor/RH_ADMIN — ver 20260909000003_tighten_rls_owner_or_admin.sql).
 CREATE POLICY "documents_owner_or_admin_policy" ON public.documents FOR ALL
     USING (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()))
     WITH CHECK (company_id = public.current_user_company_id() AND (user_id = auth.uid() OR public.is_manager_or_admin()));
-CREATE POLICY "climate_surveys_tenant_policy" ON public.climate_surveys FOR ALL USING (company_id = public.current_user_company_id());
+CREATE POLICY "climate_surveys_select_policy" ON public.climate_surveys FOR SELECT USING (company_id = public.current_user_company_id());
+CREATE POLICY "climate_surveys_insert_policy" ON public.climate_surveys FOR INSERT WITH CHECK (company_id = public.current_user_company_id());
 
 CREATE POLICY "trainings_policy" ON public.trainings FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "training_modules_policy" ON public.training_modules FOR ALL USING (
