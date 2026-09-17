@@ -96,8 +96,11 @@ export function useAdjustmentModal({
       const slotName = SLOT_LABELS[formData.slot];
       const logType = SLOT_LOG_TYPES[formData.slot];
 
+      if (!profile.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       // Step B: Registro do tratamento na tabela 'time_adjustments' (Art. 84 - Portaria 671)
       const payload = {
+        company_id: profile.companyId,
         user_id: targetUserId,
         adjustment_type: formData.adjustmentType,
         target_date: formData.date,
@@ -113,21 +116,6 @@ export function useAdjustmentModal({
       };
 
       if (isSupabaseConfigured) {
-        // Garantia de perfil em public.profiles
-        await supabase.from('profiles').upsert(
-          [
-            {
-              id: targetUserId,
-              full_name: selectedEmployeeProfile?.fullName || 'Colaborador',
-              email: selectedEmployeeProfile?.email || 'colaborador@rh.com',
-              cargo: selectedEmployeeProfile?.cargo || 'Colaborador',
-              departamento: selectedEmployeeProfile?.departamento || 'Geral',
-              role: selectedEmployeeProfile?.role || 'COLABORADOR',
-            },
-          ],
-          { onConflict: 'id' }
-        );
-
         const { error } = await supabase.from('time_adjustments').insert([payload]);
         if (error) throw new Error(error.message);
 
@@ -137,6 +125,7 @@ export function useAdjustmentModal({
 
           await supabase.from('time_logs').insert([
             {
+              company_id: profile.companyId,
               user_id: targetUserId,
               timestamp: logTimestamp,
               type: logType,

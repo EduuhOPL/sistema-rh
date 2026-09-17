@@ -33,9 +33,12 @@ export function useEvaluations() {
 
   const addGoalMutation = useMutation({
     mutationFn: async (newGoal: Omit<PdiGoal, 'id' | 'created_at'>) => {
+      if (!profile?.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       const { data: inserted, error } = await supabase
         .from('pdi_goals')
         .insert({
+          company_id: profile.companyId,
           user_id: newGoal.user_id,
           title: newGoal.title,
           description: newGoal.description,

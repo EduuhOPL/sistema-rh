@@ -65,7 +65,10 @@ export function useCandidatePortalData() {
 
   const submitApplicationMutation = useMutation({
     mutationFn: async (form: ApplicationFormData) => {
+      if (!profile?.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       const { error } = await supabase.from('candidate_applications').insert({
+        company_id: profile.companyId,
         job_id: form.jobId,
         candidate_name: form.candidateName,
         candidate_email: form.candidateEmail,

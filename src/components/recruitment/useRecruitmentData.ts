@@ -93,7 +93,10 @@ export function useRecruitmentData() {
 
   const createJobMutation = useMutation({
     mutationFn: async (form: NewJobFormData) => {
+      if (!profile?.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       const { error } = await supabase.from('job_openings').insert({
+        company_id: profile.companyId,
         title: form.title,
         department: form.department,
         employment_type: form.employment_type,

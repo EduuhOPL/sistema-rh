@@ -99,8 +99,11 @@ export function useNineBoxData() {
 
   const moveMutation = useMutation({
     mutationFn: async ({ employeeId, boxId }: { employeeId: string; boxId: number }) => {
+      if (!profile?.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       const scores = BOX_TO_SCORES[boxId];
       const { error } = await supabase.from('evaluations').insert({
+        company_id: profile.companyId,
         cycle_name: 'Ajuste manual da Matriz 9-Box',
         evaluator_id: profile?.id,
         evaluated_id: employeeId,
@@ -140,7 +143,10 @@ export function useSubmitEvaluation() {
 
   const mutation = useMutation({
     mutationFn: async (input: NewEvaluationInput) => {
+      if (!profile?.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       const { error } = await supabase.from('evaluations').insert({
+        company_id: profile.companyId,
         cycle_name: input.cycleName,
         evaluator_id: profile?.id,
         evaluated_id: input.evaluatedId,

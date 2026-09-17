@@ -72,9 +72,12 @@ export function useLMSData() {
 
   const createTrainingMutation = useMutation({
     mutationFn: async (formData: NewTrainingFormData): Promise<TrainingTrack> => {
+      if (!profile?.companyId) throw new Error('Não foi possível identificar sua empresa.');
+
       const { data: training, error } = await supabase
         .from('trainings')
         .insert({
+          company_id: profile.companyId,
           title: formData.title,
           description: formData.description,
           category: formData.category,
