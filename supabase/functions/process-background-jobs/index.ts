@@ -151,7 +151,7 @@ Deno.serve(async (req: Request) => {
       // Consulta colaboradores da empresa (Registro tipo "03" - Vínculos)
       const { data: profiles } = await supabase
         .from('profiles')
-        .select('id, name, cpf')
+        .select('id, full_name, cpf')
         .eq('company_id', job.company_id)
         .limit(200);
 
@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
         idtVinculoAej: idx + 1,
         userId: p.id,
         cpf: (p.cpf || '').replace(/\D/g, '').padStart(11, '0'),
-        nome: p.name || 'COLABORADOR',
+        nome: p.full_name || 'COLABORADOR',
       }));
       const vinculoIndexByUserId = new Map(vinculos.map((v) => [v.userId, v.idtVinculoAej]));
 
