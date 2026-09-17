@@ -21,51 +21,52 @@ export class AsyncQueueService {
     const span = apm.startSpan(`enqueueJob_${jobType}`);
     logger.info(`Enfileirando tarefa assíncrona: ${jobType}`, 'AsyncQueue', { companyId, priority });
 
-    const localJob: BackgroundJob = {
-      id: 'job_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36),
-      company_id: companyId,
-      job_type: jobType,
-      status: 'QUEUED',
-      priority,
-      payload,
-      attempts: 0,
-      max_attempts: 3,
-      progress_percent: 0,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    let queuedJob = localJob;
-
-    try {
-      if (isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase
-          .from('background_jobs')
-          .insert({
-            company_id: companyId,
-            job_type: jobType,
-            status: 'QUEUED',
-            priority,
-            payload,
-            progress_percent: 0,
-          })
-          .select()
-          .single();
-
-        if (!error && data) {
-          queuedJob = data as BackgroundJob;
-          // Dispara a Edge Function de forma não-bloqueante
-          this.triggerJobWorker(queuedJob.id).catch((e) =>
-            logger.warn(`Worker trigger aviso: ${e.message}`, 'AsyncQueue')
-          );
-        }
-      }
-    } catch (err: any) {
-      logger.warn(`Fallback local para job queue: ${err.message}`, 'AsyncQueue');
+    if (!isSupabaseConfigured || !supabase) {
+      span.end();
+      return {
+        id: 'job_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36),
+        company_id: companyId,
+        job_type: jobType,
+        status: 'QUEUED',
+        priority,
+        payload,
+        attempts: 0,
+        max_attempts: 3,
+        progress_percent: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
     }
 
-    span.end();
-    return queuedJob;
+    try {
+      const { data, error } = await supabase
+        .from('background_jobs')
+        .insert({
+          company_id: companyId,
+          job_type: jobType,
+          status: 'QUEUED',
+          priority,
+          payload,
+          progress_percent: 0,
+        })
+        .select()
+        .single();
+
+      if (error || !data) throw new Error(error?.message || 'Não foi possível enfileirar a tarefa.');
+
+      const queuedJob = data as BackgroundJob;
+      // Dispara a Edge Function de forma não-bloqueante
+      this.triggerJobWorker(queuedJob.id).catch((e) =>
+        logger.warn(`Worker trigger aviso: ${e.message}`, 'AsyncQueue')
+      );
+
+      span.end();
+      return queuedJob;
+    } catch (err: any) {
+      span.end();
+      logger.warn(`Falha ao enfileirar job: ${err.message}`, 'AsyncQueue');
+      throw err;
+    }
   }
 
   /**

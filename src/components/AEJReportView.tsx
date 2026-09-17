@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { m } from 'motion/react';
 import { AsyncQueueService } from '../services/asyncQueueService';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import { BackgroundJob } from '../types/rh';
 import { PageHeader, Card, Button, Badge, MotionContainer, MotionItem } from './ui';
-import { Download, Zap } from 'lucide-react';
+import { Download, Zap, AlertCircle } from 'lucide-react';
 
 // Formato devolvido pelo worker real (`process-background-jobs`, job
 // GENERATE_AEJ_REPORT), já no layout oficial do Anexo VI da Portaria 671.
@@ -33,16 +35,33 @@ function encodeLatin1(text: string): Uint8Array<ArrayBuffer> {
 }
 
 export const AEJReportView: React.FC = () => {
+  const { profile } = useAuth();
   const [year, setYear] = useState<number>(2026);
   const [month, setMonth] = useState<number>(8);
-  const [companyName, setCompanyName] = useState<string>('TechCorp Matriz SP');
-  const [companyCnpj, setCompanyCnpj] = useState<string>('12.345.678/0001-90');
+  const [companyName, setCompanyName] = useState<string>('');
+  const [companyCnpj, setCompanyCnpj] = useState<string>('');
   const [isQueueing, setIsQueueing] = useState<boolean>(false);
   const [activeJob, setActiveJob] = useState<BackgroundJob | null>(null);
   const [jobProgress, setJobProgress] = useState<number>(0);
   const [result, setResult] = useState<AEJJobResult | null>(null);
+  const [queueError, setQueueError] = useState<string | null>(null);
 
   const unsubscribeRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !profile?.companyId) return;
+    supabase
+      .from('companies')
+      .select('razao_social, cnpj')
+      .eq('id', profile.companyId)
+      .single()
+      .then(({ data }) => {
+        if (data) {
+          setCompanyName(data.razao_social);
+          setCompanyCnpj(data.cnpj);
+        }
+      });
+  }, [profile?.companyId]);
 
   useEffect(() => {
     return () => {
@@ -53,14 +72,21 @@ export const AEJReportView: React.FC = () => {
   }, []);
 
   const handleEnqueueAsync = async () => {
+    if (!profile?.companyId) {
+      setQueueError('Não foi possível identificar sua empresa.');
+      return;
+    }
+
     setIsQueueing(true);
     setJobProgress(0);
+    setQueueError(null);
     try {
-      const job = await AsyncQueueService.enqueueJob(
-        '11111111-0000-0000-0000-000000000001',
-        'GENERATE_AEJ_REPORT',
-        { year, month, companyName, companyCnpj }
-      );
+      const job = await AsyncQueueService.enqueueJob(profile.companyId, 'GENERATE_AEJ_REPORT', {
+        year,
+        month,
+        companyName,
+        companyCnpj,
+      });
       setActiveJob(job);
 
       // Inicia monitoramento em tempo real (Supabase Realtime / Polling)
@@ -81,8 +107,8 @@ export const AEJReportView: React.FC = () => {
           setIsQueueing(false);
         }
       });
-    } catch (err) {
-      console.error('Erro na fila assíncrona:', err);
+    } catch (err: any) {
+      setQueueError(err?.message || 'Não foi possível enfileirar a geração do AEJ.');
       setIsQueueing(false);
     }
   };
@@ -181,6 +207,13 @@ export const AEJReportView: React.FC = () => {
               </select>
             </div>
           </div>
+
+          {queueError && (
+            <div className="bg-crit-soft border border-crit/20 text-crit-text p-3 rounded-lg text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-crit shrink-0" />
+              <span>{queueError}</span>
+            </div>
+          )}
 
           <div className="pt-2">
             <Button
