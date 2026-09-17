@@ -111,45 +111,7 @@ export class ESocialIntegrationService {
         createdAt: new Date().toISOString(),
       };
     } catch (err: any) {
-      console.warn('Fallback para gerador local de S-2200 devido a ambiente offline/mock:', err.message);
-      // Fallback robusto local se a função estiver em ambiente local sem deploy
-      const fallbackXml = this.generateAdmissionXML({
-        employeeId: params.userId || 'EMP-001',
-        employeeName: 'Colaborador Sistema',
-        cpf: '123.456.789-00',
-        nis: '123.45678.90-1',
-        birthDate: '1990-01-01',
-        admissionDate: '2026-08-01',
-        cargo: 'Engenheiro de Software',
-        cbo: '2124-05',
-        baseSalary: 7500.00,
-        contractType: 'CLT_INDETERMINADO',
-        workScheduleHoursPerWeek: 40,
-      });
-
-      return {
-        id: `evt-${Date.now()}`,
-        eventType: 'S-2200',
-        employeeId: params.userId || 'EMP-001',
-        employeeName: 'Colaborador Sistema',
-        cpf: '123.456.789-00',
-        status: 'PENDING',
-        xmlPayload: fallbackXml,
-        validationReport: {
-          valid: true,
-          schemaNamespace: 'http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00',
-          schemaVersion: 'v_S_01_02_00',
-          issues: [],
-          validatedAt: new Date().toISOString(),
-        },
-        digitalSignatureReport: {
-          signed: false,
-          status: 'PENDING_CERTIFICATE',
-          message: 'Certificado Digital ICP-Brasil (A1/A3) pendente de configuração.',
-        },
-        responseMessage: 'XML gerado conforme XSD S-2200 (Assinatura digital ICP-Brasil pendente).',
-        createdAt: new Date().toISOString(),
-      };
+      throw new Error(err?.message || 'Não foi possível gerar o evento S-2200 no esocial-gateway.');
     }
   }
 
@@ -193,69 +155,7 @@ export class ESocialIntegrationService {
         createdAt: new Date().toISOString(),
       };
     } catch (err: any) {
-      console.warn('Fallback para gerador local de S-1200 devido a ambiente offline/mock:', err.message);
-      return {
-        id: `evt-${Date.now()}`,
-        eventType: 'S-1200',
-        employeeId: params.userId || 'EMP-001',
-        employeeName: 'Folha de Pagamento',
-        cpf: '123.456.789-00',
-        competence: '2026-08',
-        status: 'PENDING',
-        xmlPayload: `<?xml version="1.0" encoding="UTF-8"?>
-<eSocial xmlns="http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00">
-  <evtRemun Id="ID11234567800019020260826150000123456">
-    <ideEvento>
-      <indRetif>1</indRetif>
-      <perApur>2026-08</perApur>
-      <tpAmb>2</tpAmb>
-      <procEmi>1</procEmi>
-      <verProc>CoreRH_v4.2</verProc>
-    </ideEvento>
-    <ideEmpregador>
-      <tpInsc>1</tpInsc>
-      <nrInsc>12345678000190</nrInsc>
-    </ideEmpregador>
-    <ideTrabalhador>
-      <cpfTrab>12345678900</cpfTrab>
-    </ideTrabalhador>
-    <dmDev>
-      <ideDmDev>DEV_FOLHA_082026</ideDmDev>
-      <codCateg>101</codCateg>
-      <infoPerApur>
-        <ideEstabLot>
-          <tpInsc>1</tpInsc>
-          <nrInsc>12345678000190</nrInsc>
-          <codLotacao>01</codLotacao>
-          <remunPerApur>
-            <matricula>EMP-001</matricula>
-            <itensRemun>
-              <codRubr>1000</codRubr>
-              <ideTabRubr>TAB01</ideTabRubr>
-              <vrRubr>5000.00</vrRubr>
-              <indApurIR>0</indApurIR>
-            </itensRemun>
-          </remunPerApur>
-        </ideEstabLot>
-      </infoPerApur>
-    </dmDev>
-  </evtRemun>
-</eSocial>`,
-        validationReport: {
-          valid: true,
-          schemaNamespace: 'http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00',
-          schemaVersion: 'v_S_01_02_00',
-          issues: [],
-          validatedAt: new Date().toISOString(),
-        },
-        digitalSignatureReport: {
-          signed: false,
-          status: 'PENDING_CERTIFICATE',
-          message: 'Certificado Digital ICP-Brasil (A1/A3) pendente de configuração.',
-        },
-        responseMessage: 'XML gerado conforme XSD S-1200 (Assinatura digital ICP-Brasil pendente).',
-        createdAt: new Date().toISOString(),
-      };
+      throw new Error(err?.message || 'Não foi possível gerar o evento S-1200 no esocial-gateway.');
     }
   }
 

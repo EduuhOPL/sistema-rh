@@ -1,12 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   ESocialIntegrationService,
   AdmissionEventInput,
   LeaveEventInput,
   ESocialEventRecord,
 } from '../esocialIntegrationService';
+import { supabase } from '../../lib/supabaseClient';
 
 describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('deve gerar XML canônico válido para o evento S-2200 (Admissão) no layout oficial', () => {
     const input: AdmissionEventInput = {
       employeeId: 'EMP-099',
@@ -51,6 +56,25 @@ describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)',
   });
 
   it('deve gerar evento S-2200 via Gateway com validação XSD e assinatura digital pendente', async () => {
+    vi.spyOn(supabase, 'functions', 'get').mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        data: {
+          success: true,
+          event_id: 'evt-001',
+          xml: '<evtAdmissao>...</evtAdmissao>',
+          validation: {
+            valid: true,
+            schemaNamespace: 'http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00',
+            schemaVersion: 'v_S_01_02_00',
+            issues: [],
+            validatedAt: new Date().toISOString(),
+          },
+          digital_signature: { signed: false, status: 'PENDING_CERTIFICATE', message: 'Certificado pendente.' },
+        },
+        error: null,
+      }),
+    } as any);
+
     const event = await ESocialIntegrationService.generateS2200ViaGateway({
       userId: 'a1111111-1111-1111-1111-111111111111',
     });
@@ -66,6 +90,20 @@ describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)',
   });
 
   it('deve gerar evento S-1200 via Gateway com validação XSD e assinatura digital pendente', async () => {
+    vi.spyOn(supabase, 'functions', 'get').mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        data: {
+          success: true,
+          event_id: 'evt-002',
+          reference_period: '2026-08',
+          xml: '<evtRemun xmlns="http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00">...</evtRemun>',
+          validation: { valid: true, schemaNamespace: '', schemaVersion: 'v_S_01_02_00', issues: [], validatedAt: new Date().toISOString() },
+          digital_signature: { signed: false, status: 'PENDING_CERTIFICATE', message: 'Certificado pendente.' },
+        },
+        error: null,
+      }),
+    } as any);
+
     const event = await ESocialIntegrationService.generateS1200ViaGateway({
       userId: 'c3333333-3333-3333-3333-333333333333',
     });
@@ -75,6 +113,16 @@ describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)',
     expect(event.xmlPayload).toContain('http://www.esocial.gov.br/schema/evt/evtRemun/v_S_01_02_00');
     expect(event.validationReport?.valid).toBe(true);
     expect(event.digitalSignatureReport?.status).toBe('PENDING_CERTIFICATE');
+  });
+
+  it('deve propagar o erro real (sem fabricar XML de fallback) quando o gateway falhar', async () => {
+    vi.spyOn(supabase, 'functions', 'get').mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({ data: null, error: { message: 'esocial-gateway indisponível' } }),
+    } as any);
+
+    await expect(
+      ESocialIntegrationService.generateS2200ViaGateway({ userId: 'a1111111-1111-1111-1111-111111111111' })
+    ).rejects.toThrow();
   });
 
   it('deve bloquear a transmissão quando o certificado digital ICP-Brasil não estiver configurado (sem simulação falsa)', async () => {

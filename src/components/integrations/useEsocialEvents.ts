@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { ESocialIntegrationService, ESocialEventRecord } from '../../services/esocialIntegrationService';
-import { INITIAL_ESOCIAL_EVENTS } from './mockData';
 
 export function useEsocialEvents() {
-  const [esocialEvents, setEsocialEvents] = useState<ESocialEventRecord[]>(INITIAL_ESOCIAL_EVENTS);
+  const [esocialEvents, setEsocialEvents] = useState<ESocialEventRecord[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isTransmitting, setIsTransmitting] = useState(false);
   const [transmissionModalMessage, setTransmissionModalMessage] = useState<string | null>(null);
