@@ -63,7 +63,7 @@ export const DOMAINS: DomainConfig[] = [
     items: [
       { id: 'ponto', label: 'Registrar Ponto REP-P' },
       { id: 'espelho', label: 'Espelho de Ponto' },
-      { id: 'aprovacoes', label: 'Central de Aprovações', requiredRole: 'GESTOR', badge: 3 },
+      { id: 'aprovacoes', label: 'Central de Aprovações', requiredRole: 'GESTOR' },
     ],
   },
   {
@@ -88,7 +88,7 @@ export const DOMAINS: DomainConfig[] = [
       { id: 'recrutamento', label: 'Recrutamento ATS', requiredRole: 'RH_ADMIN' },
       { id: 'portal-candidato', label: 'Portal do Candidato' },
       { id: 'onboarding', label: 'Admissão Digital OCR', requiredRole: 'RH_ADMIN' },
-      { id: 'validacao-rh', label: 'Mesa de Validação RH', requiredRole: 'RH_ADMIN', badge: 5 },
+      { id: 'validacao-rh', label: 'Mesa de Validação RH', requiredRole: 'RH_ADMIN' },
       { id: 'carreira-sucessao', label: 'Carreira & Sucessão', requiredRole: 'GESTOR' },
     ],
   },

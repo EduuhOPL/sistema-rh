@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { ActiveTab, DomainId, NavSubItem, VisibleDomain } from './types';
 import { DOMAINS, TAB_DOMAIN } from './domains';
+import { useNavBadgeCounts } from './useNavBadgeCounts';
 
 export function useAppNavigation() {
   const { profile } = useAuth();
@@ -23,6 +24,7 @@ export function useAppNavigation() {
   }, [activeTab]);
 
   const userRole = profile?.role || 'COLABORADOR';
+  const badgeCounts = useNavBadgeCounts(userRole);
 
   const isItemAllowed = (item: NavSubItem): boolean => {
     if (!item.requiredRole) return true;
@@ -31,13 +33,16 @@ export function useAppNavigation() {
     return true;
   };
 
-  // Domínios visíveis para o papel atual
+  // Domínios visíveis para o papel atual, com badges de contagem real (não hardcoded)
   const visibleDomains: VisibleDomain[] = useMemo(() => {
     return DOMAINS.map((domain) => ({
       ...domain,
-      allowedItems: domain.items.filter(isItemAllowed),
+      allowedItems: domain.items.filter(isItemAllowed).map((item) => ({
+        ...item,
+        badge: badgeCounts[item.id] ?? item.badge,
+      })),
     })).filter((domain) => domain.allowedItems.length > 0);
-  }, [userRole]);
+  }, [userRole, badgeCounts]);
 
   const currentDomain: VisibleDomain = useMemo(() => {
     const found = visibleDomains.find((d) => d.id === selectedDomainId);
