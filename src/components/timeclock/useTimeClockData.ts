@@ -143,12 +143,25 @@ export function useTimeClockData() {
       if (isSupabaseConfigured && !isOffline) {
         const { data, error } = await supabase.rpc('register_and_sign_time_punch', {
           p_type: selectedType,
+          p_pin: pinCode,
           p_latitude: coords.lat,
           p_longitude: coords.lng,
           p_device_info: deviceInfo.fingerprintHash,
         });
 
-        if (error) throw error;
+        if (error) {
+          if (error.message.includes('PIN incorreto')) {
+            setPinError(true);
+            setPinCode('');
+            useUIStore.getState().addNotification({
+              type: 'error',
+              title: 'PIN Incorreto',
+              message: 'O PIN digitado não confere com o PIN cadastrado para este colaborador.',
+            });
+            return;
+          }
+          throw error;
+        }
 
         const signedPunch: SignedTimeLog = {
           ...(data as TimeLog),
@@ -199,7 +212,7 @@ export function useTimeClockData() {
 
       // Enfileira no IndexedDB para envio real ao voltar a conexão
       // (syncOfflineQueue chama a mesma RPC oficial do fluxo online).
-      await saveOfflinePunch(rawPunchItem, signedPunch.hashSignature);
+      await saveOfflinePunch(rawPunchItem, signedPunch.hashSignature, pinCode);
       usePontoStore.getState().setPendingOfflineCount(await getPendingOfflineCount());
 
       const updatedLogs = [...todayLogs, signedPunch];

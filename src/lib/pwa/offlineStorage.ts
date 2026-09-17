@@ -8,6 +8,7 @@ interface PontoDBSchema extends DBSchema {
       id: string;
       punchData: TimeLog;
       hashSignature: string;
+      pin: string;
       createdAt: string;
       retryCount: number;
     };
@@ -37,12 +38,13 @@ function getDB() {
 /**
  * Salva uma marcação de ponto na fila offline do IndexedDB
  */
-export async function saveOfflinePunch(punch: TimeLog, hashSignature: string): Promise<void> {
+export async function saveOfflinePunch(punch: TimeLog, hashSignature: string, pin: string): Promise<void> {
   const db = await getDB();
   await db.put('offline_punches', {
     id: punch.id,
     punchData: punch,
     hashSignature,
+    pin,
     createdAt: new Date().toISOString(),
     retryCount: 0,
   });

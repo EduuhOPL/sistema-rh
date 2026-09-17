@@ -61,6 +61,7 @@ export async function syncOfflineQueue(): Promise<number> {
       // fila e considerado oficializado se a chamada realmente suceder.
       const { data, error } = await supabase.rpc('register_and_sign_time_punch', {
         p_type: item.punchData.type,
+        p_pin: item.pin,
         p_latitude: item.punchData.latitude,
         p_longitude: item.punchData.longitude,
         p_device_info: item.punchData.device_info,
