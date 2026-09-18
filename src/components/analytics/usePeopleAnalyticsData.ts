@@ -30,6 +30,8 @@ export interface AttendanceTraffic {
 export interface PeopleAnalyticsData {
   totalHeadcount: number;
   totalPayroll: number;
+  /** true quando o usuario nao pode ver salarios (so RH_ADMIN): os valores de salario nao sao reais. */
+  salaryRestricted: boolean;
   departmentData: DepartmentMetric[];
   admissionsTrend: AdmissionsTrendPoint[];
   attendance: AttendanceTraffic;
@@ -40,6 +42,7 @@ const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const EMPTY_DATA: PeopleAnalyticsData = {
   totalHeadcount: 0,
   totalPayroll: 0,
+  salaryRestricted: false,
   departmentData: [],
   admissionsTrend: [],
   attendance: {
@@ -88,6 +91,7 @@ async function fetchPeopleAnalytics(period: string): Promise<PeopleAnalyticsData
     }))
     .sort((a, b) => b.headcount - a.headcount);
 
+  const salaryRestricted = activeProfiles.length > 0 && activeProfiles.every((p: any) => p.base_salary == null);
   const totalPayroll = activeProfiles.reduce((acc, p: any) => acc + (Number(p.base_salary) || 0), 0);
 
   const now = new Date();
@@ -160,6 +164,7 @@ async function fetchPeopleAnalytics(period: string): Promise<PeopleAnalyticsData
   return {
     totalHeadcount,
     totalPayroll,
+    salaryRestricted,
     departmentData,
     admissionsTrend,
     attendance: {

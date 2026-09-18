@@ -8,7 +8,7 @@ export const PeopleAnalyticsDashboard: React.FC = () => {
   const { data, loading } = usePeopleAnalyticsData(selectedPeriod);
 
   const kpis = useMemo(() => {
-    const totalPayrollFormatted = `R$ ${(data.totalPayroll / 1000).toFixed(1)}k`;
+    const totalPayrollFormatted = data.salaryRestricted ? 'Restrito ao RH' : `R$ ${(data.totalPayroll / 1000).toFixed(1)}k`;
     return {
       totalHeadcount: data.totalHeadcount,
       totalPayrollFormatted,
@@ -179,7 +179,7 @@ export const PeopleAnalyticsDashboard: React.FC = () => {
                         <td className="py-2.5 px-4 font-sans font-semibold text-ink">{d.department}</td>
                         <td className="py-2.5 px-3 text-center text-ink-muted">{d.headcount}</td>
                         <td className="py-2.5 px-4 text-right text-ink">
-                          R$ {d.avgSalary.toLocaleString('pt-BR')}
+                          {data.salaryRestricted ? '—' : `R$ ${d.avgSalary.toLocaleString('pt-BR')}`}
                         </td>
                       </tr>
                     ))}

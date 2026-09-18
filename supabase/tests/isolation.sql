@@ -138,9 +138,9 @@ FALHOU: colaborador nao ve nome de colega (organograma quebraria)'; END IF;
 
     total := total + 1; SELECT count(*) INTO n FROM public.payslips;
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: gestor le holerites (so RH_ADMIN ou o dono)'; END IF;
-    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND cpf IS NOT NULL AND base_salary IS NOT NULL;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND cpf IS NOT NULL AND base_salary IS NULL;
     IF n <> 1 THEN falhas := falhas || E'
-FALHOU: gestor nao ve CPF/salario pela view'; END IF;
+FALHOU: gestor nao ve CPF, ou ve salario (salario e so do RH)'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.employee_feedbacks WHERE employee_id = a_col2;
     IF n <> 1 THEN falhas := falhas || E'\nFALHOU: gestor nao enxerga feedbacks de gestao'; END IF;
     total := total + 1;
@@ -160,6 +160,9 @@ FALHOU: gestor nao ve CPF/salario pela view'; END IF;
 
     total := total + 1; SELECT count(*) INTO n FROM public.payslips;
     IF n <> 1 THEN falhas := falhas || E'\nFALHOU: RH_ADMIN nao le holerites da propria empresa'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND cpf IS NOT NULL AND base_salary IS NOT NULL;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: RH_ADMIN nao ve CPF/salario pela view'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.audit_logs;
     IF n < 1 THEN falhas := falhas || E'\nFALHOU: RH_ADMIN nao le a auditoria'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.profiles WHERE company_id = coB;
