@@ -30,6 +30,7 @@ export const TAB_DOMAIN: Record<ActiveTab, DomainId> = {
   'clima-enps': 'gente',
   'diversidade-inclusao': 'gente',
   organograma: 'gente',
+  colaboradores: 'gente',
   documentos: 'gente',
   treinamentos: 'gente',
 
@@ -102,6 +103,7 @@ export const DOMAINS: DomainConfig[] = [
       { id: 'desempenho-pdi', label: 'Avaliação & PDI' },
       { id: 'clima-enps', label: 'Clima & eNPS' },
       { id: 'diversidade-inclusao', label: 'Diversidade & Inclusão', requiredRole: 'RH_ADMIN' },
+      { id: 'colaboradores', label: 'Colaboradores', requiredRole: 'GESTOR' },
       { id: 'organograma', label: 'Organograma' },
       { id: 'documentos', label: 'Prontuário Digital' },
       { id: 'treinamentos', label: 'Treinamentos LMS' },

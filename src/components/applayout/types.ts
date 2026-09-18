@@ -21,6 +21,7 @@ export type ActiveTab =
   | 'clima-enps'
   | 'diversidade-inclusao'
   | 'organograma'
+  | 'colaboradores'
   | 'documentos'
   | 'treinamentos'
   | 'relatorios'

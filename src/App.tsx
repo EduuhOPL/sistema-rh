@@ -22,6 +22,7 @@ const OnboardingScreen = lazy(() => import('./components/OnboardingScreen').then
 const OnboardingValidationScreen = lazy(() => import('./components/OnboardingValidationScreen').then((m) => ({ default: m.OnboardingValidationScreen })));
 const DigitalDossierScreen = lazy(() => import('./components/DigitalDossierScreen').then((m) => ({ default: m.DigitalDossierScreen })));
 const OrgChartScreen = lazy(() => import('./components/OrgChartScreen').then((m) => ({ default: m.OrgChartScreen })));
+const EmployeeManagementScreen = lazy(() => import('./components/EmployeeManagementScreen').then((m) => ({ default: m.EmployeeManagementScreen })));
 const LMSTrainingScreen = lazy(() => import('./components/LMSTrainingScreen').then((m) => ({ default: m.LMSTrainingScreen })));
 const PerformancePDIScreen = lazy(() => import('./components/PerformancePDIScreen').then((m) => ({ default: m.PerformancePDIScreen })));
 const ExecutiveHomeDashboard = lazy(() => import('./components/ExecutiveHomeDashboard').then((m) => ({ default: m.ExecutiveHomeDashboard })));
@@ -122,6 +123,14 @@ const AppRoutes: React.FC = () => {
               <Route path="desempenho-pdi" element={<PerformancePDIScreen />} />
 
               <Route path="organograma" element={<OrgChartScreen />} />
+              <Route
+                path="colaboradores"
+                element={
+                  <ProtectedRoute allowedRoles={["GESTOR", "RH_ADMIN"]}>
+                    <EmployeeManagementScreen />
+                  </ProtectedRoute>
+                }
+              />
 
               <Route path="ferias" element={<VacationManagementScreen />} />
 
