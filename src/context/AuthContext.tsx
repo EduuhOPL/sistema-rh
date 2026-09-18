@@ -97,7 +97,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        // Colunas explicitas: CPF/salario nao sao legiveis na tabela base (ver migracao 20260919000002).
+        .select('id, email, full_name, role, cargo, departamento, gestor_id, is_platform_owner, company_id')
         .eq('id', userId)
         .single();
 
