@@ -6,10 +6,19 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+// Origens permitidas (ALLOWED_ORIGINS = lista separada por virgula). Sem '*'.
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || 'https://sistema-rh-psi.vercel.app,http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim());
+
+function buildCors(req: Request): Record<string, string> {
+  const origin = req.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-worker-secret',
+    'Vary': 'Origin',
+  };
+}
 
 interface JobPayload {
   year?: number;
@@ -29,6 +38,7 @@ async function calculateSha256(text: string): Promise<string> {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCors(req);
   // Tratamento de CORS Preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -56,6 +66,43 @@ Deno.serve(async (req: Request) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    // Chamada de agendador: segredo compartilhado (WORKER_SECRET). Caso contrario, exige usuario logado.
+    const workerSecret = Deno.env.get('WORKER_SECRET') || '';
+    const isScheduler = workerSecret !== '' && req.headers.get('x-worker-secret') === workerSecret;
+    let callerCompanyId: string | null = null;
+    if (!isScheduler) {
+
+        // Identidade do chamador vem do JWT (nunca do corpo). Dono da plataforma usa a empresa ativa.
+      const authHeader = req.headers.get('Authorization') || '';
+      const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+      const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
+      if (!jwt || !supabaseAnonKey) {
+        return new Response(JSON.stringify({ success: false, error: 'Acesso não autenticado.' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const { data: authData, error: authErr } = await createClient(supabaseUrl, supabaseAnonKey, {
+        global: { headers: { Authorization: `Bearer ${jwt}` } },
+      }).auth.getUser();
+      if (authErr || !authData?.user) {
+        return new Response(JSON.stringify({ success: false, error: 'Sessão inválida ou expirada.' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const { data: callerProfile } = await supabase
+        .from('profiles')
+        .select('id, role, company_id, is_platform_owner')
+        .eq('id', authData.user.id)
+        .single();
+      if (!callerProfile) {
+        return new Response(JSON.stringify({ success: false, error: 'Perfil não encontrado.' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      callerCompanyId = callerProfile.company_id;
+      if (callerProfile.is_platform_owner) {
+        const { data: ctx } = await supabase.from('platform_owner_context').select('company_id').eq('user_id', callerProfile.id).maybeSingle();
+        if (ctx?.company_id) callerCompanyId = ctx.company_id;
+      }
+    }
+
     let body: { job_id?: string; company_id?: string } = {};
     try {
       body = await req.json();
@@ -74,6 +121,13 @@ Deno.serve(async (req: Request) => {
         .single();
 
       if (fetchErr || !directJob) {
+        return new Response(
+          JSON.stringify({ error: `Job ${body.job_id} não encontrado.` }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (!isScheduler && directJob.company_id !== callerCompanyId) {
         return new Response(
           JSON.stringify({ error: `Job ${body.job_id} não encontrado.` }),
           { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -103,7 +157,7 @@ Deno.serve(async (req: Request) => {
     } else {
       // Reivindicação atômica via RPC com SKIP LOCKED
       const { data: claimed, error: claimErr } = await supabase.rpc('claim_next_background_job', {
-        p_company_id: body.company_id || null,
+        p_company_id: isScheduler ? (body.company_id || null) : callerCompanyId,
       });
 
       if (claimErr || !claimed || claimed.length === 0) {

@@ -154,7 +154,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <div className="space-y-0.5">
                 <h2 className="text-sm font-bold text-white">Trilha de auditoria LGPD</h2>
                 <p className="text-xs text-nav-text leading-relaxed">
-                  Todo acesso a dado pessoal registrado, com ator, IP e dispositivo.
+                  Alterações em dados de pessoas, folha e acessos a fichas registradas, com autor, data e dispositivo.
                 </p>
               </div>
             </div>
