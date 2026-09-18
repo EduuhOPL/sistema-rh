@@ -83,12 +83,15 @@ BEGIN
     total := total + 1;
     BEGIN
         UPDATE public.profiles SET role = 'RH_ADMIN' WHERE id = a_col;
-        falhas := falhas || E'\nFALHOU: colaborador promoveu a si mesmo a RH_ADMIN';
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN falhas := falhas || E'
+FALHOU: colaborador promoveu a si mesmo a RH_ADMIN'; END IF;
     EXCEPTION WHEN OTHERS THEN NULL; END;
     total := total + 1;
     BEGIN
         UPDATE public.profiles SET is_platform_owner = TRUE WHERE id = a_col;
-        falhas := falhas || E'\nFALHOU: colaborador virou dono da plataforma';
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN falhas := falhas || E'\nFALHOU: colaborador virou dono da plataforma'; END IF;
     EXCEPTION WHEN OTHERS THEN NULL; END;
     total := total + 1;
     BEGIN
@@ -147,7 +150,7 @@ BEGIN
     EXCEPTION WHEN OTHERS THEN falhas := falhas || E'\nFALHOU: RPC log_audit_event nao funciona para usuario logado (' || SQLERRM || ')'; END;
     total := total + 1;
     BEGIN
-        PERFORM public.apply_time_adjustment(a_col2, NOW(), 'SAIDA', 'tratamento teste');
+        PERFORM public.apply_time_adjustment(a_col2, NOW() + interval '1 hour', 'SAIDA', 'tratamento teste');
     EXCEPTION WHEN OTHERS THEN falhas := falhas || E'\nFALHOU: RH nao consegue tratar batida de colaborador (' || SQLERRM || ')'; END;
     RESET ROLE;
 
