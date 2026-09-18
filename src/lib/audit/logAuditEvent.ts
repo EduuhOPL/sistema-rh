@@ -19,13 +19,12 @@ export async function logAuditEvent(input: AuditEventInput): Promise<void> {
   if (!isSupabaseConfigured) return;
 
   try {
-    await supabase.from('audit_logs').insert({
-      actor_id: input.actorId,
-      actor_email: input.actorEmail,
-      action_type: input.actionType,
-      target_resource: input.targetResource,
-      details: input.details ?? null,
-      device_info: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+    // Ator e empresa sao definidos no servidor pela RPC; o cliente so descreve a acao.
+    await supabase.rpc('log_audit_event', {
+      p_action_type: input.actionType,
+      p_target_resource: input.targetResource,
+      p_details: input.details ?? null,
+      p_device_info: typeof navigator !== 'undefined' ? navigator.userAgent : null,
     });
   } catch (err) {
     console.error('Falha ao registrar evento de auditoria:', err);

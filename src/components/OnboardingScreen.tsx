@@ -179,11 +179,8 @@ export const OnboardingScreen: React.FC = () => {
       return;
     }
 
-    const { data: caller, error: callerError } = await supabase
-      .from('profiles')
-      .select('company_id')
-      .eq('id', profile.id)
-      .single();
+    const { data: activeCompanyId, error: callerError } = await supabase.rpc('current_user_company_id');
+    const caller = activeCompanyId ? { company_id: activeCompanyId as string } : null;
 
     if (callerError || !caller?.company_id) {
       setIsSubmitting(false);

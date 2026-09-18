@@ -123,15 +123,13 @@ export function useAdjustmentModal({
         if (isApprovedByManager) {
           const logTimestamp = `${formData.date}T${formData.targetTime}:00`;
 
-          await supabase.from('time_logs').insert([
-            {
-              company_id: profile.companyId,
-              user_id: targetUserId,
-              timestamp: logTimestamp,
-              type: logType,
-              device_info: `Tratamento Portaria 671 (${slotName}) efetuado por ${profile.fullName}`,
-            },
-          ]);
+          const { error: logError } = await supabase.rpc('apply_time_adjustment', {
+            p_user_id: targetUserId,
+            p_timestamp: logTimestamp,
+            p_type: logType,
+            p_device_info: `Tratamento Portaria 671 (${slotName}) efetuado por ${profile.fullName}`,
+          });
+          if (logError) throw new Error(logError.message);
         }
       } else {
         // Guardar localmente no MVP

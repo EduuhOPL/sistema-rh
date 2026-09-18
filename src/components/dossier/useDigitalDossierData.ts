@@ -95,11 +95,8 @@ export function useDigitalDossierData() {
     mutationFn: async (input: UploadDocumentInput) => {
       if (!profile?.id) throw new Error('Sessão não encontrada.');
 
-      const { data: caller, error: callerError } = await supabase
-        .from('profiles')
-        .select('company_id')
-        .eq('id', profile.id)
-        .single();
+      const { data: activeCompanyId, error: callerError } = await supabase.rpc('current_user_company_id');
+      const caller = activeCompanyId ? { company_id: activeCompanyId as string } : null;
       if (callerError || !caller) throw new Error('Não foi possível identificar a empresa do usuário.');
 
       const path = await uploadHrDocument(caller.company_id, input.targetUserId, input.file);
