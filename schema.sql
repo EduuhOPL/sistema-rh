@@ -1715,7 +1715,7 @@ BEGIN
 
     RETURN v_id;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions; -- extensions: digest() (pgcrypto) usado pelo trigger de ponto
 REVOKE ALL ON FUNCTION public.apply_time_adjustment(UUID, TIMESTAMPTZ, time_log_type_enum, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.apply_time_adjustment(UUID, TIMESTAMPTZ, time_log_type_enum, TEXT) TO authenticated;
 
