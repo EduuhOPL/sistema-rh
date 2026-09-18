@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Lock, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
 import { Modal } from './ui/Modal';
+import { logAuditEvent } from '../lib/audit/logAuditEvent';
 import { FeedbackCategory, useEmployeeFile, useEmployeeList } from './employees/useEmployeeManagementData';
 
 const CATEGORY_LABEL: Record<FeedbackCategory, string> = {
@@ -23,6 +24,19 @@ const EmployeeFileModal: React.FC<{ employeeId: string; name: string; onClose: (
   const [category, setCategory] = useState<FeedbackCategory>('GERAL');
   const [content, setContent] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      logAuditEvent({
+        actorId: profile.id,
+        actorEmail: profile.email,
+        actionType: 'VIEW',
+        targetResource: `Ficha do colaborador ${name}`,
+        details: 'Consulta à ficha individual (feedbacks, avaliações, PDI).',
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employeeId]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

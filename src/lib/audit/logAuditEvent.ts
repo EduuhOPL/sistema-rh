@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
-export type AuditActionType = 'INSERT' | 'UPDATE' | 'DELETE' | 'EXPORT' | 'LOGIN';
+export type AuditActionType = 'INSERT' | 'UPDATE' | 'DELETE' | 'EXPORT' | 'LOGIN' | 'VIEW';
 
 export interface AuditEventInput {
   actorId: string;

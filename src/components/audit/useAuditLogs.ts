@@ -34,10 +34,10 @@ async function fetchAuditLogs(): Promise<AuditLogItem[]> {
 }
 
 export function useAuditLogs() {
-  const { data, isLoading } = useQuery<AuditLogItem[]>({
+  const { data, isLoading, error } = useQuery<AuditLogItem[]>({
     queryKey: ['audit-logs'],
     queryFn: fetchAuditLogs,
   });
 
-  return { logs: data ?? [], loading: isLoading };
+  return { logs: data ?? [], loading: isLoading, error: error ? (error as Error).message : null };
 }

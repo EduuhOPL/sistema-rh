@@ -6,7 +6,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { useAuditLogs } from './useAuditLogs';
 
 export const AuditTrailScreen: React.FC = () => {
-  const { logs, loading } = useAuditLogs();
+  const { logs, loading, error } = useAuditLogs();
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('TODOS');
 
@@ -25,9 +25,11 @@ export const AuditTrailScreen: React.FC = () => {
     <div className="space-y-6 font-sans text-ink max-w-7xl mx-auto pb-12">
       <PageHeader
         title="Trilha de Auditoria & Segurança LGPD (Audit Trail)"
-        subtitle="Logs de acessos e operações críticas registrados em tempo real (login, assinatura de documentos, aprovações de férias/benefícios, fechamento de folha)"
+        subtitle="Logs de acessos e operações críticas registrados em tempo real (login, consulta a fichas de colaboradores, assinatura de documentos, aprovações de férias/benefícios, fechamento de folha e alterações em dados de pessoas, avaliações, carreira e configurações)"
         badge={<Badge variant="success" size="sm">Registro Contínuo</Badge>}
       />
+
+      {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Não foi possível carregar a trilha: {error}</div>}
 
       <Card
         noPadding
@@ -54,6 +56,7 @@ export const AuditTrailScreen: React.FC = () => {
                 <option value="DELETE">Exclusões (DELETE)</option>
                 <option value="EXPORT">Exportações (EXPORT)</option>
                 <option value="LOGIN">Acessos (LOGIN)</option>
+                <option value="VIEW">Consultas (VIEW)</option>
               </select>
             </div>
           </div>
