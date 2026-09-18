@@ -100,9 +100,17 @@ FALHOU: colaborador promoveu a si mesmo a RH_ADMIN'; END IF;
     EXCEPTION WHEN OTHERS THEN NULL; END;
     total := total + 1;
     BEGIN
-        PERFORM public.apply_time_adjustment(a_col2, NOW(), 'ENTRADA', 'x');
-        falhas := falhas || E'\nFALHOU: colaborador tratou batida de outro';
+        INSERT INTO public.time_adjustments (company_id, user_id, adjustment_type, target_date, target_time, slot, justificativa, status)
+            VALUES (coA, a_col, 'ESQUECIMENTO_PONTO', CURRENT_DATE, '08:00', 'ENTRADA_1', 'x', 'APPROVED');
+        falhas := falhas || E'
+FALHOU: colaborador se auto-aprovou (inseriu ajuste ja APROVADO)';
     EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        INSERT INTO public.time_adjustments (company_id, user_id, adjustment_type, target_date, target_time, slot, justificativa, status)
+            VALUES (coA, a_col, 'ESQUECIMENTO_PONTO', CURRENT_DATE, '08:00', 'ENTRADA_1', 'x', 'PENDING');
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
+FALHOU: colaborador nao consegue solicitar tratamento (' || SQLERRM || ')'; END;
     total := total + 1;
     BEGIN
         PERFORM cpf FROM public.profiles WHERE id = a_col2;
@@ -146,7 +154,8 @@ FALHOU: gestor nao ve CPF, ou ve salario (salario e so do RH)'; END IF;
     total := total + 1;
     UPDATE public.time_adjustments SET status = 'APPROVED' WHERE id = v_adj;
     GET DIAGNOSTICS n = ROW_COUNT;
-    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: gestor aprovou o proprio ajuste de ponto'; END IF;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: gestor nao consegue aprovar o proprio ajuste de ponto (gestao pode)'; END IF;
     total := total + 1;
     BEGIN
         UPDATE public.profiles SET role = 'RH_ADMIN' WHERE id = a_col2;
@@ -183,8 +192,10 @@ FALHOU: RH_ADMIN nao ve CPF/salario pela view'; END IF;
     EXCEPTION WHEN OTHERS THEN falhas := falhas || E'\nFALHOU: RPC log_audit_event nao funciona para usuario logado (' || SQLERRM || ')'; END;
     total := total + 1;
     BEGIN
-        PERFORM public.apply_time_adjustment(a_col2, NOW() + interval '1 hour', 'SAIDA', 'tratamento teste');
-    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'\nFALHOU: RH nao consegue tratar batida de colaborador (' || SQLERRM || ')'; END;
+        INSERT INTO public.time_adjustments (company_id, user_id, adjustment_type, target_date, target_time, slot, justificativa, status)
+            VALUES (coA, a_col2, 'ESQUECIMENTO_PONTO', CURRENT_DATE, '08:00', 'ENTRADA_1', 'rh', 'APPROVED');
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
+FALHOU: RH nao consegue ajustar o ponto de colaborador sem aceite (' || SQLERRM || ')'; END;
     RESET ROLE;
 
     -- ---------------------------------------------------------------- B: RH e colaborador

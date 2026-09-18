@@ -1,3 +1,4 @@
+import { getHrDocumentSignedUrl } from '../lib/storage/hrDocuments';
 import React, { useMemo, useState } from 'react';
 import { LazyMotion, AnimatePresence, m, domMax } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +23,15 @@ export const ApprovalsHubScreen: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('PENDING');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [viewingDocUrl, setViewingDocUrl] = useState<string | null>(null);
+
+  // Comprovantes novos sao caminhos privados (hr-documents); links antigos (http) abrem como estao.
+  const openComprovante = async (pathOrUrl: string) => {
+    try {
+      setViewingDocUrl(/^https?:\/\//.test(pathOrUrl) ? pathOrUrl : await getHrDocumentSignedUrl(pathOrUrl));
+    } catch (err: any) {
+      addNotification({ type: 'error', message: err?.message || 'Não foi possível abrir o comprovante.' });
+    }
+  };
 
   // Persistência definitiva no banco após a janela de 5 segundos de desfazer
   const commitAction = async (item: TimeAdjustment, action: 'APPROVED' | 'REJECTED') => {
@@ -205,7 +215,7 @@ export const ApprovalsHubScreen: React.FC = () => {
                   item={item}
                   onApprove={handleApprove}
                   onReject={handleReject}
-                  onViewDocument={setViewingDocUrl}
+                  onViewDocument={openComprovante}
                 />
               ))}
             </m.div>

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { UserProfile } from '../../context/AuthContext';
 import { ClockSlotType, DayTimesheet, SingleTimeAdjustmentFormData } from './types';
-import { SLOT_LABELS, SLOT_LOG_TYPES } from './constants';
+import { SLOT_LABELS } from './constants';
+import { uploadHrDocument } from '../../lib/storage/hrDocuments';
 
 interface UseAdjustmentModalArgs {
   profile: UserProfile | null;
@@ -28,7 +29,6 @@ export function useAdjustmentModal({
     adjustmentType: 'ESQUECIMENTO_PONTO',
     justificativa: '',
     file: null,
-    approveImmediately: false,
   });
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
@@ -51,7 +51,6 @@ export function useAdjustmentModal({
       adjustmentType: day.status === 'ODD_LOGS' ? 'ESQUECIMENTO_PONTO' : 'ATESTADO_MEDICO',
       justificativa: '',
       file: null,
-      approveImmediately: false,
     });
     setIsModalOpen(true);
   };
@@ -70,87 +69,49 @@ export function useAdjustmentModal({
     }
 
     setIsSubmitting(true);
-    let comprovanteUrl: string | null = null;
 
     try {
-      // Step A: Upload de comprovante se houver
+      if (!profile.companyId) throw new Error('Não foi possível identificar sua empresa.');
+      const slotName = SLOT_LABELS[formData.slot];
+
+      // Comprovante: arquivo privado no bucket hr-documents (empresa/colaborador). Falha de envio
+      // interrompe o tratamento em vez de gravar um link inexistente.
+      let comprovantePath: string | null = null;
       if (formData.file && isSupabaseConfigured) {
-        const fileExt = formData.file.name.split('.').pop();
-        const fileName = `atestado_${targetUserId}_${Date.now()}.${fileExt}`;
-        const filePath = `atestados/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage.from('documents').upload(filePath, formData.file);
-
-        if (uploadError) {
-          console.warn('Bucket de storage indisponível, usando fallback local:', uploadError);
-        } else {
-          const { data: publicUrlData } = supabase.storage.from('documents').getPublicUrl(filePath);
-          comprovanteUrl = publicUrlData.publicUrl;
-        }
+        comprovantePath = await uploadHrDocument(profile.companyId, targetUserId, formData.file);
       }
 
-      // Determina se o ajuste será aprovado de imediato (Gestor/RH)
-      const isApprovedByManager = isManagerOrAdmin && formData.approveImmediately;
-      const statusToSet = isApprovedByManager ? 'APPROVED' : 'PENDING';
+      // Gestor, RH e dono ajustam (o proprio ponto ou o de outro colaborador) sem aceite: nasce aprovado.
+      // Colaborador apenas solicita.
+      const approvedNow = isManagerOrAdmin;
 
-      const slotName = SLOT_LABELS[formData.slot];
-      const logType = SLOT_LOG_TYPES[formData.slot];
-
-      if (!profile.companyId) throw new Error('Não foi possível identificar sua empresa.');
-
-      // Step B: Registro do tratamento na tabela 'time_adjustments' (Art. 84 - Portaria 671)
       const payload = {
         company_id: profile.companyId,
         user_id: targetUserId,
         adjustment_type: formData.adjustmentType,
         target_date: formData.date,
         target_time: formData.targetTime,
+        slot: formData.slot,
         justificativa: `[${slotName}]: ${formData.justificativa}`,
-        comprovante_url: comprovanteUrl || (formData.file ? `http://local-storage/${formData.file.name}` : null),
-        status: statusToSet,
-        reviewed_by: isApprovedByManager ? profile.id : null,
-        reviewed_at: isApprovedByManager ? new Date().toISOString() : null,
-        review_comment: isApprovedByManager
-          ? `Tratamento do horário ${formData.targetTime} aprovado por ${profile.fullName}`
+        comprovante_url: comprovantePath,
+        status: approvedNow ? 'APPROVED' : 'PENDING',
+        reviewed_by: approvedNow ? profile.id : null,
+        reviewed_at: approvedNow ? new Date().toISOString() : null,
+        review_comment: approvedNow
+          ? `Tratamento do horário ${formData.targetTime} aplicado diretamente por ${profile.fullName} (gestão/RH)`
           : null,
       };
 
       if (isSupabaseConfigured) {
+        // O horario original em time_logs NAO e alterado: o espelho sobrepoe o horario tratado.
         const { error } = await supabase.from('time_adjustments').insert([payload]);
         if (error) throw new Error(error.message);
-
-        // Se o Gestor/RH aprovou direto, insere/atualiza o horário tratado em 'time_logs'
-        if (isApprovedByManager) {
-          const logTimestamp = `${formData.date}T${formData.targetTime}:00`;
-
-          const { error: logError } = await supabase.rpc('apply_time_adjustment', {
-            p_user_id: targetUserId,
-            p_timestamp: logTimestamp,
-            p_type: logType,
-            p_device_info: `Tratamento Portaria 671 (${slotName}) efetuado por ${profile.fullName}`,
-          });
-          if (logError) throw new Error(logError.message);
-        }
       } else {
         // Guardar localmente no MVP
         const localKey = `time_adjustments_${targetUserId}`;
         const savedAdj = JSON.parse(localStorage.getItem(localKey) || '[]');
         savedAdj.push({ id: `adj-${Date.now()}`, ...payload });
         localStorage.setItem(localKey, JSON.stringify(savedAdj));
-
-        if (isApprovedByManager) {
-          const localLogsKey = `time_logs_${targetUserId}_all`;
-          const savedLogs = JSON.parse(localStorage.getItem(localLogsKey) || '[]');
-
-          savedLogs.push({
-            id: `log-${Date.now()}`,
-            user_id: targetUserId,
-            timestamp: `${formData.date}T${formData.targetTime}:00`,
-            type: logType,
-          });
-
-          localStorage.setItem(localLogsKey, JSON.stringify(savedLogs));
-        }
       }
 
       // Step C: Recarregar dados do mês
@@ -159,7 +120,7 @@ export function useAdjustmentModal({
 
       return {
         ok: true,
-        message: isApprovedByManager
+        message: isManagerOrAdmin
           ? `Horário (${formData.targetTime}) do dia ${formData.date} tratado e registrado com sucesso!`
           : `Solicitação de tratamento para o horário ${formData.targetTime} enviada com sucesso!`,
       };

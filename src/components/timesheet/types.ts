@@ -25,7 +25,6 @@ export interface SingleTimeAdjustmentFormData {
   adjustmentType: AdjustmentType;
   justificativa: string;
   file: File | null;
-  approveImmediately: boolean; // Para Gestores/RH Admin
 }
 
 export interface EmployeeProfileSummary {

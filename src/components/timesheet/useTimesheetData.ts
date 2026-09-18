@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { UserProfile } from '../../context/AuthContext';
 import { DayTimesheet, EmployeeProfileSummary } from './types';
-import { extractHHMM, formatMinutesToHHMM, parseHHMMToMinutes } from './utils';
+import { applyApprovedSlotAdjustments, extractHHMM, formatMinutesToHHMM, parseHHMMToMinutes } from './utils';
 
 interface RealtimeAdjustmentNotification {
   status: 'APPROVED' | 'REJECTED';
@@ -250,10 +250,10 @@ export function useTimesheetData(profile: UserProfile | null, isManagerOrAdmin: 
       logsByDate[dateKey].push(log);
     });
 
-    // Mapeia tratamentos/ajustes por data
-    const adjByDate: Record<string, any> = {};
+    // Mapeia tratamentos/ajustes por data (pode haver um por marcacao)
+    const adjByDate: Record<string, any[]> = {};
     adjustments.forEach((adj) => {
-      adjByDate[adj.target_date] = adj;
+      (adjByDate[adj.target_date] ??= []).push(adj);
     });
 
     for (let d = 1; d <= daysInMonth; d++) {
@@ -263,15 +263,16 @@ export function useTimesheetData(profile: UserProfile | null, isManagerOrAdmin: 
       const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
       const dayLogs = logsByDate[dateStr] || [];
-      const dayAdj = adjByDate[dateStr];
+      const dayAdjs = adjByDate[dateStr] || [];
+      const dayAdj = dayAdjs[dayAdjs.length - 1];
+      const hasPending = dayAdjs.some((a) => a.status === 'PENDING');
+      const hasApproved = dayAdjs.some((a) => a.status === 'APPROVED');
 
       // Formatação das batidas registradas (extração direta HH:mm sem deslocamento fuso)
       const times = dayLogs.map((l) => extractHHMM(l.timestamp));
 
-      const entrada1 = times[0];
-      const saida1 = times[1];
-      const entrada2 = times[2];
-      const saida2 = times[3];
+      // Tratamentos aprovados sobrepoem o horario da marcacao; a batida original nao e alterada
+      const [entrada1, saida1, entrada2, saida2] = applyApprovedSlotAdjustments(times, dayAdjs);
 
       // Cálculo determinístico de minutos trabalhados
       let totalWorkedMinutes = 0;
@@ -297,14 +298,12 @@ export function useTimesheetData(profile: UserProfile | null, isManagerOrAdmin: 
       if (isWeekend) {
         status = 'WEEKEND';
         statusLabel = 'Final de Semana';
-      } else if (dayAdj) {
-        if (dayAdj.status === 'PENDING') {
-          status = 'PENDING_ADJUSTMENT';
-          statusLabel = 'Tratamento Pendente';
-        } else if (dayAdj.status === 'APPROVED') {
-          status = 'APPROVED_ADJUSTMENT';
-          statusLabel = 'Tratado (Portaria 671)';
-        }
+      } else if (hasPending) {
+        status = 'PENDING_ADJUSTMENT';
+        statusLabel = 'Tratamento Pendente';
+      } else if (hasApproved) {
+        status = 'APPROVED_ADJUSTMENT';
+        statusLabel = 'Tratado (Portaria 671)';
       } else if (dayLogs.length % 2 !== 0) {
         status = 'ODD_LOGS';
         statusLabel = 'Batida Ímpar';

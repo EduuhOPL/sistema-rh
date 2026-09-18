@@ -29,3 +29,32 @@ export const parseHHMMToMinutes = (timeStr?: string): number | null => {
   if (isNaN(h) || isNaN(m)) return null;
   return h * 60 + m;
 };
+
+export interface SlotAdjustmentLike {
+  slot?: string | null;
+  target_time?: string | null;
+  status: string;
+  created_at?: string | null;
+}
+
+const SLOT_INDEX: Record<string, number> = { ENTRADA_1: 0, SAIDA_1: 1, ENTRADA_2: 2, SAIDA_2: 3 };
+
+/**
+ * Sobrepoe os tratamentos APROVADOS as 4 marcacoes do dia (Portaria 671: a batida
+ * original fica intacta; o tratamento e um registro separado). Vale o mais recente
+ * por marcacao. 'OUTRA' e tratamentos sem marcacao nao alteram horas.
+ */
+export const applyApprovedSlotAdjustments = (
+  times: (string | undefined)[],
+  adjustments: SlotAdjustmentLike[],
+): (string | undefined)[] => {
+  const result: (string | undefined)[] = [times[0], times[1], times[2], times[3]];
+  const approved = adjustments
+    .filter((a) => a.status === 'APPROVED' && a.slot != null && a.slot in SLOT_INDEX && a.target_time)
+    .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')));
+  for (const a of approved) {
+    result[SLOT_INDEX[a.slot as string]] = String(a.target_time).substring(0, 5);
+  }
+  return result;
+};
+

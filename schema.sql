@@ -1994,3 +1994,38 @@ SELECT
     CASE WHEN p.id = auth.uid() OR public.is_manager_or_admin() THEN p.dependents_count END AS dependents_count
 FROM public.profiles p
 WHERE p.company_id = public.current_user_company_id() OR p.id = auth.uid();
+
+-- Tratamento de ponto por marcacao, sem batida retroativa (ver 20260919000004_time_adjustment_slots.sql)
+ALTER TABLE public.time_adjustments
+    ADD COLUMN IF NOT EXISTS slot VARCHAR(12)
+    CHECK (slot IN ('ENTRADA_1', 'SAIDA_1', 'ENTRADA_2', 'SAIDA_2', 'OUTRA'));
+
+-- Ajustes antigos guardavam a marcacao apenas no inicio da justificativa: "[Entrada 1 (...)]: ..."
+UPDATE public.time_adjustments SET slot = CASE
+    WHEN justificativa LIKE '[Entrada 1%' THEN 'ENTRADA_1'
+    WHEN justificativa LIKE '[Saída 1%'   THEN 'SAIDA_1'
+    WHEN justificativa LIKE '[Entrada 2%' THEN 'ENTRADA_2'
+    WHEN justificativa LIKE '[Saída 2%'   THEN 'SAIDA_2'
+    WHEN justificativa LIKE '[Outra%'     THEN 'OUTRA'
+END
+WHERE slot IS NULL;
+
+-- Nao ha mais batida retroativa
+DROP FUNCTION IF EXISTS public.apply_time_adjustment(UUID, TIMESTAMPTZ, time_log_type_enum, TEXT);
+
+-- Policies: colaborador solicita; gestao/RH/dono ajustam e aprovam sem aceite
+DROP POLICY IF EXISTS "time_adjustments_insert_policy" ON public.time_adjustments;
+DROP POLICY IF EXISTS "time_adjustments_review_policy" ON public.time_adjustments;
+
+CREATE POLICY "time_adjustments_insert_policy" ON public.time_adjustments FOR INSERT
+    WITH CHECK (
+        company_id = public.current_user_company_id()
+        AND (
+            (user_id = auth.uid() AND status = 'PENDING')
+            OR public.is_manager_or_admin()
+        )
+    );
+
+CREATE POLICY "time_adjustments_review_policy" ON public.time_adjustments FOR UPDATE
+    USING (company_id = public.current_user_company_id() AND public.is_manager_or_admin())
+    WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());

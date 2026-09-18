@@ -94,20 +94,11 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
             />
           </div>
 
-          {/* Opção exclusiva para Gestor / RH Admin */}
           {isManagerOrAdmin && (
-            <div className="p-3 bg-app-raised border border-line rounded flex items-center gap-3">
-              <input
-                type="checkbox"
-                id="approveImmediately"
-                checked={formData.approveImmediately}
-                onChange={(e) => setFormData({ ...formData, approveImmediately: e.target.checked })}
-                className="w-4 h-4 text-accent rounded focus:ring-accent cursor-pointer"
-              />
-              <label htmlFor="approveImmediately" className="text-xs font-bold text-ink cursor-pointer">
-                Aprovar e atualizar este horário no espelho imediatamente
-              </label>
-            </div>
+            <p className="p-3 bg-app-raised border border-line rounded text-xs text-ink-muted">
+              Como gestão/RH, este tratamento é aplicado ao espelho imediatamente, sem necessidade de aceite. Fica
+              registrado na auditoria, e a batida original é preservada.
+            </p>
           )}
 
           <div>
@@ -133,11 +124,7 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
               disabled={isSubmitting}
               className="px-4 py-2 rounded text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-sm"
             >
-              {isSubmitting
-                ? 'Processando...'
-                : isManagerOrAdmin && formData.approveImmediately
-                ? 'Salvar e Gravar'
-                : 'Enviar Solicitação'}
+              {isSubmitting ? 'Processando...' : isManagerOrAdmin ? 'Salvar e Gravar' : 'Enviar Solicitação'}
             </button>
           </div>
         </form>
