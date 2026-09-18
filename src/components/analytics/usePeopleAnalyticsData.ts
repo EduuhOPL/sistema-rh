@@ -63,7 +63,7 @@ async function fetchPeopleAnalytics(period: string): Promise<PeopleAnalyticsData
   if (!isSupabaseConfigured) return EMPTY_DATA;
 
   const { data: profiles, error: profilesError } = await supabase
-    .from('profiles')
+    .from('profiles_detail')
     .select('id, departamento, base_salary, data_admissao')
     .eq('is_active', true)
     .eq('is_platform_owner', false);

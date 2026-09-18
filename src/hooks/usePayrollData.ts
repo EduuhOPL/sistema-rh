@@ -18,7 +18,7 @@ export function usePayrollData() {
     }
 
     const { data, error: queryError } = await supabase
-      .from('profiles')
+      .from('profiles_detail')
       .select('*')
       .eq('is_active', true)
       .eq('is_platform_owner', false)

@@ -62,7 +62,7 @@ export function useTimesheetData(profile: UserProfile | null, isManagerOrAdmin: 
     if (isSupabaseConfigured) {
       try {
         let query = supabase
-          .from('profiles')
+          .from('profiles_detail')
           .select('id, full_name, cpf, cargo, departamento, gestor_id')
           .eq('is_platform_owner', false);
 

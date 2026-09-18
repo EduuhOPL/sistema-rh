@@ -12,7 +12,7 @@ async function fetchBusinessRuleAlerts(): Promise<BusinessRuleAlert[]> {
   if (!isSupabaseConfigured) return [];
 
   const { data: profiles, error } = await supabase
-    .from('profiles')
+    .from('profiles_detail')
     .select('id, full_name, cargo, departamento, base_salary, data_admissao')
     .eq('is_active', true)
     .eq('is_platform_owner', false);

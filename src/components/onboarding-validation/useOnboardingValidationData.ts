@@ -19,7 +19,7 @@ async function fetchPendingCandidates(): Promise<PendingCandidate[]> {
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
-    .from('profiles')
+    .from('profiles_detail')
     .select('id, full_name, cpf, birth_date, rg_number, mother_name, cargo, departamento, created_at')
     .eq('is_active', false)
     .order('created_at', { ascending: false });

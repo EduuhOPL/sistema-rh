@@ -23,7 +23,7 @@ async function fetchDepartmentBenchmarks(): Promise<DepartmentBenchmark[]> {
   if (!isSupabaseConfigured) return [];
 
   const { data: profiles, error: profilesError } = await supabase
-    .from('profiles')
+    .from('profiles_detail')
     .select('id, departamento, base_salary, data_admissao')
     .eq('is_active', true)
     .eq('is_platform_owner', false);
@@ -104,7 +104,7 @@ async function fetchDataWarehouseDataset(): Promise<DataWarehouseDataset> {
   if (!isSupabaseConfigured) return empty;
 
   const { data: profiles, error: profilesError } = await supabase
-    .from('profiles')
+    .from('profiles_detail')
     .select('id, departamento, base_salary, data_admissao')
     .eq('is_active', true)
     .eq('is_platform_owner', false);

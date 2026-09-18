@@ -103,6 +103,33 @@ FALHOU: colaborador promoveu a si mesmo a RH_ADMIN'; END IF;
         PERFORM public.apply_time_adjustment(a_col2, NOW(), 'ENTRADA', 'x');
         falhas := falhas || E'\nFALHOU: colaborador tratou batida de outro';
     EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM cpf FROM public.profiles WHERE id = a_col2;
+        falhas := falhas || E'
+FALHOU: colaborador leu CPF direto da tabela profiles';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM base_salary FROM public.profiles WHERE id = a_col2;
+        falhas := falhas || E'
+FALHOU: colaborador leu salario direto da tabela profiles';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM pin_hash FROM public.user_pins;
+        falhas := falhas || E'
+FALHOU: colaborador leu user_pins';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND (cpf IS NOT NULL OR base_salary IS NOT NULL);
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: view profiles_detail mostra CPF/salario de colega para colaborador'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col AND cpf IS NOT NULL AND base_salary IS NOT NULL;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: colaborador nao ve o proprio CPF/salario'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND full_name IS NOT NULL;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: colaborador nao ve nome de colega (organograma quebraria)'; END IF;
     RESET ROLE;
 
     -- ---------------------------------------------------------------- A: gestor
@@ -111,6 +138,9 @@ FALHOU: colaborador promoveu a si mesmo a RH_ADMIN'; END IF;
 
     total := total + 1; SELECT count(*) INTO n FROM public.payslips;
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: gestor le holerites (so RH_ADMIN ou o dono)'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND cpf IS NOT NULL AND base_salary IS NOT NULL;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: gestor nao ve CPF/salario pela view'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.employee_feedbacks WHERE employee_id = a_col2;
     IF n <> 1 THEN falhas := falhas || E'\nFALHOU: gestor nao enxerga feedbacks de gestao'; END IF;
     total := total + 1;

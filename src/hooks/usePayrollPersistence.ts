@@ -45,9 +45,17 @@ export async function fetchPersistedPayslips(companyId: string, year: number, mo
 
   const { data: payslipRows, error } = await supabase
     .from('payslips')
-    .select('*, profiles(full_name, cpf, cargo, departamento)')
+    .select('*')
     .eq('payroll_run_id', run.id);
   if (error) throw error;
+
+  // Nome/CPF vem da view profiles_detail (CPF so aparece para o proprio usuario ou gestor/RH).
+  const userIds = [...new Set((payslipRows ?? []).map((p: any) => p.user_id))];
+  const { data: profileRows, error: profilesError } = userIds.length
+    ? await supabase.from('profiles_detail').select('id, full_name, cpf, cargo, departamento').in('id', userIds)
+    : { data: [], error: null };
+  if (profilesError) throw profilesError;
+  const profileById = new Map((profileRows ?? []).map((r: any) => [r.id, r]));
 
   const payslipIds = (payslipRows ?? []).map((p: any) => p.id);
   const { data: itemRows, error: itemsError } = payslipIds.length
@@ -59,10 +67,10 @@ export async function fetchPersistedPayslips(companyId: string, year: number, mo
     id: p.id,
     company_id: p.company_id,
     user_id: p.user_id,
-    employee_name: p.profiles?.full_name ?? 'Colaborador',
-    employee_cpf: p.profiles?.cpf ?? '',
-    employee_cargo: p.profiles?.cargo ?? '',
-    employee_departamento: p.profiles?.departamento ?? '',
+    employee_name: profileById.get(p.user_id)?.full_name ?? 'Colaborador',
+    employee_cpf: profileById.get(p.user_id)?.cpf ?? '',
+    employee_cargo: profileById.get(p.user_id)?.cargo ?? '',
+    employee_departamento: profileById.get(p.user_id)?.departamento ?? '',
     reference_year: p.reference_year,
     reference_month: p.reference_month,
     base_salary: Number(p.base_salary),
