@@ -3,6 +3,7 @@ import { Search, LogOut, Menu, ChevronRight, Building2 } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { NotificationBell } from '../layout/NotificationBell';
 import { UserProfile } from '../../context/AuthContext';
+import { CompanySwitcher } from './CompanySwitcher';
 
 interface TopBarProps {
   domainTitle: string;
@@ -53,6 +54,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         <span className="hidden sm:inline font-sans">Buscar…</span>
         <kbd className="hidden sm:inline font-mono text-[10px] bg-app-surface px-1 py-0.5 rounded border border-line text-ink-faint">⌘K</kbd>
       </button>
+
+      <CompanySwitcher />
 
       {profile?.isPlatformOwner && onProvisionCompany && (
         <button

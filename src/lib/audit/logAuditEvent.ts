@@ -19,11 +19,7 @@ export async function logAuditEvent(input: AuditEventInput): Promise<void> {
   if (!isSupabaseConfigured) return;
 
   try {
-    const { data: caller } = await supabase.from('profiles').select('company_id').eq('id', input.actorId).single();
-    if (!caller) return;
-
     await supabase.from('audit_logs').insert({
-      company_id: caller.company_id,
       actor_id: input.actorId,
       actor_email: input.actorEmail,
       action_type: input.actionType,

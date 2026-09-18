@@ -8,11 +8,12 @@ function periodKey(year: number, month: number): string {
   return `${String(month).padStart(2, '0')}/${year}`;
 }
 
-export async function fetchOwnCompanyId(userId: string): Promise<string | null> {
+export async function fetchOwnCompanyId(_userId: string): Promise<string | null> {
   if (!isSupabaseConfigured) return null;
-  const { data, error } = await supabase.from('profiles').select('company_id').eq('id', userId).single();
+  // Empresa ativa (para o dono da plataforma pode diferir da empresa de origem do perfil).
+  const { data, error } = await supabase.rpc('current_user_company_id');
   if (error || !data) return null;
-  return data.company_id;
+  return data as string;
 }
 
 export interface CompanyInfo {

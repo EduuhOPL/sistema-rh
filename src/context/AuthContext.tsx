@@ -20,6 +20,14 @@ export interface UserProfile {
   avatarUrl?: string;
   isPlatformOwner?: boolean;
   companyId?: string;
+  /** Empresa de origem do usuario (para o dono da plataforma, companyId e a empresa ativa). */
+  homeCompanyId?: string;
+}
+
+export interface OwnerCompany {
+  id: string;
+  nomeFantasia: string;
+  isHome: boolean;
 }
 
 export interface AuthContextType {
@@ -28,6 +36,8 @@ export interface AuthContextType {
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  ownerCompanies: OwnerCompany[];
+  switchCompany: (companyId: string | null) => Promise<{ error: string | null }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -36,6 +46,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<any | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [ownerCompanies, setOwnerCompanies] = useState<OwnerCompany[]>([]);
 
   // Carrega a sessão inicial real do Supabase Auth (sem fallback local/demo)
   useEffect(() => {
@@ -97,6 +108,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      let activeCompanyId: string = data.company_id;
+      if (data.is_platform_owner) {
+        // Dono da plataforma: a empresa ativa pode ser diferente da de origem.
+        const [active, list] = await Promise.all([
+          supabase.rpc('current_user_company_id'),
+          supabase.rpc('owner_list_companies'),
+        ]);
+        if (active.data) activeCompanyId = active.data as string;
+        setOwnerCompanies(
+          ((list.data as any[]) ?? []).map((c) => ({ id: c.id, nomeFantasia: c.nome_fantasia, isHome: c.is_home })),
+        );
+      } else {
+        setOwnerCompanies([]);
+      }
+
       setProfile({
         id: data.id,
         email: data.email,
@@ -106,7 +132,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         departamento: data.departamento,
         gestorId: data.gestor_id,
         isPlatformOwner: Boolean(data.is_platform_owner),
-        companyId: data.company_id,
+        companyId: activeCompanyId,
+        homeCompanyId: data.company_id,
       });
     } catch (err) {
       console.error('Erro ao buscar profile no banco:', err);
@@ -153,6 +180,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  // Dono da plataforma: troca a empresa ativa. Toda RLS passa a enxergar a
+  // empresa escolhida; o cache e descartado para nao misturar dados de tenants.
+  const switchCompany = async (companyId: string | null): Promise<{ error: string | null }> => {
+    const { error } = await supabase.rpc('owner_set_active_company', { p_company_id: companyId });
+    if (error) return { error: error.message };
+    queryClient.clear();
+    if (user) await fetchProfile(user.id, user.email);
+    return { error: null };
+  };
+
   // Logout
   const signOut = async () => {
     setLoading(true);
@@ -173,6 +210,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         signIn,
         signOut,
+        ownerCompanies,
+        switchCompany,
       }}
     >
       {children}

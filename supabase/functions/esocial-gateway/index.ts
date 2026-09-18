@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: callerProfile, error: callerErr } = await supabase
       .from('profiles')
-      .select('id, role, company_id')
+      .select('id, role, company_id, is_platform_owner')
       .eq('id', authData.user.id)
       .single();
 
@@ -83,7 +83,16 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const callerCompanyId: string = callerProfile.company_id;
+    // Dono da plataforma atuando em empresa cliente: usa a empresa ativa dele.
+    let callerCompanyId: string = callerProfile.company_id;
+    if (callerProfile.is_platform_owner) {
+      const { data: ctx } = await supabase
+        .from('platform_owner_context')
+        .select('company_id')
+        .eq('user_id', callerProfile.id)
+        .maybeSingle();
+      if (ctx?.company_id) callerCompanyId = ctx.company_id;
+    }
 
     let body: ESocialGatewayRequest = { action: 'list-events' };
     try {

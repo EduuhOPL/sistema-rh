@@ -57,8 +57,8 @@ export function useCandidatePortalData() {
   const { data: companyName } = useQuery<string>({
     queryKey: ['company-name-portal', profile?.id],
     queryFn: async () => {
-      const { data } = await supabase.from('profiles').select('company_id').eq('id', profile!.id).single();
-      return fetchCompanyName(data?.company_id);
+      const { data } = await supabase.rpc('current_user_company_id');
+      return fetchCompanyName((data as string | null) ?? undefined);
     },
     enabled: Boolean(profile?.id),
   });
