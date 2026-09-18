@@ -1,13 +1,106 @@
 import React, { useState } from 'react';
 import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
-import { TrendingUp, Users, GitBranch, Sparkles } from 'lucide-react';
+import { Button } from './ui/Button';
+import { Modal } from './ui/Modal';
+import { TrendingUp, Users, GitBranch, Sparkles, Plus, AlertCircle, X } from 'lucide-react';
 import { ReadinessLevel } from '../types/rh';
+import { useUIStore } from '../store/useUIStore';
 import { useCareerSuccessionData } from './career/useCareerSuccessionData';
 
+const INPUT_CLASS =
+  'w-full bg-app-surface border border-line rounded-xl p-2.5 text-xs text-ink focus:outline-none focus:border-accent';
+const LABEL_CLASS = 'block text-xs font-bold text-ink mb-1';
+
+const EMPTY_LEVEL_FORM = {
+  trackName: '',
+  levelOrder: '1',
+  roleTitle: '',
+  salaryMin: '',
+  salaryMax: '',
+  description: '',
+  competencies: [{ name: '', requiredLevel: '3' }],
+};
+
+const EMPTY_PLAN_FORM = {
+  keyRoleTitle: '',
+  currentIncumbentId: '',
+  successorId: '',
+  readiness: '1_A_2_ANOS' as ReadinessLevel,
+  gapAnalysis: '',
+  developmentActions: '',
+};
+
 export const CareerSuccessionScreen: React.FC = () => {
-  const { careerLevels, successionPlans, loading } = useCareerSuccessionData();
+  const { careerLevels, successionPlans, employees, loading, error, createCareerLevel, createSuccessionPlan } =
+    useCareerSuccessionData();
+  const addNotification = useUIStore((s) => s.addNotification);
   const [activeTab, setActiveTab] = useState<'TRILHAS' | 'SUCESSAO'>('TRILHAS');
+
+  const [levelModalOpen, setLevelModalOpen] = useState(false);
+  const [levelForm, setLevelForm] = useState(EMPTY_LEVEL_FORM);
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
+  const [saving, setSaving] = useState(false);
+
+  const handleCreateLevel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const salaryMin = Number(levelForm.salaryMin);
+    const salaryMax = Number(levelForm.salaryMax);
+    if (salaryMax < salaryMin) {
+      addNotification({ type: 'error', message: 'O salário máximo não pode ser menor que o mínimo.' });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await createCareerLevel({
+        trackName: levelForm.trackName.trim(),
+        levelOrder: Number(levelForm.levelOrder),
+        roleTitle: levelForm.roleTitle.trim(),
+        salaryMin,
+        salaryMax,
+        description: levelForm.description.trim(),
+        competencies: levelForm.competencies
+          .filter((c) => c.name.trim() !== '')
+          .map((c) => ({ name: c.name.trim(), requiredLevel: Number(c.requiredLevel) })),
+      });
+      addNotification({ type: 'success', message: `Nível "${levelForm.roleTitle}" cadastrado na trilha.` });
+      setLevelForm(EMPTY_LEVEL_FORM);
+      setLevelModalOpen(false);
+    } catch (err: any) {
+      addNotification({ type: 'error', message: err?.message || 'Não foi possível cadastrar o nível.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (planForm.currentIncumbentId && planForm.currentIncumbentId === planForm.successorId) {
+      addNotification({ type: 'error', message: 'O sucessor não pode ser a mesma pessoa que o titular atual.' });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await createSuccessionPlan({
+        keyRoleTitle: planForm.keyRoleTitle.trim(),
+        currentIncumbentId: planForm.currentIncumbentId || null,
+        successorId: planForm.successorId,
+        readiness: planForm.readiness,
+        gapAnalysis: planForm.gapAnalysis.trim(),
+        developmentActions: planForm.developmentActions.trim(),
+      });
+      addNotification({ type: 'success', message: `Plano de sucessão de "${planForm.keyRoleTitle}" cadastrado.` });
+      setPlanForm(EMPTY_PLAN_FORM);
+      setPlanModalOpen(false);
+    } catch (err: any) {
+      addNotification({ type: 'error', message: err?.message || 'Não foi possível cadastrar o plano de sucessão.' });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const READINESS_BADGES: Record<ReadinessLevel, { label: string; variant: 'success' | 'warning' | 'info' | 'danger' }> = {
     PRONTO_AGORA: { label: 'Pronto Agora (0-6 meses)', variant: 'success' },
@@ -31,7 +124,23 @@ export const CareerSuccessionScreen: React.FC = () => {
             Mapeamento de competências, trilhas de crescimento profissional e gestão da continuidade de lideranças.
           </p>
         </div>
+        {activeTab === 'TRILHAS' ? (
+          <Button variant="primary" size="md" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setLevelModalOpen(true)}>
+            Novo Nível de Carreira
+          </Button>
+        ) : (
+          <Button variant="primary" size="md" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setPlanModalOpen(true)}>
+            Novo Plano de Sucessão
+          </Button>
+        )}
       </div>
+
+      {error && (
+        <div className="bg-crit-soft border border-crit/20 text-crit-text p-3 rounded-lg text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-crit shrink-0" />
+          <span>Erro ao carregar dados de carreira: {error}</span>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-slate-200 gap-6">
@@ -66,6 +175,7 @@ export const CareerSuccessionScreen: React.FC = () => {
         careerLevels.length === 0 ? (
           <div className="p-8 bg-white border border-dashed border-slate-200 rounded-xl text-center">
             <p className="text-sm font-bold text-slate-800">Nenhuma trilha de carreira cadastrada ainda.</p>
+            <p className="text-xs text-slate-500 mt-1">Use "Novo Nível de Carreira" para criar o primeiro nível de uma trilha.</p>
           </div>
         ) : (
         <div className="space-y-4">
@@ -121,6 +231,7 @@ export const CareerSuccessionScreen: React.FC = () => {
         successionPlans.length === 0 ? (
           <div className="p-8 bg-white border border-dashed border-slate-200 rounded-xl text-center">
             <p className="text-sm font-bold text-slate-800">Nenhum plano de sucessão cadastrado ainda.</p>
+            <p className="text-xs text-slate-500 mt-1">Use "Novo Plano de Sucessão" para mapear o sucessor de um cargo crítico.</p>
           </div>
         ) :
         <div className="space-y-4">
@@ -168,6 +279,161 @@ export const CareerSuccessionScreen: React.FC = () => {
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={levelModalOpen}
+        onClose={() => setLevelModalOpen(false)}
+        title="Novo Nível de Carreira"
+        description="Cadastre um nível dentro de uma trilha (níveis com o mesmo nome de trilha ficam agrupados)."
+        size="lg"
+      >
+        <form onSubmit={handleCreateLevel} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className={LABEL_CLASS}>Nome da Trilha *</label>
+              <input required className={INPUT_CLASS} value={levelForm.trackName} onChange={(e) => setLevelForm({ ...levelForm, trackName: e.target.value })} placeholder="Ex: Engenharia de Software" />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Ordem do Nível *</label>
+              <input required type="number" min="1" className={INPUT_CLASS} value={levelForm.levelOrder} onChange={(e) => setLevelForm({ ...levelForm, levelOrder: e.target.value })} />
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Cargo do Nível *</label>
+            <input required className={INPUT_CLASS} value={levelForm.roleTitle} onChange={(e) => setLevelForm({ ...levelForm, roleTitle: e.target.value })} placeholder="Ex: Analista Pleno" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={LABEL_CLASS}>Salário Mínimo (R$) *</label>
+              <input required type="number" min="0" step="0.01" className={INPUT_CLASS} value={levelForm.salaryMin} onChange={(e) => setLevelForm({ ...levelForm, salaryMin: e.target.value })} />
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Salário Máximo (R$) *</label>
+              <input required type="number" min="0" step="0.01" className={INPUT_CLASS} value={levelForm.salaryMax} onChange={(e) => setLevelForm({ ...levelForm, salaryMax: e.target.value })} />
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Descrição</label>
+            <textarea rows={2} className={INPUT_CLASS} value={levelForm.description} onChange={(e) => setLevelForm({ ...levelForm, description: e.target.value })} />
+          </div>
+
+          <div className="space-y-2">
+            <label className={LABEL_CLASS}>Competências Chave</label>
+            {levelForm.competencies.map((comp, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  className={INPUT_CLASS}
+                  placeholder="Ex: Comunicação"
+                  value={comp.name}
+                  onChange={(e) => {
+                    const next = [...levelForm.competencies];
+                    next[idx] = { ...comp, name: e.target.value };
+                    setLevelForm({ ...levelForm, competencies: next });
+                  }}
+                />
+                <select
+                  className={`${INPUT_CLASS} w-28 shrink-0`}
+                  value={comp.requiredLevel}
+                  onChange={(e) => {
+                    const next = [...levelForm.competencies];
+                    next[idx] = { ...comp, requiredLevel: e.target.value };
+                    setLevelForm({ ...levelForm, competencies: next });
+                  }}
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>Nível {n}/5</option>
+                  ))}
+                </select>
+                {levelForm.competencies.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Remover competência"
+                    className="p-2 text-ink-muted hover:text-crit"
+                    onClick={() => setLevelForm({ ...levelForm, competencies: levelForm.competencies.filter((_, i) => i !== idx) })}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              className="text-[11px] font-semibold text-accent hover:underline"
+              onClick={() => setLevelForm({ ...levelForm, competencies: [...levelForm.competencies, { name: '', requiredLevel: '3' }] })}
+            >
+              + Adicionar competência
+            </button>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <Button type="button" variant="outline" size="sm" onClick={() => setLevelModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>{saving ? 'Salvando...' : 'Cadastrar Nível'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={planModalOpen}
+        onClose={() => setPlanModalOpen(false)}
+        title="Novo Plano de Sucessão"
+        description="Mapeie o sucessor de um cargo crítico, o prazo de prontidão e o plano de desenvolvimento."
+        size="lg"
+      >
+        <form onSubmit={handleCreatePlan} className="space-y-4 text-xs">
+          <div>
+            <label className={LABEL_CLASS}>Cargo Crítico *</label>
+            <input required className={INPUT_CLASS} value={planForm.keyRoleTitle} onChange={(e) => setPlanForm({ ...planForm, keyRoleTitle: e.target.value })} placeholder="Ex: Gerente de Tecnologia" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={LABEL_CLASS}>Titular Atual</label>
+              <select className={INPUT_CLASS} value={planForm.currentIncumbentId} onChange={(e) => setPlanForm({ ...planForm, currentIncumbentId: e.target.value })}>
+                <option value="">Não definido</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.fullName} — {emp.cargo}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Sucessor Identificado *</label>
+              <select required className={INPUT_CLASS} value={planForm.successorId} onChange={(e) => setPlanForm({ ...planForm, successorId: e.target.value })}>
+                <option value="">Selecione...</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.fullName} — {emp.cargo}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Prontidão do Sucessor *</label>
+            <select className={INPUT_CLASS} value={planForm.readiness} onChange={(e) => setPlanForm({ ...planForm, readiness: e.target.value as ReadinessLevel })}>
+              {(Object.keys(READINESS_BADGES) as ReadinessLevel[]).map((key) => (
+                <option key={key} value={key}>{READINESS_BADGES[key].label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Análise de Gaps</label>
+            <textarea rows={2} className={INPUT_CLASS} value={planForm.gapAnalysis} onChange={(e) => setPlanForm({ ...planForm, gapAnalysis: e.target.value })} />
+          </div>
+
+          <div>
+            <label className={LABEL_CLASS}>Ações de Desenvolvimento (PDI)</label>
+            <textarea rows={2} className={INPUT_CLASS} value={planForm.developmentActions} onChange={(e) => setPlanForm({ ...planForm, developmentActions: e.target.value })} />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <Button type="button" variant="outline" size="sm" onClick={() => setPlanModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>{saving ? 'Salvando...' : 'Cadastrar Plano'}</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

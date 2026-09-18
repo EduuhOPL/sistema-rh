@@ -732,6 +732,33 @@ CREATE POLICY "documents_owner_or_admin_policy" ON public.documents FOR ALL
 CREATE POLICY "climate_surveys_select_policy" ON public.climate_surveys FOR SELECT USING (company_id = public.current_user_company_id());
 CREATE POLICY "climate_surveys_insert_policy" ON public.climate_surveys FOR INSERT WITH CHECK (company_id = public.current_user_company_id());
 
+-- Carreira & Sucessão (ver 20260918000001_career_succession_policies.sql)
+CREATE POLICY "career_tracks_select_policy" ON public.career_tracks
+    FOR SELECT USING (company_id = public.current_user_company_id());
+CREATE POLICY "career_tracks_write_policy" ON public.career_tracks
+    FOR ALL
+    USING (company_id = public.current_user_company_id() AND public.is_manager_or_admin())
+    WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());
+CREATE POLICY "succession_plans_policy" ON public.succession_plans
+    FOR ALL
+    USING (company_id = public.current_user_company_id() AND public.is_manager_or_admin())
+    WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());
+CREATE POLICY "competencies_select_policy" ON public.competencies
+    FOR SELECT USING (company_id = public.current_user_company_id());
+CREATE POLICY "competencies_write_policy" ON public.competencies
+    FOR ALL
+    USING (company_id = public.current_user_company_id() AND public.is_manager_or_admin())
+    WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());
+CREATE POLICY "employee_competencies_select_policy" ON public.employee_competencies
+    FOR SELECT USING (
+        company_id = public.current_user_company_id()
+        AND (user_id = auth.uid() OR public.is_manager_or_admin())
+    );
+CREATE POLICY "employee_competencies_write_policy" ON public.employee_competencies
+    FOR ALL
+    USING (company_id = public.current_user_company_id() AND public.is_manager_or_admin())
+    WITH CHECK (company_id = public.current_user_company_id() AND public.is_manager_or_admin());
+
 CREATE POLICY "trainings_policy" ON public.trainings FOR ALL USING (company_id = public.current_user_company_id());
 CREATE POLICY "training_modules_policy" ON public.training_modules FOR ALL USING (
     training_id IN (SELECT id FROM public.trainings WHERE company_id = public.current_user_company_id())
