@@ -10,13 +10,17 @@ export const AuditTrailScreen: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('TODOS');
 
+  const supportCount = logs.filter((l) => l.isPlatformSupport).length;
+
   const filteredLogs = logs.filter((log) => {
     const matchesSearch =
       log.actorEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
       log.targetResource.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (log.details ?? '').toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesAction = actionFilter === 'TODOS' || log.actionType === actionFilter;
+    // Eventos do dono da plataforma ficam fora da lista padrão, mas continuam gravados e visíveis no filtro próprio.
+    const matchesAction =
+      actionFilter === 'TODOS' ? !log.isPlatformSupport : actionFilter === 'SUPORTE' ? log.isPlatformSupport : log.actionType === actionFilter && !log.isPlatformSupport;
 
     return matchesSearch && matchesAction;
   });
@@ -28,6 +32,12 @@ export const AuditTrailScreen: React.FC = () => {
         subtitle="Logs de acessos e operações críticas registrados em tempo real (login, consulta a fichas de colaboradores, assinatura de documentos, aprovações de férias/benefícios, fechamento de folha e alterações em dados de pessoas, avaliações, carreira e configurações)"
         badge={<Badge variant="success" size="sm">Registro Contínuo</Badge>}
       />
+
+      {supportCount > 0 && actionFilter !== 'SUPORTE' && (
+        <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          {supportCount} evento(s) de suporte da plataforma neste período. Selecione "Suporte da plataforma" no filtro para vê-los.
+        </div>
+      )}
 
       {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Não foi possível carregar a trilha: {error}</div>}
 
@@ -57,6 +67,7 @@ export const AuditTrailScreen: React.FC = () => {
                 <option value="EXPORT">Exportações (EXPORT)</option>
                 <option value="LOGIN">Acessos (LOGIN)</option>
                 <option value="VIEW">Consultas (VIEW)</option>
+                <option value="SUPORTE">Suporte da plataforma</option>
               </select>
             </div>
           </div>

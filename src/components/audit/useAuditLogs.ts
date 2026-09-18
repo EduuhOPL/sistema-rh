@@ -10,6 +10,7 @@ export interface AuditLogItem {
   targetResource: string;
   deviceInfo: string | null;
   details: string | null;
+  isPlatformSupport: boolean;
 }
 
 async function fetchAuditLogs(): Promise<AuditLogItem[]> {
@@ -17,7 +18,7 @@ async function fetchAuditLogs(): Promise<AuditLogItem[]> {
 
   const { data, error } = await supabase
     .from('audit_logs')
-    .select('id, actor_email, action_type, target_resource, device_info, details, created_at')
+    .select('id, actor_email, action_type, target_resource, device_info, details, is_platform_support, created_at')
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw error;
@@ -30,6 +31,7 @@ async function fetchAuditLogs(): Promise<AuditLogItem[]> {
     targetResource: row.target_resource,
     deviceInfo: row.device_info,
     details: row.details,
+    isPlatformSupport: Boolean(row.is_platform_support),
   }));
 }
 
