@@ -37,6 +37,7 @@ export const TAB_DOMAIN: Record<ActiveTab, DomainId> = {
   // Governança
   relatorios: 'governanca',
   auditoria: 'governanca',
+  privacidade: 'governanca',
   integracoes: 'governanca',
   configuracoes: 'governanca',
   acessibilidade: 'governanca',
@@ -118,6 +119,7 @@ export const DOMAINS: DomainConfig[] = [
     items: [
       { id: 'relatorios', label: 'Relatório Fiscal AEJ', requiredRole: 'RH_ADMIN' },
       { id: 'auditoria', label: 'Trilha de Auditoria & LGPD', requiredRole: 'RH_ADMIN' },
+      { id: 'privacidade', label: 'Privacidade & Meus Dados' },
       { id: 'integracoes', label: 'Integrações & Ecossistema', requiredRole: 'RH_ADMIN' },
       { id: 'configuracoes', label: 'Configurações da Empresa', requiredRole: 'RH_ADMIN' },
       { id: 'acessibilidade', label: 'Acessibilidade & Inclusão' },

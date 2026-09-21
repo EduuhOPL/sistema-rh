@@ -30,6 +30,7 @@ const PerformancePDIScreen = lazy(() => import('./components/PerformancePDIScree
 const ExecutiveHomeDashboard = lazy(() => import('./components/ExecutiveHomeDashboard').then((m) => ({ default: m.ExecutiveHomeDashboard })));
 const ClimateNpsScreen = lazy(() => import('./components/ClimateNpsScreen').then((m) => ({ default: m.ClimateNpsScreen })));
 const PeopleAnalyticsDashboard = lazy(() => import('./components/PeopleAnalyticsDashboard').then((m) => ({ default: m.PeopleAnalyticsDashboard })));
+const PrivacyScreen = lazy(() => import('./components/privacy/PrivacyScreen').then((m) => ({ default: m.PrivacyScreen })));
 const AuditTrailScreen = lazy(() => import('./components/audit/AuditTrailScreen').then((m) => ({ default: m.AuditTrailScreen })));
 const CompanySettingsScreen = lazy(() => import('./components/CompanySettingsScreen').then((m) => ({ default: m.CompanySettingsScreen })));
 const VacationManagementScreen = lazy(() => import('./components/VacationManagementScreen').then((m) => ({ default: m.VacationManagementScreen })));
@@ -166,6 +167,8 @@ const AppRoutes: React.FC = () => {
                   </ProtectedRoute>
                 }
               />
+
+              <Route path="privacidade" element={<PrivacyScreen />} />
 
               <Route
                 path="auditoria"

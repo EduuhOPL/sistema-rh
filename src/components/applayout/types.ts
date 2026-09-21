@@ -26,6 +26,7 @@ export type ActiveTab =
   | 'treinamentos'
   | 'relatorios'
   | 'auditoria'
+  | 'privacidade'
   | 'integracoes'
   | 'configuracoes'
   | 'acessibilidade';

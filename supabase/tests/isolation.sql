@@ -16,6 +16,7 @@ DECLARE
     a_rh UUID := gen_random_uuid();   -- RH_ADMIN A
     b_rh UUID := gen_random_uuid();   -- RH_ADMIN B
     b_col UUID := gen_random_uuid();  -- colaborador B
+    a_gone UUID := gen_random_uuid(); -- ex-colaborador A (inativo)
     v_run UUID; v_adj UUID;
     n INT; total INT := 0; falhas TEXT := '';
 BEGIN
@@ -29,6 +30,8 @@ BEGIN
         (a_rh,   coA, 'A RH',   'iso.a.rh@iso.test',   'RH_ADMIN',    'x', 'x', '900.000.000-04', 4000),
         (b_rh,   coB, 'B RH',   'iso.b.rh@iso.test',   'RH_ADMIN',    'x', 'x', '900.000.000-05', 5000),
         (b_col,  coB, 'B Col',  'iso.b.col@iso.test',  'COLABORADOR', 'x', 'x', '900.000.000-06', 6000);
+    INSERT INTO public.profiles (id, company_id, full_name, email, role, cargo, departamento, is_active)
+        VALUES (a_gone, coA, 'A Gone', 'iso.a.gone@iso.test', 'COLABORADOR', 'x', 'x', FALSE);
 
     INSERT INTO public.payroll_runs (company_id, reference_year, reference_month) VALUES (coA, 2026, 1) RETURNING id INTO v_run;
     INSERT INTO public.payslips (company_id, payroll_run_id, user_id, reference_year, reference_month, base_salary)
@@ -138,6 +141,43 @@ FALHOU: colaborador nao ve o proprio CPF/salario'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND full_name IS NOT NULL;
     IF n <> 1 THEN falhas := falhas || E'
 FALHOU: colaborador nao ve nome de colega (organograma quebraria)'; END IF;
+    total := total + 1;
+    BEGIN
+        PERFORM public.export_personal_data(a_col2);
+        falhas := falhas || E'
+FALHOU: colaborador exportou dados de outro colaborador';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.export_personal_data(a_col);
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
+FALHOU: colaborador nao consegue exportar os proprios dados (' || SQLERRM || ')'; END;
+    total := total + 1;
+    BEGIN
+        INSERT INTO public.data_subject_requests (company_id, subject_id, requested_by, request_type)
+            VALUES (coA, a_col, a_col, 'ACESSO');
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
+FALHOU: titular nao consegue abrir solicitacao propria (' || SQLERRM || ')'; END;
+    total := total + 1;
+    BEGIN
+        INSERT INTO public.data_subject_requests (company_id, subject_id, requested_by, request_type)
+            VALUES (coA, a_col2, a_col, 'ELIMINACAO');
+        falhas := falhas || E'
+FALHOU: colaborador abriu solicitacao em nome de outro titular';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        UPDATE public.data_subject_requests SET status = 'ATENDIDA' WHERE subject_id = a_col;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN falhas := falhas || E'
+FALHOU: titular alterou o status da propria solicitacao'; END IF;
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.erase_employee_optional_data(a_gone);
+        falhas := falhas || E'
+FALHOU: colaborador eliminou dados de ex-colaborador';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
     -- ---------------------------------------------------------------- A: gestor
@@ -196,6 +236,22 @@ FALHOU: RH_ADMIN nao ve CPF/salario pela view'; END IF;
             VALUES (coA, a_col2, 'ESQUECIMENTO_PONTO', CURRENT_DATE, '08:00', 'ENTRADA_1', 'rh', 'APPROVED');
     EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
 FALHOU: RH nao consegue ajustar o ponto de colaborador sem aceite (' || SQLERRM || ')'; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.export_personal_data(a_col2);
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
+FALHOU: RH_ADMIN nao consegue exportar dados de colaborador (' || SQLERRM || ')'; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.erase_employee_optional_data(a_col2);
+        falhas := falhas || E'
+FALHOU: RH eliminou dados de colaborador ATIVO';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.erase_employee_optional_data(a_gone);
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
+FALHOU: RH nao consegue eliminar dados opcionais de ex-colaborador (' || SQLERRM || ')'; END;
     RESET ROLE;
 
     -- ---------------------------------------------------------------- B: RH e colaborador
@@ -207,6 +263,18 @@ FALHOU: RH nao consegue ajustar o ponto de colaborador sem aceite (' || SQLERRM 
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de B le perfis da empresa A'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.employee_feedbacks;
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de B le feedbacks da empresa A'; END IF;
+    total := total + 1;
+    BEGIN
+        PERFORM public.export_personal_data(a_col2);
+        falhas := falhas || E'
+FALHOU: RH de B exportou dados da empresa A';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.erase_employee_optional_data(a_gone);
+        falhas := falhas || E'
+FALHOU: RH de B eliminou dados da empresa A';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
     -- ---------------------------------------------------------------- RH sem segundo fator (aal1)
@@ -223,6 +291,12 @@ FALHOU: RH_ADMIN sem MFA (aal1) le a auditoria'; END IF;
         falhas := falhas || E'
 FALHOU: RH_ADMIN sem MFA (aal1) ainda tem privilegios de gestao/RH';
     END IF;
+    total := total + 1;
+    BEGIN
+        PERFORM public.export_personal_data(a_col2);
+        falhas := falhas || E'
+FALHOU: RH_ADMIN sem MFA (aal1) exportou dados de colaborador';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
     total := total + 1;
     BEGIN
         PERFORM public.owner_list_companies();

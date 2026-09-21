@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { logSensitiveAccess } from '../lib/audit/logSensitiveAccess';
 import { m } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { Card, Button, Badge, HoldToConfirm, SkeletonStatTile, SkeletonDataTable, EmptyState, MotionContainer, MotionItem } from './ui';
@@ -33,6 +34,11 @@ function downloadTextFile(content: string, filename: string) {
 export const PayrollScreen: React.FC = () => {
   const { profile } = useAuth();
   const isRH = profile?.role === 'RH_ADMIN';
+
+  // Folha expoe salario e CPF: a abertura da tela fica registrada na auditoria
+  useEffect(() => {
+    void logSensitiveAccess('Folha de pagamento', 'Abertura da tela de folha (salarios, holerites e CPF).');
+  }, []);
 
   const [selectedMonth, setSelectedMonth] = useState<number>(8);
   const [selectedYear, setSelectedYear] = useState<number>(2026);
