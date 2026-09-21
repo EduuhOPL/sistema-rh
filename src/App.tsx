@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -45,6 +45,8 @@ const DiversityInclusionScreen = lazy(() => import('./components/DiversityInclus
 const CandidatePortalScreen = lazy(() => import('./components/CandidatePortalScreen').then((m) => ({ default: m.CandidatePortalScreen })));
 const IntegrationsHubScreen = lazy(() => import('./components/IntegrationsHubScreen').then((m) => ({ default: m.IntegrationsHubScreen })));
 const InternalBenchmarkingScreen = lazy(() => import('./components/InternalBenchmarkingScreen').then((m) => ({ default: m.InternalBenchmarkingScreen })));
+const LandingPage = lazy(() => import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
+const ContactsAdminScreen = lazy(() => import('./components/contacts/ContactsAdminScreen').then((m) => ({ default: m.ContactsAdminScreen })));
 const CompaniesAdminScreen = lazy(() => import('./components/companies/CompaniesAdminScreen').then((m) => ({ default: m.CompaniesAdminScreen })));
 
 const PageLoader: React.FC = () => (
@@ -221,6 +223,15 @@ const AppRoutes: React.FC = () => {
               <Route path="acessibilidade" element={<CompanySettingsScreen initialTab="ACESSIBILIDADE" />} />
 
               <Route
+                path="contatos"
+                element={
+                  <PlatformOwnerRoute>
+                    <ContactsAdminScreen />
+                  </PlatformOwnerRoute>
+                }
+              />
+
+              <Route
                 path="empresas"
                 element={
                   <PlatformOwnerRoute>
@@ -239,12 +250,24 @@ const AppRoutes: React.FC = () => {
 };
 
 const AuthGate: React.FC = () => {
-  const { profile, mfaState, recoveryMode, subscription } = useAuth();
+  const { profile, mfaState, recoveryMode, subscription, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Chegou pelo link de redefinicao de senha: define a nova senha antes de qualquer coisa.
   if (recoveryMode) {
     return <ResetPasswordScreen />;
+  }
+
+  // Visitante na raiz ve a landing page; o login fica em /entrar (e em qualquer outro caminho, como antes)
+  if (!profile && location.pathname === '/') {
+    // enquanto a sessao carrega, nao pisca a landing para quem ja esta logado
+    if (loading) return <div className="min-h-screen bg-nav-bg" />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-nav-bg" />}>
+        <LandingPage />
+      </Suspense>
+    );
   }
 
   if (!profile) {

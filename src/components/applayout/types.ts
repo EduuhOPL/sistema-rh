@@ -30,6 +30,7 @@ export type ActiveTab =
   | 'assinatura'
   | 'assinaturas'
   | 'empresas'
+  | 'contatos'
   | 'integracoes'
   | 'configuracoes'
   | 'acessibilidade';

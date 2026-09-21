@@ -36,6 +36,9 @@ BEGIN
     INSERT INTO public.profiles (id, company_id, full_name, email, role, cargo, departamento, is_active)
         VALUES (a_gone, coA, 'A Gone', 'iso.a.gone@iso.test', 'COLABORADOR', 'x', 'x', FALSE);
 
+    INSERT INTO public.contact_requests (name, email, company, employees_range, consent_at)
+        VALUES ('Lead Teste', 'lead@iso.test', 'Lead SA', 'Até 15', NOW());
+
     INSERT INTO public.payroll_runs (company_id, reference_year, reference_month) VALUES (coA, 2026, 1) RETURNING id INTO v_run;
     INSERT INTO public.payslips (company_id, payroll_run_id, user_id, reference_year, reference_month, base_salary)
         VALUES (coA, v_run, a_col2, 2026, 1, 2000);
@@ -439,8 +442,42 @@ FALHOU: funcoes do dono da plataforma abertas sem MFA';
     EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
+    -- ---------------------------------------------------------------- landing: contatos comerciais
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.contact_requests;
+    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de empresa cliente le os contatos da landing'; END IF;
+    total := total + 1;
+    BEGIN
+        INSERT INTO public.contact_requests (name, email, company, employees_range, consent_at) VALUES ('x', 'x@x.x', 'x', 'Até 15', NOW());
+        falhas := falhas || E'\nFALHOU: usuario logado gravou direto em contact_requests';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.contact_requests;
+    IF n < 1 THEN falhas := falhas || E'\nFALHOU: dono com MFA nao ve os contatos da landing'; END IF;
+    RESET ROLE;
+
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.contact_requests;
+    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: dono sem MFA ve os contatos da landing'; END IF;
+    RESET ROLE;
+
     -- ---------------------------------------------------------------- visitante (sem login)
     SET LOCAL ROLE anon;
+    total := total + 1;
+    BEGIN
+        PERFORM count(*) FROM public.contact_requests;
+        falhas := falhas || E'\nFALHOU: visitante le contact_requests';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        INSERT INTO public.contact_requests (name, email, company, employees_range, consent_at) VALUES ('bot', 'b@b.b', 'b', 'Até 15', NOW());
+        falhas := falhas || E'\nFALHOU: visitante gravou direto em contact_requests (so a Edge Function pode)';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
     total := total + 1;
     BEGIN
         PERFORM * FROM public.audit_time_log_chain(a_col2);
