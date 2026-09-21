@@ -309,6 +309,84 @@ FALHOU: funcoes do dono da plataforma abertas sem MFA';
     EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
+    -- ---------------------------------------------------------------- cobranca: precos e bloqueio
+    -- precos (valores de exemplo padrao: minimo 199,00 ate 15; 16-100 a 12,00; 101+ a 9,00)
+    total := total + 1; SELECT public.compute_monthly_price_cents(10) INTO n;
+    IF n <> 19900 THEN falhas := falhas || E'\nFALHOU: preco de 10 colaboradores = ' || n || ' (esperado 19900)'; END IF;
+    total := total + 1; SELECT public.compute_monthly_price_cents(15) INTO n;
+    IF n <> 19900 THEN falhas := falhas || E'\nFALHOU: preco de 15 colaboradores = ' || n || ' (esperado 19900)'; END IF;
+    total := total + 1; SELECT public.compute_monthly_price_cents(16) INTO n;
+    IF n <> 21100 THEN falhas := falhas || E'\nFALHOU: preco de 16 colaboradores = ' || n || ' (esperado 21100)'; END IF;
+    total := total + 1; SELECT public.compute_monthly_price_cents(50) INTO n;
+    IF n <> 61900 THEN falhas := falhas || E'\nFALHOU: preco de 50 colaboradores = ' || n || ' (esperado 61900)'; END IF;
+    total := total + 1; SELECT public.compute_monthly_price_cents(200) INTO n;
+    IF n <> 211900 THEN falhas := falhas || E'\nFALHOU: preco de 200 colaboradores = ' || n || ' (esperado 211900)'; END IF;
+    total := total + 1; SELECT public.compute_monthly_price_cents(500) INTO n;
+    IF n <> 481900 THEN falhas := falhas || E'\nFALHOU: preco de 500 colaboradores = ' || n || ' (esperado 481900)'; END IF;
+
+    -- empresa nova nasce em teste gratis e nao e bloqueada
+    total := total + 1;
+    IF NOT EXISTS (SELECT 1 FROM public.subscriptions WHERE company_id = coA AND status = 'TRIAL') THEN
+        falhas := falhas || E'\nFALHOU: empresa nova nao ganhou assinatura em teste gratis';
+    END IF;
+    total := total + 1;
+    IF public.company_blocked_internal(coA) THEN falhas := falhas || E'\nFALHOU: empresa em teste gratis vigente foi bloqueada'; END IF;
+
+    -- teste gratis vencido bloqueia
+    UPDATE public.subscriptions SET trial_ends_at = NOW() - interval '1 day' WHERE company_id = coA;
+    total := total + 1;
+    IF NOT public.company_blocked_internal(coA) THEN falhas := falhas || E'\nFALHOU: teste gratis vencido nao bloqueou'; END IF;
+
+    -- inadimplente: dentro da carencia acessa, depois bloqueia
+    UPDATE public.subscriptions SET status = 'PAST_DUE', grace_until = NOW() + interval '3 days' WHERE company_id = coA;
+    total := total + 1;
+    IF public.company_blocked_internal(coA) THEN falhas := falhas || E'\nFALHOU: inadimplente dentro da carencia foi bloqueado'; END IF;
+    UPDATE public.subscriptions SET grace_until = NOW() - interval '1 day' WHERE company_id = coA;
+    total := total + 1;
+    IF NOT public.company_blocked_internal(coA) THEN falhas := falhas || E'\nFALHOU: inadimplente apos a carencia nao foi bloqueado'; END IF;
+
+    -- ISENTA nunca bloqueia
+    UPDATE public.subscriptions SET is_exempt = TRUE WHERE company_id = coA;
+    total := total + 1;
+    IF public.company_blocked_internal(coA) THEN falhas := falhas || E'\nFALHOU: empresa isenta foi bloqueada'; END IF;
+    UPDATE public.subscriptions SET is_exempt = FALSE, status = 'SUSPENDED' WHERE company_id = coA;
+
+    -- BLOQUEADA: dados da empresa somem para todos (RH inclusive), mas o proprio perfil e o estado continuam legiveis
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.payslips;
+    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de empresa bloqueada ainda le holerites'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles WHERE company_id = coA AND id <> a_rh;
+    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de empresa bloqueada ainda le colaboradores'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles WHERE id = a_rh;
+    IF n <> 1 THEN falhas := falhas || E'\nFALHOU: usuario bloqueado nao le o proprio perfil (nao conseguiria nem ver o aviso)'; END IF;
+    total := total + 1;
+    IF (public.my_subscription_status() ->> 'blocked') <> 'true' THEN
+        falhas := falhas || E'\nFALHOU: my_subscription_status nao informa o bloqueio';
+    END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.subscriptions WHERE company_id = coA;
+    IF n <> 1 THEN falhas := falhas || E'\nFALHOU: empresa bloqueada nao le a propria assinatura'; END IF;
+    RESET ROLE;
+
+    -- colaborador nao mexe em assinatura nem enxerga a de outra empresa
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b_col, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.subscriptions WHERE company_id = coA;
+    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: colaborador de B le a assinatura da empresa A'; END IF;
+    total := total + 1;
+    BEGIN
+        UPDATE public.subscriptions SET status = 'ACTIVE' WHERE company_id = coB;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN falhas := falhas || E'\nFALHOU: colaborador reativou a propria assinatura'; END IF;
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        UPDATE public.billing_settings SET min_price_cents = 1;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN falhas := falhas || E'\nFALHOU: colaborador alterou precos da plataforma'; END IF;
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+
     -- ---------------------------------------------------------------- visitante (sem login)
     SET LOCAL ROLE anon;
     total := total + 1;

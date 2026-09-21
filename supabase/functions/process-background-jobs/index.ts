@@ -116,6 +116,17 @@ Deno.serve(async (req: Request) => {
         const { data: ctx } = await supabase.from('platform_owner_context').select('company_id').eq('user_id', callerProfile.id).maybeSingle();
         if (ctx?.company_id) callerCompanyId = ctx.company_id;
       }
+
+        // Assinatura vencida/suspensa: as funcoes usam chave de servico (ignoram a RLS), entao a checagem e explicita aqui.
+      if (!callerProfile.is_platform_owner) {
+        const { data: blocked } = await supabase.rpc('company_blocked_internal', { p_company_id: callerCompanyId });
+        if (blocked) {
+          return new Response(
+            JSON.stringify({ success: false, error: 'Assinatura inativa. Regularize para continuar usando este recurso.' }),
+            { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
     }
 
     let body: { job_id?: string; company_id?: string } = {};

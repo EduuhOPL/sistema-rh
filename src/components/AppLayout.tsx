@@ -13,6 +13,7 @@ import { useAppNavigation } from './applayout/useAppNavigation';
 import { DesktopDomainRail } from './applayout/DesktopDomainRail';
 import { DesktopSubmenu } from './applayout/DesktopSubmenu';
 import { TopBar } from './applayout/TopBar';
+import { BillingBanner } from './billing/BillingBanner';
 import { MobileBottomNav } from './applayout/MobileBottomNav';
 import { MobileDrawer } from './applayout/MobileDrawer';
 
@@ -65,6 +66,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           onSignOut={() => signOut()}
           onProvisionCompany={() => navigate('/provisionar-empresa')}
         />
+
+        <BillingBanner />
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-app-bg">
           <PageTransition tabKey={activeTab}>

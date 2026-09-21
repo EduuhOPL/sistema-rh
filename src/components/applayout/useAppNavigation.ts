@@ -27,6 +27,7 @@ export function useAppNavigation() {
   const badgeCounts = useNavBadgeCounts(userRole);
 
   const isItemAllowed = (item: NavSubItem): boolean => {
+    if (item.platformOwnerOnly) return Boolean(profile?.isPlatformOwner);
     if (!item.requiredRole) return true;
     if (item.requiredRole === 'GESTOR') return userRole === 'GESTOR' || userRole === 'RH_ADMIN';
     if (item.requiredRole === 'RH_ADMIN') return userRole === 'RH_ADMIN';

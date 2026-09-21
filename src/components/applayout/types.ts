@@ -27,6 +27,8 @@ export type ActiveTab =
   | 'relatorios'
   | 'auditoria'
   | 'privacidade'
+  | 'assinatura'
+  | 'assinaturas'
   | 'integracoes'
   | 'configuracoes'
   | 'acessibilidade';
@@ -35,6 +37,8 @@ export interface NavSubItem {
   id: ActiveTab;
   label: string;
   requiredRole?: 'GESTOR' | 'RH_ADMIN';
+  /** Visivel apenas ao dono da plataforma. */
+  platformOwnerOnly?: boolean;
   badge?: number;
 }
 

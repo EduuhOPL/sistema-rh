@@ -4,6 +4,7 @@ import { queryClient } from '../lib/queryClient';
 import { logAuditEvent } from '../lib/audit/logAuditEvent';
 import { mfaGateState, MfaGateState } from '../lib/security/mfa';
 import { logger } from '../lib/observability/logger';
+import { SubscriptionStatus } from '../lib/billing/subscriptionState';
 
 // ==============================================================================
 // TIPOS E INTERFACES DE AUTENTICAÇÃO E RBAC
@@ -44,6 +45,9 @@ export interface AuthContextType {
   /** true quando o usuario chegou pelo link de redefinicao de senha e precisa definir a nova senha. */
   recoveryMode: boolean;
   endRecovery: () => void;
+  /** Estado da assinatura da empresa (teste gratis, atraso, bloqueio). null enquanto carrega. */
+  subscription: SubscriptionStatus | null;
+  refreshSubscription: () => Promise<void>;
   ownerCompanies: OwnerCompany[];
   switchCompany: (companyId: string | null) => Promise<{ error: string | null }>;
 }
@@ -57,6 +61,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [ownerCompanies, setOwnerCompanies] = useState<OwnerCompany[]>([]);
   const [mfaState, setMfaState] = useState<MfaGateState>('OK');
   const [recoveryMode, setRecoveryMode] = useState<boolean>(false);
+  const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
 
   // Carrega a sessão inicial real do Supabase Auth (sem fallback local/demo)
   useEffect(() => {
@@ -121,6 +126,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  // Falha aberta: se nao der para consultar, nao trava a tela (o BANCO ja aplica o bloqueio de verdade).
+  const loadSubscription = async (): Promise<SubscriptionStatus | null> => {
+    if (!isSupabaseConfigured) return null;
+    try {
+      const { data, error } = await supabase.rpc('my_subscription_status');
+      return error ? null : ((data as SubscriptionStatus | null) ?? null);
+    } catch {
+      return null;
+    }
+  };
+
   // Busca perfil na tabela 'public.profiles' do Supabase. Se o perfil não
   // existir, o acesso é bloqueado — nunca inferimos papel/dados por fallback.
   const fetchProfile = async (userId: string, _email?: string) => {
@@ -156,6 +172,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const role = (data.role as UserRole) || 'COLABORADOR';
       setMfaState(await computeMfaState(role));
+      setSubscription(await loadSubscription());
 
       setProfile({
         id: data.id,
@@ -225,6 +242,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null };
   };
 
+  const refreshSubscription = async () => setSubscription(await loadSubscription());
+
   const refreshMfa = async () => {
     if (user) await fetchProfile(user.id, user.email);
   };
@@ -239,6 +258,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setProfile(null);
     setMfaState('OK');
+    setSubscription(null);
     logger.setContext(undefined, undefined);
     setLoading(false);
   };
@@ -255,6 +275,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshMfa,
         recoveryMode,
         endRecovery: () => setRecoveryMode(false),
+        subscription,
+        refreshSubscription,
         ownerCompanies,
         switchCompany,
       }}
