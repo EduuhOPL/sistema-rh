@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { fetchAllRows } from '../../lib/supabasePaging';
 import { BIDataWarehouseService, DataWarehouseDataset } from '../../services/biDataWarehouseService';
 
 export interface DepartmentBenchmark {
@@ -22,26 +23,34 @@ interface RawProfile {
 async function fetchDepartmentBenchmarks(): Promise<DepartmentBenchmark[]> {
   if (!isSupabaseConfigured) return [];
 
-  const { data: profiles, error: profilesError } = await supabase
-    .from('profiles_detail')
-    .select('id, departamento, base_salary, data_admissao')
-    .eq('is_active', true)
-    .eq('is_platform_owner', false);
-  if (profilesError) throw profilesError;
+  const profiles = await fetchAllRows<any>((from, to) =>
+    supabase
+      .from('profiles_detail')
+      .select('id, departamento, base_salary, data_admissao')
+      .eq('is_active', true)
+      .eq('is_platform_owner', false)
+      .order('id')
+      .range(from, to),
+  );
 
   const activeProfiles = (profiles ?? []) as RawProfile[];
   if (activeProfiles.length === 0) return [];
 
   const employeeIds = activeProfiles.map((p) => p.id);
 
-  const { data: trainings, error: trainingsError } = await supabase
-    .from('user_trainings')
-    .select('user_id, status')
-    .in('user_id', employeeIds)
-    .eq('status', 'COMPLETED');
-  if (trainingsError) throw trainingsError;
+  const employeeIdSet = new Set(employeeIds);
+  const trainings = await fetchAllRows<any>((from, to) =>
+    supabase
+      .from('user_trainings')
+      .select('id, user_id, status')
+      .eq('status', 'COMPLETED')
+      .order('id')
+      .range(from, to),
+  );
 
-  const usersWithCompletedTraining = new Set((trainings ?? []).map((t: any) => t.user_id));
+  const usersWithCompletedTraining = new Set(
+    trainings.map((t: any) => t.user_id).filter((id: string) => employeeIdSet.has(id)),
+  );
 
   const { data: climateRows, error: climateError } = await supabase
     .from('climate_surveys')
@@ -103,12 +112,15 @@ async function fetchDataWarehouseDataset(): Promise<DataWarehouseDataset> {
   };
   if (!isSupabaseConfigured) return empty;
 
-  const { data: profiles, error: profilesError } = await supabase
-    .from('profiles_detail')
-    .select('id, departamento, base_salary, data_admissao')
-    .eq('is_active', true)
-    .eq('is_platform_owner', false);
-  if (profilesError) throw profilesError;
+  const profiles = await fetchAllRows<any>((from, to) =>
+    supabase
+      .from('profiles_detail')
+      .select('id, departamento, base_salary, data_admissao')
+      .eq('is_active', true)
+      .eq('is_platform_owner', false)
+      .order('id')
+      .range(from, to),
+  );
 
   const { data: climateRows, error: climateError } = await supabase
     .from('climate_surveys')

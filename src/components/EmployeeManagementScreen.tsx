@@ -3,6 +3,7 @@ import { Lock, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUIStore } from '../store/useUIStore';
 import { Modal } from './ui/Modal';
+import { Pagination } from './ui/Pagination';
 import { logAuditEvent } from '../lib/audit/logAuditEvent';
 import { FeedbackCategory, useEmployeeFile, useEmployeeList } from './employees/useEmployeeManagementData';
 
@@ -14,6 +15,8 @@ const CATEGORY_LABEL: Record<FeedbackCategory, string> = {
 };
 
 const INPUT_CLASS = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500';
+
+const PAGE_SIZE = 25;
 
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
 
@@ -146,6 +149,7 @@ export const EmployeeManagementScreen: React.FC = () => {
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
+  const [page, setPage] = useState(0);
 
   const departments = useMemo(() => [...new Set(employees.map((e) => e.departamento).filter(Boolean))].sort(), [employees]);
   const filtered = useMemo(() => {
@@ -154,6 +158,10 @@ export const EmployeeManagementScreen: React.FC = () => {
       (e) => (!dept || e.departamento === dept) && (!q || `${e.fullName} ${e.cargo} ${e.email}`.toLowerCase().includes(q)),
     );
   }, [employees, search, dept]);
+
+  // volta para a primeira pagina quando o filtro muda
+  useEffect(() => setPage(0), [search, dept]);
+  const pageItems = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
     <div className="space-y-6 p-6">
@@ -186,7 +194,7 @@ export const EmployeeManagementScreen: React.FC = () => {
               <tr><th className="px-4 py-3">Nome</th><th className="px-4 py-3">Cargo</th><th className="px-4 py-3">Departamento</th><th className="px-4 py-3">Gestor</th><th className="px-4 py-3">Admissão</th><th className="px-4 py-3" /></tr>
             </thead>
             <tbody>
-              {filtered.map((e) => (
+              {pageItems.map((e) => (
                 <tr key={e.id} className="border-t border-slate-100">
                   <td className="px-4 py-3 font-medium text-slate-900">{e.fullName}<div className="text-xs font-normal text-slate-500">{e.email}</div></td>
                   <td className="px-4 py-3">{e.cargo || '—'}</td>
@@ -202,6 +210,8 @@ export const EmployeeManagementScreen: React.FC = () => {
           </table>
         </div>
       )}
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onChange={setPage} />
 
       {selected && <EmployeeFileModal employeeId={selected.id} name={selected.name} onClose={() => setSelected(null)} />}
     </div>

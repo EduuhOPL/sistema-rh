@@ -114,6 +114,8 @@ FALHOU: colaborador se auto-aprovou (inseriu ajuste ja APROVADO)';
             VALUES (coA, a_col, 'ESQUECIMENTO_PONTO', CURRENT_DATE, '08:00', 'ENTRADA_1', 'x', 'PENDING');
     EXCEPTION WHEN OTHERS THEN falhas := falhas || E'
 FALHOU: colaborador nao consegue solicitar tratamento (' || SQLERRM || ')'; END;
+    total := total + 1; SELECT (public.attendance_summary(NOW() - interval '1 day', NOW() + interval '1 day') ->> 'total_punches')::int INTO n;
+    IF n <> 0 THEN falhas := falhas || E'\nFALHOU: colaborador ve batidas de colegas em attendance_summary'; END IF;
     total := total + 1;
     BEGIN
         PERFORM cpf FROM public.profiles WHERE id = a_col2;
@@ -186,6 +188,8 @@ FALHOU: colaborador eliminou dados de ex-colaborador';
 
     total := total + 1; SELECT count(*) INTO n FROM public.payslips;
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: gestor le holerites (so RH_ADMIN ou o dono)'; END IF;
+    total := total + 1; SELECT (public.attendance_summary(NOW() - interval '1 day', NOW() + interval '1 day') ->> 'total_punches')::int INTO n;
+    IF n < 1 THEN falhas := falhas || E'\nFALHOU: gestor nao ve as batidas da empresa em attendance_summary'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE id = a_col2 AND cpf IS NOT NULL AND base_salary IS NULL;
     IF n <> 1 THEN falhas := falhas || E'
 FALHOU: gestor nao ve CPF, ou ve salario (salario e so do RH)'; END IF;
@@ -311,6 +315,11 @@ FALHOU: funcoes do dono da plataforma abertas sem MFA';
     BEGIN
         PERFORM * FROM public.audit_time_log_chain(a_col2);
         falhas := falhas || E'\nFALHOU: visitante executa audit_time_log_chain';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.attendance_summary(NOW() - interval '1 day', NOW());
+        falhas := falhas || E'\nFALHOU: visitante executa attendance_summary';
     EXCEPTION WHEN OTHERS THEN NULL; END;
     total := total + 1;
     BEGIN

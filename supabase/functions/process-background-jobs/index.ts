@@ -28,6 +28,21 @@ interface JobPayload {
   [key: string]: any;
 }
 
+// O PostgREST devolve no máximo 1000 linhas por consulta e NÃO avisa quando corta. O AEJ é um documento
+// legal: nunca pode sair truncado. Busca página a página e falha se algo der errado.
+async function fetchAllPages<T>(
+  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await build(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < pageSize) return rows;
+  }
+}
+
 // Utilitário para cálculo SHA-256 no runtime Deno
 async function calculateSha256(text: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -203,11 +218,14 @@ Deno.serve(async (req: Request) => {
         .eq('id', job.id);
 
       // Consulta colaboradores da empresa (Registro tipo "03" - Vínculos)
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, full_name, cpf')
-        .eq('company_id', job.company_id)
-        .limit(200);
+      const profiles = await fetchAllPages<any>((from, to) =>
+        supabase
+          .from('profiles')
+          .select('id, full_name, cpf')
+          .eq('company_id', job.company_id)
+          .order('id')
+          .range(from, to),
+      );
 
       const vinculos = (profiles || []).map((p: any, idx: number) => ({
         idtVinculoAej: idx + 1,
@@ -224,14 +242,17 @@ Deno.serve(async (req: Request) => {
         .eq('id', job.id);
 
       // Consulta batidas de ponto no período (Registro tipo "05" - Marcações)
-      const { data: logs } = await supabase
-        .from('time_logs')
-        .select('*')
-        .eq('company_id', job.company_id)
-        .gte('timestamp', `${startDate}T00:00:00.000Z`)
-        .lte('timestamp', `${endDate}T23:59:59.999Z`)
-        .order('timestamp', { ascending: true })
-        .limit(1000);
+      const logs = await fetchAllPages<any>((from, to) =>
+        supabase
+          .from('time_logs')
+          .select('*')
+          .eq('company_id', job.company_id)
+          .gte('timestamp', `${startDate}T00:00:00.000Z`)
+          .lte('timestamp', `${endDate}T23:59:59.999Z`)
+          .order('timestamp', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
 
       // Numera os pares entrada/saída por vínculo: ENTRADA e PAUSA_FIM contam
       // como "E" (abrindo um novo par, incrementando seqEntSaida); PAUSA_INICIO

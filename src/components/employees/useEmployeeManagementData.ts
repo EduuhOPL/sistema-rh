@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { fetchAllRows } from '../../lib/supabasePaging';
 import { useAuth } from '../../context/AuthContext';
 
 export type FeedbackCategory = 'POSITIVO' | 'DESENVOLVIMENTO' | 'ATENCAO' | 'GERAL';
@@ -31,14 +32,17 @@ export interface EmployeeFile {
 
 async function fetchEmployees(): Promise<EmployeeRow[]> {
   if (!isSupabaseConfigured) return [];
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, full_name, email, cargo, departamento, data_admissao, gestor:profiles!gestor_id(full_name)')
-    .eq('is_active', true)
-    .eq('is_platform_owner', false)
-    .order('full_name');
-  if (error) throw error;
-  return (data ?? []).map((p: any) => ({
+  const data = await fetchAllRows<any>((from, to) =>
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, cargo, departamento, data_admissao, gestor:profiles!gestor_id(full_name)')
+      .eq('is_active', true)
+      .eq('is_platform_owner', false)
+      .order('full_name')
+      .order('id')
+      .range(from, to),
+  );
+  return data.map((p: any) => ({
     id: p.id,
     fullName: p.full_name,
     email: p.email ?? '',

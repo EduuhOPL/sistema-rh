@@ -3,27 +3,21 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { PageHeader } from '../ui/PageHeader';
-import { useAuditLogs } from './useAuditLogs';
+import { Pagination } from '../ui/Pagination';
+import { AUDIT_PAGE_SIZE, useAuditLogs } from './useAuditLogs';
 
 export const AuditTrailScreen: React.FC = () => {
-  const { logs, loading, error } = useAuditLogs();
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('TODOS');
+  const [page, setPage] = useState(0);
+  const { logs, total, supportCount, loading, error } = useAuditLogs({ page, action: actionFilter, search: searchTerm });
 
-  const supportCount = logs.filter((l) => l.isPlatformSupport).length;
-
-  const filteredLogs = logs.filter((log) => {
-    const matchesSearch =
-      log.actorEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.targetResource.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.details ?? '').toLowerCase().includes(searchTerm.toLowerCase());
-
-    // Eventos do dono da plataforma ficam fora da lista padrão, mas continuam gravados e visíveis no filtro próprio.
-    const matchesAction =
-      actionFilter === 'TODOS' ? !log.isPlatformSupport : actionFilter === 'SUPORTE' ? log.isPlatformSupport : log.actionType === actionFilter && !log.isPlatformSupport;
-
-    return matchesSearch && matchesAction;
-  });
+  // Filtros sao aplicados no servidor: ao mudar, volta para a primeira pagina
+  const changeFilter = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    setPage(0);
+  };
+  const filteredLogs = logs;
 
   return (
     <div className="space-y-6 font-sans text-ink max-w-7xl mx-auto pb-12">
@@ -49,7 +43,7 @@ export const AuditTrailScreen: React.FC = () => {
               <Input
                 placeholder="Buscar por e-mail, recurso ou detalhe..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => changeFilter(setSearchTerm)(e.target.value)}
               />
             </div>
 
@@ -57,7 +51,7 @@ export const AuditTrailScreen: React.FC = () => {
               <span className="text-xs font-semibold text-ink-muted">Tipo de Ação:</span>
               <select
                 value={actionFilter}
-                onChange={(e) => setActionFilter(e.target.value)}
+                onChange={(e) => changeFilter(setActionFilter)(e.target.value)}
                 className="bg-app-surface border border-line rounded px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-accent"
               >
                 <option value="TODOS">Todas as Ações</option>
@@ -79,7 +73,7 @@ export const AuditTrailScreen: React.FC = () => {
           <div className="p-8 text-center">
             <p className="text-sm font-bold text-ink">Nenhum registro de auditoria encontrado.</p>
             <p className="text-xs text-ink-muted mt-1">
-              {logs.length === 0
+              {total === 0 && !searchTerm && actionFilter === 'TODOS'
                 ? 'Os registros aparecem aqui à medida que ações reais ocorrem no sistema (login, assinatura de documentos, aprovações, fechamento de folha).'
                 : 'Ajuste a busca ou o filtro selecionado.'}
             </p>
@@ -135,6 +129,7 @@ export const AuditTrailScreen: React.FC = () => {
           </div>
         )}
       </Card>
+      <Pagination page={page} pageSize={AUDIT_PAGE_SIZE} total={total} onChange={setPage} />
     </div>
   );
 };
