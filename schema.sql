@@ -2333,3 +2333,9 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 REVOKE ALL ON FUNCTION public.erase_employee_optional_data(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.erase_employee_optional_data(UUID) TO authenticated;
+
+-- Migracoes anteriores ja espelhadas nos blocos acima (registro para scripts/check-schema-mirror.mjs):
+--   20260916000001_profiles_insert_update_policy.sql
+--   20260917000001_climate_surveys_insert_policy.sql
+--   20260917000002_company_policy_columns.sql
+--   20260917000003_real_pin_verification.sql
