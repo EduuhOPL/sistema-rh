@@ -2,9 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { AIPredictiveInsightsCard } from './analytics/AIPredictiveInsightsCard';
 import { usePeopleAnalyticsData } from './analytics/usePeopleAnalyticsData';
 import { PageHeader, StatTile, Card } from './ui';
+import { recentMonths } from '../lib/recentMonths';
 
 export const PeopleAnalyticsDashboard: React.FC = () => {
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('2026-08');
+  const periodOptions = useMemo(() => recentMonths(new Date()), []);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(periodOptions[0].value);
   const { data, loading } = usePeopleAnalyticsData(selectedPeriod);
 
   const kpis = useMemo(() => {
@@ -31,9 +33,11 @@ export const PeopleAnalyticsDashboard: React.FC = () => {
             onChange={(e) => setSelectedPeriod(e.target.value)}
             className="bg-app-surface border border-line text-xs font-semibold text-ink rounded px-3 py-1.5 focus:outline-none focus:border-accent cursor-pointer shadow-sm"
           >
-            <option value="2026-08">Período: Agosto / 2026</option>
-            <option value="2026-07">Período: Julho / 2026</option>
-            <option value="2026-06">Período: Junho / 2026</option>
+            {periodOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                Período: {o.label}
+              </option>
+            ))}
           </select>
         }
       />
