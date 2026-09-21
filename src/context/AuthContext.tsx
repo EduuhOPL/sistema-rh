@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { queryClient } from '../lib/queryClient';
 import { logAuditEvent } from '../lib/audit/logAuditEvent';
+import { mfaGateState, MfaGateState } from '../lib/security/mfa';
 
 // ==============================================================================
 // TIPOS E INTERFACES DE AUTENTICAÇÃO E RBAC
@@ -36,6 +37,9 @@ export interface AuthContextType {
   loading: boolean;
   signIn: (email: string, pass: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  /** Segundo fator (MFA) exigido de RH_ADMIN antes de entrar no app. */
+  mfaState: MfaGateState;
+  refreshMfa: () => Promise<void>;
   ownerCompanies: OwnerCompany[];
   switchCompany: (companyId: string | null) => Promise<{ error: string | null }>;
 }
@@ -47,6 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [ownerCompanies, setOwnerCompanies] = useState<OwnerCompany[]>([]);
+  const [mfaState, setMfaState] = useState<MfaGateState>('OK');
 
   // Carrega a sessão inicial real do Supabase Auth (sem fallback local/demo)
   useEffect(() => {
@@ -91,6 +96,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  // Nivel de garantia da sessao (aal1 = so senha, aal2 = senha + TOTP). Falha fechada:
+  // se nao der para consultar, RH_ADMIN cai no desafio em vez de entrar.
+  const computeMfaState = async (role: UserRole): Promise<MfaGateState> => {
+    if (!isSupabaseConfigured) return 'OK';
+    try {
+      const [aal, factors] = await Promise.all([
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+        supabase.auth.mfa.listFactors(),
+      ]);
+      return mfaGateState({
+        role,
+        currentLevel: aal.data?.currentLevel ?? null,
+        verifiedFactorCount: factors.data?.totp?.length ?? 0,
+      });
+    } catch {
+      return mfaGateState({ role, currentLevel: null, verifiedFactorCount: 1 });
+    }
+  };
+
   // Busca perfil na tabela 'public.profiles' do Supabase. Se o perfil não
   // existir, o acesso é bloqueado — nunca inferimos papel/dados por fallback.
   const fetchProfile = async (userId: string, _email?: string) => {
@@ -124,11 +148,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setOwnerCompanies([]);
       }
 
+      const role = (data.role as UserRole) || 'COLABORADOR';
+      setMfaState(await computeMfaState(role));
+
       setProfile({
         id: data.id,
         email: data.email,
         fullName: data.full_name,
-        role: (data.role as UserRole) || 'COLABORADOR',
+        role,
         cargo: data.cargo,
         departamento: data.departamento,
         gestorId: data.gestor_id,
@@ -191,6 +218,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null };
   };
 
+  const refreshMfa = async () => {
+    if (user) await fetchProfile(user.id, user.email);
+  };
+
   // Logout
   const signOut = async () => {
     setLoading(true);
@@ -200,6 +231,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     queryClient.clear();
     setUser(null);
     setProfile(null);
+    setMfaState('OK');
     setLoading(false);
   };
 
@@ -211,6 +243,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         signIn,
         signOut,
+        mfaState,
+        refreshMfa,
         ownerCompanies,
         switchCompany,
       }}

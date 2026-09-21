@@ -164,7 +164,7 @@ FALHOU: gestor nao consegue aprovar o proprio ajuste de ponto (gestao pode)'; EN
     RESET ROLE;
 
     -- ---------------------------------------------------------------- A: RH
-    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated')::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
     SET LOCAL ROLE authenticated;
 
     total := total + 1; SELECT count(*) INTO n FROM public.payslips;
@@ -199,7 +199,7 @@ FALHOU: RH nao consegue ajustar o ponto de colaborador sem aceite (' || SQLERRM 
     RESET ROLE;
 
     -- ---------------------------------------------------------------- B: RH e colaborador
-    PERFORM set_config('request.jwt.claims', json_build_object('sub', b_rh, 'role', 'authenticated')::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
     SET LOCAL ROLE authenticated;
     total := total + 1; SELECT count(*) INTO n FROM public.payslips;
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de B le holerite da empresa A'; END IF;
@@ -207,6 +207,28 @@ FALHOU: RH nao consegue ajustar o ponto de colaborador sem aceite (' || SQLERRM 
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de B le perfis da empresa A'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.employee_feedbacks;
     IF n <> 0 THEN falhas := falhas || E'\nFALHOU: RH de B le feedbacks da empresa A'; END IF;
+    RESET ROLE;
+
+    -- ---------------------------------------------------------------- RH sem segundo fator (aal1)
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.payslips;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: RH_ADMIN sem MFA (aal1) le holerites'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.audit_logs;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: RH_ADMIN sem MFA (aal1) le a auditoria'; END IF;
+    total := total + 1;
+    IF public.is_admin_rh() OR public.is_manager_or_admin() THEN
+        falhas := falhas || E'
+FALHOU: RH_ADMIN sem MFA (aal1) ainda tem privilegios de gestao/RH';
+    END IF;
+    total := total + 1;
+    BEGIN
+        PERFORM public.owner_list_companies();
+        falhas := falhas || E'
+FALHOU: funcoes do dono da plataforma abertas sem MFA';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
     -- ---------------------------------------------------------------- visitante (sem login)

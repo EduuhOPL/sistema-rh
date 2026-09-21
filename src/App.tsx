@@ -7,6 +7,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { PlatformOwnerRoute } from './components/PlatformOwnerRoute';
 import { AppLayout } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
+import { MfaScreen } from './components/MfaScreen';
 import { TimeClockScreen } from './components/TimeClockScreen';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { useUIStore } from './store/useUIStore';
@@ -213,11 +214,16 @@ const AppRoutes: React.FC = () => {
 };
 
 const AuthGate: React.FC = () => {
-  const { profile } = useAuth();
+  const { profile, mfaState } = useAuth();
   const navigate = useNavigate();
 
   if (!profile) {
     return <LoginScreen onLoginSuccess={() => navigate('/dashboard', { replace: true })} />;
+  }
+
+  // RH_ADMIN (inclui o dono da plataforma) so entra com o segundo fator confirmado.
+  if (mfaState !== 'OK') {
+    return <MfaScreen />;
   }
 
   return <AppRoutes />;

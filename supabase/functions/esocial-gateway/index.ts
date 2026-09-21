@@ -93,6 +93,23 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // MFA: RH_ADMIN so opera o gateway com a sessao confirmada no segundo fator (aal2).
+    try {
+      const payloadB64 = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const aal = JSON.parse(atob(payloadB64)).aal;
+      if (aal !== 'aal2') {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Confirme o segundo fator (MFA) para operar o eSocial.' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    } catch {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Sessão inválida.' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     // Dono da plataforma atuando em empresa cliente: usa a empresa ativa dele.
     let callerCompanyId: string = callerProfile.company_id;
     if (callerProfile.is_platform_owner) {
