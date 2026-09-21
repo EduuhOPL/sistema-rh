@@ -8,6 +8,7 @@ import { PlatformOwnerRoute } from './components/PlatformOwnerRoute';
 import { AppLayout } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
 import { MfaScreen } from './components/MfaScreen';
+import { ResetPasswordScreen } from './components/ResetPasswordScreen';
 import { TimeClockScreen } from './components/TimeClockScreen';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { useUIStore } from './store/useUIStore';
@@ -214,8 +215,13 @@ const AppRoutes: React.FC = () => {
 };
 
 const AuthGate: React.FC = () => {
-  const { profile, mfaState } = useAuth();
+  const { profile, mfaState, recoveryMode } = useAuth();
   const navigate = useNavigate();
+
+  // Chegou pelo link de redefinicao de senha: define a nova senha antes de qualquer coisa.
+  if (recoveryMode) {
+    return <ResetPasswordScreen />;
+  }
 
   if (!profile) {
     return <LoginScreen onLoginSuccess={() => navigate('/dashboard', { replace: true })} />;

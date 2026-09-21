@@ -40,6 +40,9 @@ export interface AuthContextType {
   /** Segundo fator (MFA) exigido de RH_ADMIN antes de entrar no app. */
   mfaState: MfaGateState;
   refreshMfa: () => Promise<void>;
+  /** true quando o usuario chegou pelo link de redefinicao de senha e precisa definir a nova senha. */
+  recoveryMode: boolean;
+  endRecovery: () => void;
   ownerCompanies: OwnerCompany[];
   switchCompany: (companyId: string | null) => Promise<{ error: string | null }>;
 }
@@ -52,6 +55,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
   const [ownerCompanies, setOwnerCompanies] = useState<OwnerCompany[]>([]);
   const [mfaState, setMfaState] = useState<MfaGateState>('OK');
+  const [recoveryMode, setRecoveryMode] = useState<boolean>(false);
 
   // Carrega a sessão inicial real do Supabase Auth (sem fallback local/demo)
   useEffect(() => {
@@ -77,6 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Escuta mudanças de autenticação no Supabase
     if (isSupabaseConfigured) {
       const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+        if (_event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
         // Limpa o cache do React Query a cada mudança de sessão: sem isso,
         // resultados de uma sessao anterior (outro usuario/empresa) ficam
         // presos em cache e vazam para a sessao seguinte.
@@ -245,6 +250,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signOut,
         mfaState,
         refreshMfa,
+        recoveryMode,
+        endRecovery: () => setRecoveryMode(false),
         ownerCompanies,
         switchCompany,
       }}

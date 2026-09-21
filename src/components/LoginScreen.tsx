@@ -64,7 +64,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
 
     setIsSendingReset(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail);
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, { redirectTo: window.location.origin });
     setIsSendingReset(false);
 
     if (error) {
