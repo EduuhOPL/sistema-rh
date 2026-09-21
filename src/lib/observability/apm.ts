@@ -3,6 +3,7 @@
 // ==============================================================================
 
 import { logger } from './logger';
+import { captureError, initSentry, isSentryConfigured } from './sentry';
 
 export interface PerformanceSpan {
   name: string;
@@ -13,10 +14,15 @@ export interface PerformanceSpan {
 class APMService {
   private isInitialized = false;
 
-  public init(dsn?: string) {
+  public init() {
     if (this.isInitialized) return;
     this.isInitialized = true;
-    logger.info('APM & Error Tracker inicializado com sucesso', 'APM', { hasDsn: !!dsn });
+    initSentry();
+    if (isSentryConfigured()) {
+      logger.info('Rastreamento de erros (Sentry) ativo', 'APM');
+    } else {
+      logger.warn('Rastreamento de erros INATIVO: defina VITE_SENTRY_DSN para enviar erros ao Sentry', 'APM');
+    }
 
     // Global Unhandled Rejection & Error Listener
     if (typeof window !== 'undefined') {
@@ -45,6 +51,7 @@ class APMService {
 
   public captureException(error: Error, extraContext?: Record<string, any>) {
     logger.error(`Exceção reportada ao APM: ${error.message}`, error, 'APM_Capture', extraContext);
+    captureError(error, extraContext);
   }
 }
 

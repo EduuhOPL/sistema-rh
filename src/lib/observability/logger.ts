@@ -3,6 +3,7 @@
 // ==============================================================================
 
 import { LogLevel, StructuredLog } from '../../types/rh';
+import { captureError, setSentryContext } from './sentry';
 
 class StructuredLogger {
   private currentTenantId?: string;
@@ -12,6 +13,7 @@ class StructuredLogger {
   public setContext(tenantId?: string, userId?: string) {
     this.currentTenantId = tenantId;
     this.currentUserId = userId;
+    setSentryContext(userId, tenantId);
   }
 
   private generateTraceId(): string {
@@ -40,6 +42,8 @@ class StructuredLogger {
 
     // Emissão estruturada em formato JSON para ingestão por CloudWatch, Datadog ou Grafana Loki
     if (level === 'error' || level === 'fatal') {
+      // ErrorBoundary/APM ja reportam com contexto proprio; aqui cobre o restante dos logger.error
+      if (context !== 'ErrorBoundary' && context !== 'APM_Capture') captureError(error ?? new Error(message), { context, ...metadata });
       console.error(`[${logEntry.timestamp}] [${level.toUpperCase()}] [${logEntry.context}] ${message}`, logEntry);
     } else if (level === 'warn') {
       console.warn(`[${logEntry.timestamp}] [WARN] [${logEntry.context}] ${message}`, logEntry);

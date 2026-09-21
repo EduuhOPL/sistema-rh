@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { queryClient } from '../lib/queryClient';
 import { logAuditEvent } from '../lib/audit/logAuditEvent';
 import { mfaGateState, MfaGateState } from '../lib/security/mfa';
+import { logger } from '../lib/observability/logger';
 
 // ==============================================================================
 // TIPOS E INTERFACES DE AUTENTICAÇÃO E RBAC
@@ -168,6 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         companyId: activeCompanyId,
         homeCompanyId: data.company_id,
       });
+      logger.setContext(activeCompanyId, data.id);
     } catch (err) {
       console.error('Erro ao buscar profile no banco:', err);
       setProfile(null);
@@ -237,6 +239,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setProfile(null);
     setMfaState('OK');
+    logger.setContext(undefined, undefined);
     setLoading(false);
   };
 
