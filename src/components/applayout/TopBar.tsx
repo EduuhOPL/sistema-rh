@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, LogOut, Menu, ChevronRight, Building2 } from 'lucide-react';
+import { Search, LogOut, Menu, ChevronRight } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { NotificationBell } from '../layout/NotificationBell';
 import { UserProfile } from '../../context/AuthContext';
@@ -13,7 +13,6 @@ interface TopBarProps {
   onOpenMobileDrawer: () => void;
   onOpenCommandPalette: () => void;
   onSignOut: () => void;
-  onProvisionCompany?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -24,7 +23,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenMobileDrawer,
   onOpenCommandPalette,
   onSignOut,
-  onProvisionCompany,
 }) => (
   <header className="h-12 bg-app-surface border-b border-line px-4 sm:px-6 flex items-center justify-between flex-shrink-0 z-10">
     <div className="flex items-center gap-3">
@@ -56,18 +54,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       </button>
 
       <CompanySwitcher />
-
-      {profile?.isPlatformOwner && onProvisionCompany && (
-        <button
-          type="button"
-          onClick={onProvisionCompany}
-          title="Provisionar Empresa Cliente"
-          className="flex items-center gap-1.5 bg-accent-soft border border-accent/20 hover:bg-accent hover:text-white px-2.5 py-1 rounded text-xs font-semibold text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Building2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Provisionar Empresa</span>
-        </button>
-      )}
 
       <NotificationBell />
 

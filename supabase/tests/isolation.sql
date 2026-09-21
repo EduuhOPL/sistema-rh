@@ -17,6 +17,7 @@ DECLARE
     b_rh UUID := gen_random_uuid();   -- RH_ADMIN B
     b_col UUID := gen_random_uuid();  -- colaborador B
     a_gone UUID := gen_random_uuid(); -- ex-colaborador A (inativo)
+    own UUID := gen_random_uuid();    -- dono da plataforma
     v_run UUID; v_adj UUID;
     n INT; total INT := 0; falhas TEXT := '';
 BEGIN
@@ -30,6 +31,8 @@ BEGIN
         (a_rh,   coA, 'A RH',   'iso.a.rh@iso.test',   'RH_ADMIN',    'x', 'x', '900.000.000-04', 4000),
         (b_rh,   coB, 'B RH',   'iso.b.rh@iso.test',   'RH_ADMIN',    'x', 'x', '900.000.000-05', 5000),
         (b_col,  coB, 'B Col',  'iso.b.col@iso.test',  'COLABORADOR', 'x', 'x', '900.000.000-06', 6000);
+    INSERT INTO public.profiles (id, company_id, full_name, email, role, cargo, departamento, is_platform_owner)
+        VALUES (own, coA, 'Dono', 'iso.owner@iso.test', 'RH_ADMIN', 'x', 'x', TRUE);
     INSERT INTO public.profiles (id, company_id, full_name, email, role, cargo, departamento, is_active)
         VALUES (a_gone, coA, 'A Gone', 'iso.a.gone@iso.test', 'COLABORADOR', 'x', 'x', FALSE);
 
@@ -384,6 +387,55 @@ FALHOU: funcoes do dono da plataforma abertas sem MFA';
         UPDATE public.billing_settings SET min_price_cents = 1;
         GET DIAGNOSTICS n = ROW_COUNT;
         IF n > 0 THEN falhas := falhas || E'\nFALHOU: colaborador alterou precos da plataforma'; END IF;
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+
+    -- ---------------------------------------------------------------- dono da plataforma: aba Empresas
+    total := total + 1;
+    IF NOT public.is_valid_cnpj('11.222.333/0001-81') THEN falhas := falhas || E'\nFALHOU: CNPJ valido recusado'; END IF;
+    total := total + 1;
+    IF public.is_valid_cnpj('11.222.333/0001-82') OR public.is_valid_cnpj('11.111.111/1111-11') OR public.is_valid_cnpj('123') THEN
+        falhas := falhas || E'\nFALHOU: CNPJ invalido aceito';
+    END IF;
+
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.owner_companies_detail() WHERE id IN (coA, coB);
+    IF n <> 2 THEN falhas := falhas || E'\nFALHOU: dono nao lista as empresas (' || n || ')'; END IF;
+    total := total + 1;
+    BEGIN
+        PERFORM public.owner_update_company(coB, 'Iso B Editada', 'Iso B Fantasia', '11.222.333/0001-81', 'IE-1');
+    EXCEPTION WHEN OTHERS THEN falhas := falhas || E'\nFALHOU: dono nao consegue editar empresa (' || SQLERRM || ')'; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.owner_update_company(coB, 'X', 'Y', '11.222.333/0001-82', NULL);
+        falhas := falhas || E'\nFALHOU: dono gravou CNPJ invalido';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+    total := total + 1; SELECT count(*) INTO n FROM public.companies WHERE id = coB AND nome_fantasia = 'Iso B Fantasia' AND cnpj = '11.222.333/0001-81';
+    IF n <> 1 THEN falhas := falhas || E'\nFALHOU: edicao da empresa nao foi gravada formatada'; END IF;
+
+    -- dono SEM MFA (aal1) e RH comum nao usam as funcoes de empresas
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    BEGIN
+        PERFORM * FROM public.owner_companies_detail();
+        falhas := falhas || E'\nFALHOU: dono sem MFA lista empresas';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    BEGIN
+        PERFORM * FROM public.owner_companies_detail();
+        falhas := falhas || E'\nFALHOU: RH comum lista todas as empresas da plataforma';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN
+        PERFORM public.owner_update_company(coB, 'Hack', 'Hack', '11.222.333/0001-81', NULL);
+        falhas := falhas || E'\nFALHOU: RH comum editou outra empresa';
     EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
