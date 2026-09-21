@@ -35,13 +35,15 @@ async function fetchEmployees(): Promise<EmployeeRow[]> {
   const data = await fetchAllRows<any>((from, to) =>
     supabase
       .from('profiles')
-      .select('id, full_name, email, cargo, departamento, data_admissao, gestor:profiles!gestor_id(full_name)')
+      .select('id, full_name, email, cargo, departamento, data_admissao, gestor_id')
       .eq('is_active', true)
       .eq('is_platform_owner', false)
       .order('full_name')
       .order('id')
       .range(from, to),
   );
+  // O nome do gestor vem da propria lista: o "embed" de perfil com perfil volta como lista vazia no PostgREST.
+  const nameById = new Map<string, string>(data.map((p: any) => [p.id, p.full_name]));
   return data.map((p: any) => ({
     id: p.id,
     fullName: p.full_name,
@@ -49,7 +51,7 @@ async function fetchEmployees(): Promise<EmployeeRow[]> {
     cargo: p.cargo ?? '',
     departamento: p.departamento ?? '',
     admissionDate: p.data_admissao ?? null,
-    gestorName: p.gestor?.full_name ?? null,
+    gestorName: (p.gestor_id && nameById.get(p.gestor_id)) || null,
   }));
 }
 

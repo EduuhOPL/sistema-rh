@@ -1,11 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, MotionConfig } from 'motion/react';
+import { motion, MotionConfig, useScroll, useTransform } from 'motion/react';
 import '@fontsource/playfair-display/400.css';
 import { Cube } from './Cube';
 import { ContactForm } from './ContactForm';
+import { ProductWindow } from './ProductWindow';
 import {
-  ACTIVE_HEADLINE, BADGES, DOMAINS, FEATURES, HEADLINE_OPTIONS, HERO, RECORD_SAMPLE, SECURITY, STEPS,
+  ACTIVE_HEADLINE, BADGES, DISCLAIMER, DOMAINS, FEATURES, HEADLINE_OPTIONS, HERO, RECORD_SAMPLE, SECURITY, SHOWCASES, STEPS,
+  Feature,
 } from './content';
 
 // Identidade do sistema em fundo escuro: canvas = nav-bg, fio = nav-line, texto = nav-text.
@@ -13,6 +15,15 @@ const SERIF = { fontFamily: '"Playfair Display", Georgia, serif', letterSpacing:
 const WRAP = 'mx-auto w-full max-w-[1200px] px-6';
 const GHOST =
   'inline-flex items-center rounded-[6px] border border-nav-line px-4 py-2.5 text-sm text-white transition-colors duration-150 hover:border-white';
+
+// Classes estaticas (o Tailwind precisa enxergar o texto completo): larguras assimetricas na horizontal.
+const SPAN: Record<number, string> = {
+  3: 'md:col-span-3',
+  4: 'md:col-span-4',
+  5: 'md:col-span-5',
+  7: 'md:col-span-7',
+  8: 'md:col-span-8',
+};
 
 /** Entra suave ao aparecer na tela (fade + deslize), uma unica vez. */
 const Reveal: React.FC<{ children: React.ReactNode; delay?: number; className?: string }> = ({ children, delay = 0, className }) => (
@@ -35,19 +46,32 @@ const SectionTitle: React.FC<{ eyebrow: string; title: string; text?: string }> 
   </Reveal>
 );
 
-const Card: React.FC<{ tag: string; title: string; text: string; delay?: number }> = ({ tag, title, text, delay }) => (
-  <Reveal delay={delay}>
-    <div className="h-full rounded-2xl border border-nav-line p-8 transition-colors duration-150 hover:border-nav-group">
-      <span className="font-mono text-xs text-blue-400">{tag}</span>
-      <h3 className="mt-3 text-xl text-white">{title}</h3>
-      <p className="mt-2 text-[15px] leading-relaxed text-nav-text">{text}</p>
-    </div>
-  </Reveal>
+/**
+ * Grade de 12 colunas: cada card tem largura propria (assimetria so na horizontal) e TODAS as linhas
+ * tem a mesma altura (auto-rows-fr) - o tamanho vertical e igual para todos os cards.
+ */
+const CardGrid: React.FC<{ items: ReadonlyArray<Feature | { tag: string; title: string; text: string; span: 3 | 4 | 5 }> }> = ({ items }) => (
+  <div className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-12">
+    {items.map((f, i) => (
+      <Reveal key={f.tag + f.title} delay={(i % 3) * 0.06} className={`${SPAN[f.span]} min-h-[200px]`}>
+        <div className="flex h-full flex-col rounded-2xl border border-nav-line p-8 transition-colors duration-150 hover:border-nav-group">
+          <span className="font-mono text-xs text-blue-400">{f.tag}</span>
+          <h3 className="mt-3 text-xl text-white">{f.title}</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-nav-text">{f.text}</p>
+        </div>
+      </Reveal>
+    ))}
+  </div>
 );
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const headline = HEADLINE_OPTIONS[ACTIVE_HEADLINE];
+
+  // janela de produto do hero: sobe levemente ao rolar
+  const shotRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: shotRef, offset: ['start end', 'end start'] });
+  const shotY = useTransform(scrollYProgress, [0, 1], [50, -50]);
 
   // titulo/descricao proprios e rolagem suave, restaurados ao sair
   useEffect(() => {
@@ -78,6 +102,7 @@ export const LandingPage: React.FC = () => {
               <span className="text-lg font-semibold tracking-tight">RH</span>
             </a>
             <nav aria-label="Principal" className="hidden items-center gap-7 text-sm text-slate-200 md:flex">
+              <a className="transition-colors duration-150 hover:text-white" href="#produto">Produto</a>
               <a className="transition-colors duration-150 hover:text-white" href="#recursos">Recursos</a>
               <a className="transition-colors duration-150 hover:text-white" href="#seguranca">Segurança</a>
               <a className="transition-colors duration-150 hover:text-white" href="#como-funciona">Como funciona</a>
@@ -91,7 +116,7 @@ export const LandingPage: React.FC = () => {
 
         <main id="topo">
           {/* ------------------------------------------------ HERO */}
-          <section className={`${WRAP} grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[1.7fr_1fr]`}>
+          <section className={`${WRAP} grid items-center gap-12 pb-10 pt-20 sm:pt-28 lg:grid-cols-[1.7fr_1fr]`}>
             <div>
               <motion.p
                 initial={{ opacity: 0, y: 12 }}
@@ -137,7 +162,7 @@ export const LandingPage: React.FC = () => {
                 transition={{ duration: 0.6, ease: 'easeOut', delay: 0.55 }}
               >
                 <a className={GHOST} href="#contato">Falar com a gente</a>
-                <a className={`${GHOST} text-nav-text`} href="#recursos">Conhecer os recursos ›</a>
+                <a className={`${GHOST} text-nav-text`} href="#produto">Ver o sistema ›</a>
               </motion.div>
             </div>
 
@@ -151,6 +176,23 @@ export const LandingPage: React.FC = () => {
                 <Cube size={220} />
               </div>
             </motion.div>
+          </section>
+
+          {/* ------------------------------------------------ JANELA DE PRODUTO (painel executivo) */}
+          <section id="produto" className={`${WRAP} scroll-mt-24 pb-16`}>
+            <motion.div ref={shotRef} style={{ y: shotY }}>
+              <Reveal>
+                <ProductWindow
+                  src="/landing/painel.webp"
+                  alt="Painel executivo do Grid RH com headcount, presença, batidas do dia e aprovações pendentes"
+                  label="estratégia / visão geral executiva"
+                  width={2160}
+                  height={1350}
+                  priority
+                />
+              </Reveal>
+            </motion.div>
+            <p className="mt-4 text-center font-mono text-xs text-nav-group">{DISCLAIMER}</p>
           </section>
 
           {/* ------------------------------------------------ SELOS */}
@@ -167,17 +209,39 @@ export const LandingPage: React.FC = () => {
             </Reveal>
           </section>
 
-          {/* ------------------------------------------------ RECURSOS */}
+          {/* ------------------------------------------------ VITRINES: texto + captura, alternando */}
+          <section aria-label="O sistema por dentro" className={`${WRAP} space-y-24 pb-12 sm:space-y-32`}>
+            {SHOWCASES.map((s, i) => (
+              <div key={s.id} className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+                <div className={`${i % 2 === 0 ? 'lg:col-span-5' : 'lg:col-span-5 lg:order-2'}`}>
+                  <SectionTitle eyebrow={s.eyebrow} title={s.title} text={s.text} />
+                  <Reveal delay={0.1}>
+                    <ul className="mt-6 space-y-2.5 text-[15px] text-slate-200">
+                      {s.bullets.map((b) => (
+                        <li key={b} className="flex gap-3">
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Reveal>
+                </div>
+                <Reveal delay={0.1} className={`${i % 2 === 0 ? 'lg:col-span-7' : 'lg:col-span-7 lg:order-1'} ${s.id === 'ponto' ? 'mx-auto w-full max-w-[520px] lg:max-w-none' : ''}`}>
+                  <ProductWindow src={s.image} alt={s.alt} label={s.label} width={s.width} height={s.height} />
+                </Reveal>
+              </div>
+            ))}
+          </section>
+
+          {/* ------------------------------------------------ RECURSOS (cards assimetricos) */}
           <section id="recursos" className={`${WRAP} scroll-mt-24 py-20`}>
             <SectionTitle
               eyebrow="recursos"
               title="Do registro do ponto ao holerite."
               text="O que o sistema entrega hoje, em um só lugar e com um só acesso."
             />
-            <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f, i) => (
-                <Card key={f.tag} {...f} delay={(i % 3) * 0.06} />
-              ))}
+            <div className="mt-12">
+              <CardGrid items={FEATURES} />
             </div>
 
             <Reveal className="mt-4">
@@ -226,34 +290,24 @@ export const LandingPage: React.FC = () => {
             </div>
           </section>
 
-          {/* ------------------------------------------------ SEGURANCA */}
+          {/* ------------------------------------------------ SEGURANCA (cards assimetricos) */}
           <section id="seguranca" className={`${WRAP} scroll-mt-24 py-20`}>
             <SectionTitle
               eyebrow="segurança e privacidade"
               title="Dados de pessoas exigem cuidado."
               text="Proteções aplicadas no banco de dados, não só na tela."
             />
-            <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {SECURITY.map((s, i) => (
-                <Card key={s.tag} {...s} delay={(i % 3) * 0.06} />
-              ))}
+            <div className="mt-12">
+              <CardGrid items={SECURITY} />
             </div>
           </section>
 
-          {/* ------------------------------------------------ COMO FUNCIONA */}
+          {/* ------------------------------------------------ COMO FUNCIONA (cards assimetricos) */}
           <section id="como-funciona" className={`${WRAP} scroll-mt-24 py-20`}>
             <SectionTitle eyebrow="como funciona" title="Da conversa ao primeiro ponto." />
-            <ol className="mt-12 grid gap-4 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <Reveal key={s.n} delay={i * 0.08}>
-                  <li className="h-full rounded-2xl border border-nav-line p-8">
-                    <span className="font-mono text-sm text-blue-400">{s.n}</span>
-                    <h3 className="mt-3 text-xl text-white">{s.title}</h3>
-                    <p className="mt-2 text-[15px] leading-relaxed text-nav-text">{s.text}</p>
-                  </li>
-                </Reveal>
-              ))}
-            </ol>
+            <div className="mt-12">
+              <CardGrid items={STEPS.map((s) => ({ tag: s.n, title: s.title, text: s.text, span: s.span }))} />
+            </div>
           </section>
 
           {/* ------------------------------------------------ CONTATO */}
@@ -274,7 +328,7 @@ export const LandingPage: React.FC = () => {
         {/* ------------------------------------------------ RODAPE */}
         <footer className="border-t border-nav-line">
           <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-nav-text`}>
-            <span>© {new Date().getFullYear()} Grid RH</span>
+            <span>© {new Date().getFullYear()} Grid RH · {DISCLAIMER}</span>
             <button onClick={() => navigate('/entrar')} className="transition-colors duration-150 hover:text-white">
               Entrar no sistema
             </button>
