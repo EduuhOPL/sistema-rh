@@ -4,5 +4,20 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=(), geolocation=(self)" },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; frame-src https://www.youtube.com; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://bhssktyrytxuwycwdjdp.supabase.co https://images.unsplash.com; connect-src 'self' https://bhssktyrytxuwycwdjdp.supabase.co wss://bhssktyrytxuwycwdjdp.supabase.co https://cdn.jsdelivr.net https://viacep.com.br https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.sentry.io"
+        }
+      ]
+    }
   ]
 }
