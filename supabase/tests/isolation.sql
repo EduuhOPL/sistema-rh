@@ -316,19 +316,21 @@ FALHOU: funcoes do dono da plataforma abertas sem MFA';
     RESET ROLE;
 
     -- ---------------------------------------------------------------- cobranca: precos e bloqueio
-    -- precos (valores de exemplo padrao: minimo 199,00 ate 15; 16-100 a 12,00; 101+ a 9,00)
+    -- precos: le os valores ATUAIS de billing_settings (minimo 2.500,00; faixa 1-10 a 50,00/colaborador,
+    -- 11+ a 30,00/colaborador). Se o dono mudar os precos em Assinaturas & Planos, estes numeros
+    -- ficam desatualizados de novo — nao e falha de seguranca, e so recalcular e atualizar aqui.
     total := total + 1; SELECT public.compute_monthly_price_cents(10) INTO n;
-    IF n <> 19900 THEN falhas := falhas || E'\nFALHOU: preco de 10 colaboradores = ' || n || ' (esperado 19900)'; END IF;
+    IF n <> 300000 THEN falhas := falhas || E'\nFALHOU: preco de 10 colaboradores = ' || n || ' (esperado 300000)'; END IF;
     total := total + 1; SELECT public.compute_monthly_price_cents(15) INTO n;
-    IF n <> 19900 THEN falhas := falhas || E'\nFALHOU: preco de 15 colaboradores = ' || n || ' (esperado 19900)'; END IF;
+    IF n <> 315000 THEN falhas := falhas || E'\nFALHOU: preco de 15 colaboradores = ' || n || ' (esperado 315000)'; END IF;
     total := total + 1; SELECT public.compute_monthly_price_cents(16) INTO n;
-    IF n <> 21100 THEN falhas := falhas || E'\nFALHOU: preco de 16 colaboradores = ' || n || ' (esperado 21100)'; END IF;
+    IF n <> 318000 THEN falhas := falhas || E'\nFALHOU: preco de 16 colaboradores = ' || n || ' (esperado 318000)'; END IF;
     total := total + 1; SELECT public.compute_monthly_price_cents(50) INTO n;
-    IF n <> 61900 THEN falhas := falhas || E'\nFALHOU: preco de 50 colaboradores = ' || n || ' (esperado 61900)'; END IF;
+    IF n <> 420000 THEN falhas := falhas || E'\nFALHOU: preco de 50 colaboradores = ' || n || ' (esperado 420000)'; END IF;
     total := total + 1; SELECT public.compute_monthly_price_cents(200) INTO n;
-    IF n <> 211900 THEN falhas := falhas || E'\nFALHOU: preco de 200 colaboradores = ' || n || ' (esperado 211900)'; END IF;
+    IF n <> 870000 THEN falhas := falhas || E'\nFALHOU: preco de 200 colaboradores = ' || n || ' (esperado 870000)'; END IF;
     total := total + 1; SELECT public.compute_monthly_price_cents(500) INTO n;
-    IF n <> 481900 THEN falhas := falhas || E'\nFALHOU: preco de 500 colaboradores = ' || n || ' (esperado 481900)'; END IF;
+    IF n <> 1770000 THEN falhas := falhas || E'\nFALHOU: preco de 500 colaboradores = ' || n || ' (esperado 1770000)'; END IF;
 
     -- empresa nova nasce em teste gratis e nao e bloqueada
     total := total + 1;
