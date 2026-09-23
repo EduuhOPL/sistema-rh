@@ -179,21 +179,13 @@ export const OnboardingScreen: React.FC = () => {
       return;
     }
 
-    const { data: activeCompanyId, error: callerError } = await supabase.rpc('current_user_company_id');
-    const caller = activeCompanyId ? { company_id: activeCompanyId as string } : null;
-
-    if (callerError || !caller?.company_id) {
-      setIsSubmitting(false);
-      setSubmitError('Não foi possível identificar sua empresa. Tente novamente.');
-      return;
-    }
-
-    // Cria o profile como pendente de aprovação (is_active = false) — a Mesa de
-    // Validação do RH (OnboardingValidationScreen) revisa e ativa o cadastro.
-    const { data: newProfile, error } = await supabase
-      .from('profiles')
-      .insert({
-        company_id: caller.company_id,
+    // Cria o login de verdade ja com o ID final (so pendente, is_active=false) —
+    // e o mesmo ID que os documentos anexados abaixo vao referenciar, entao nao ha
+    // reconciliacao depois: quando a Mesa de Validacao aprovar, so ativa o cadastro
+    // e gera o link de acesso (Edge Function invite-employee, acao "admit").
+    const { data: admitData, error: admitError } = await supabase.functions.invoke('invite-employee', {
+      body: {
+        action: 'admit',
         full_name: formData.fullName,
         cpf: formData.cpf,
         email: formData.email,
@@ -202,16 +194,24 @@ export const OnboardingScreen: React.FC = () => {
         birth_date: formData.birthDate || null,
         rg_number: formData.rgNumber || null,
         mother_name: formData.motherName || null,
-        is_active: false,
-      })
-      .select('id')
-      .single();
+      },
+    });
 
-    if (error || !newProfile) {
+    if (admitError || !admitData?.success) {
+      let message = admitData?.error as string | undefined;
+      if (!message) {
+        try {
+          message = (await (admitError as any)?.context?.json?.())?.error;
+        } catch { /* mantem a mensagem generica */ }
+      }
       setIsSubmitting(false);
-      setSubmitError(error?.message || 'Não foi possível enviar a admissão. Tente novamente.');
+      setSubmitError(message || admitError?.message || 'Não foi possível enviar a admissão. Tente novamente.');
       return;
     }
+
+    const newProfile = { id: admitData.profile_id as string };
+    const { data: activeCompanyId } = await supabase.rpc('current_user_company_id');
+    const caller = { company_id: activeCompanyId as string };
 
     // Anexa a foto da CNH lida no passo 1 ao dossiê do candidato, para o RH
     // conferir o documento original na Mesa de Validação (não é só a leitura

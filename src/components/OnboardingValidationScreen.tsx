@@ -1,12 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { FileImage } from 'lucide-react';
-import { PageHeader, Card, Badge, HoldToConfirm } from './ui';
+import { PageHeader, Card, Badge, HoldToConfirm, Modal } from './ui';
 import { useOnboardingValidationData, PendingCandidate } from './onboarding-validation/useOnboardingValidationData';
 
 export const OnboardingValidationScreen: React.FC = () => {
   const { candidates, loading, approveCandidate, viewCandidateDocument } = useOnboardingValidationData();
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [linkInfo, setLinkInfo] = useState<{ name: string; email: string; link: string } | null>(null);
+
+  const copyLink = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast('Link copiado.');
+      setTimeout(() => setToast(null), 3000);
+    } catch {
+      setToast('Não foi possível copiar automaticamente — selecione e copie manualmente.');
+      setTimeout(() => setToast(null), 4000);
+    }
+  };
 
   useEffect(() => {
     if (!selectedCandidateId && candidates.length > 0) {
@@ -28,10 +40,11 @@ export const OnboardingValidationScreen: React.FC = () => {
 
   const handleApproveCandidate = async (candidate: PendingCandidate) => {
     try {
-      await approveCandidate(candidate.id);
-      setToast(`Admissão de ${candidate.fullName} aprovada e perfil ativado no sistema!`);
+      const { accessLink, email } = await approveCandidate(candidate.id);
+      setToast(`Admissão de ${candidate.fullName} aprovada e login liberado!`);
       setTimeout(() => setToast(null), 4000);
       setSelectedCandidateId(null);
+      if (accessLink) setLinkInfo({ name: candidate.fullName, email, link: accessLink });
     } catch (err: any) {
       setToast(err?.message || 'Não foi possível aprovar a admissão.');
       setTimeout(() => setToast(null), 4000);
@@ -160,6 +173,32 @@ export const OnboardingValidationScreen: React.FC = () => {
           )}
         </div>
       )}
+
+      <Modal isOpen={!!linkInfo} onClose={() => setLinkInfo(null)} title={linkInfo ? `Admissão de "${linkInfo.name}" aprovada` : ''}>
+        {linkInfo && (
+          <div className="space-y-3 text-xs">
+            <p className="text-ink-muted">
+              Envie este link para <strong>{linkInfo.email}</strong>. Ele abre a tela para o colaborador definir a própria senha
+              (nenhuma senha passa por aqui). O link expira depois de usado.
+            </p>
+            <textarea
+              readOnly
+              rows={4}
+              value={linkInfo.link}
+              className="w-full rounded-xl border border-line bg-app-surface p-2.5 font-mono text-xs text-ink"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setLinkInfo(null)} className="px-4 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:bg-app-raised">
+                Fechar
+              </button>
+              <button onClick={() => copyLink(linkInfo.link)} className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover">
+                Copiar link
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

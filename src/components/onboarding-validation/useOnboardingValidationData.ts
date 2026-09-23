@@ -5,6 +5,7 @@ import { getHrDocumentSignedUrl } from '../../lib/storage/hrDocuments';
 export interface PendingCandidate {
   id: string;
   fullName: string;
+  email: string;
   cpf: string;
   birthDate: string | null;
   rgNumber: string | null;
@@ -20,7 +21,7 @@ async function fetchPendingCandidates(): Promise<PendingCandidate[]> {
 
   const { data, error } = await supabase
     .from('profiles_detail')
-    .select('id, full_name, cpf, birth_date, rg_number, mother_name, cargo, departamento, created_at')
+    .select('id, full_name, email, cpf, birth_date, rg_number, mother_name, cargo, departamento, created_at')
     .eq('is_active', false)
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -40,6 +41,7 @@ async function fetchPendingCandidates(): Promise<PendingCandidate[]> {
   return (data ?? []).map((p: any) => ({
     id: p.id,
     fullName: p.full_name,
+    email: p.email || '',
     cpf: p.cpf || 'Não informado',
     birthDate: p.birth_date,
     rgNumber: p.rg_number,
@@ -60,9 +62,20 @@ export function useOnboardingValidationData() {
   });
 
   const approveMutation = useMutation({
-    mutationFn: async (candidateId: string) => {
-      const { error } = await supabase.from('profiles').update({ is_active: true }).eq('id', candidateId);
-      if (error) throw error;
+    mutationFn: async (candidateId: string): Promise<{ accessLink: string | null; email: string }> => {
+      const { data, error } = await supabase.functions.invoke('invite-employee', {
+        body: { action: 'approve', profile_id: candidateId },
+      });
+      if (error || !data?.success) {
+        let message = data?.error as string | undefined;
+        if (!message) {
+          try {
+            message = (await (error as any)?.context?.json?.())?.error;
+          } catch { /* mantem a mensagem generica */ }
+        }
+        throw new Error(message || error?.message || 'Não foi possível aprovar a admissão.');
+      }
+      return { accessLink: data.access_link ?? null, email: data.email };
     },
     onSuccess: (_data, candidateId) => {
       queryClient.setQueryData<PendingCandidate[]>(['pending-admissions'], (old) => (old ?? []).filter((c) => c.id !== candidateId));

@@ -1,11 +1,18 @@
 // ==============================================================================
 // SUPABASE EDGE FUNCTION: invite-employee
-// Uso: gestor ou RH_ADMIN da própria empresa. Cria o colaborador com um login de
-// verdade (o organograma e a ficha antes só inseriam a linha em `profiles`, sem
-// conta em auth.users — ninguém conseguia entrar) e devolve um link para o
-// colaborador DEFINIR A PRÓPRIA SENHA (nenhuma senha trafega por aqui).
+// Uso: gestor ou RH_ADMIN da própria empresa. Cria colaboradores com login de
+// verdade — antes, tanto o organograma quanto a Admissão Digital só inseriam a
+// linha em `profiles`, sem nunca criar a conta em auth.users: a pessoa nunca
+// conseguia entrar. Nenhuma senha passa por aqui, só o link de defini-la.
 // Nunca cria RH_ADMIN (isso continua exclusivo do dono da plataforma, via
 // owner-companies) — só COLABORADOR ou GESTOR.
+//
+// action "invite":  organograma. Cria o login já ATIVO.
+// action "admit":   Admissão Digital (passo 1). Cria o login já com o ID final,
+//                   mas PENDENTE (is_active=false) — evita reconciliar IDs depois:
+//                   os documentos anexados no mesmo passo já apontam pro ID certo.
+// action "approve": Mesa de Validação (aprovação). Ativa o cadastro pendente e só
+//                   ENTÃO gera o link de acesso — antes da aprovação ele não existe.
 // ==============================================================================
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -46,7 +53,7 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // ---- identidade: gestor ou RH_ADMIN da própria empresa ----
+    // ---- identidade: gestor ou RH_ADMIN (com MFA) da própria empresa ----
     const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
     if (!jwt) return json(401, { success: false, error: 'Acesso não autenticado.' });
 
@@ -61,7 +68,7 @@ Deno.serve(async (req: Request) => {
       .eq('id', authData.user.id)
       .single();
     if (!caller?.company_id || (caller.role !== 'RH_ADMIN' && caller.role !== 'GESTOR')) {
-      return json(403, { success: false, error: 'Apenas gestores ou administradores de RH podem convidar colaboradores.' });
+      return json(403, { success: false, error: 'Apenas gestores ou administradores de RH podem gerenciar colaboradores.' });
     }
     if (caller.role === 'RH_ADMIN') {
       let aal = 'aal1';
@@ -78,6 +85,95 @@ Deno.serve(async (req: Request) => {
       return json(400, { success: false, error: 'Corpo inválido.' });
     }
 
+    const audit = (targetResource: string, details: string) =>
+      admin.from('audit_logs').insert({
+        company_id: caller.company_id,
+        actor_id: caller.id,
+        actor_email: caller.email,
+        action_type: 'INSERT',
+        target_resource: targetResource,
+        details,
+      });
+
+    // ============================ APPROVE (Mesa de Validação) ============================
+    if (body.action === 'approve') {
+      const profileId = String(body.profile_id ?? '');
+      if (!profileId) return json(400, { success: false, error: 'Informe o candidato.' });
+
+      const { data: pending } = await admin
+        .from('profiles')
+        .select('id, full_name, email, is_active, company_id')
+        .eq('id', profileId)
+        .single();
+      if (!pending || pending.company_id !== caller.company_id) {
+        return json(404, { success: false, error: 'Candidato não encontrado nesta empresa.' });
+      }
+      if (pending.is_active) return json(409, { success: false, error: 'Este cadastro já foi aprovado.' });
+      if (!pending.email) return json(400, { success: false, error: 'Candidato sem e-mail cadastrado — não é possível gerar o acesso.' });
+
+      const { error: activateErr } = await admin.from('profiles').update({ is_active: true }).eq('id', profileId);
+      if (activateErr) return json(500, { success: false, error: 'Não foi possível ativar o cadastro.' });
+
+      const { data: link } = await admin.auth.admin.generateLink({
+        type: 'recovery',
+        email: pending.email,
+        options: { redirectTo: ALLOWED_ORIGINS[0] },
+      });
+
+      await audit(`Admissão ${pending.full_name}`, 'Admissão aprovada e login liberado pela Mesa de Validação.');
+
+      return json(200, {
+        success: true,
+        email: pending.email,
+        access_link: link?.properties?.action_link ?? null,
+      });
+    }
+
+    // ============================ ADMIT (Admissão Digital) ============================
+    if (body.action === 'admit') {
+      const fullName = String(body.full_name ?? '').trim();
+      const email = String(body.email ?? '').trim().toLowerCase();
+      if (!fullName) return json(400, { success: false, error: 'Informe o nome completo.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { success: false, error: 'E-mail inválido.' });
+
+      const { data: created, error: userErr } = await admin.auth.admin.createUser({
+        email,
+        password: randomPassword(),
+        email_confirm: true,
+      });
+      if (userErr || !created?.user) {
+        const exists = /already|registered|exists/i.test(userErr?.message ?? '');
+        return json(exists ? 409 : 500, {
+          success: false,
+          error: exists ? 'Já existe um usuário com este e-mail.' : 'Não foi possível criar o usuário de acesso.',
+        });
+      }
+      const userId = created.user.id;
+
+      const { error: profileErr } = await admin.from('profiles').insert({
+        id: userId,
+        company_id: caller.company_id,
+        full_name: fullName,
+        email,
+        cpf: body.cpf ? String(body.cpf) : null,
+        cargo: body.cargo ? String(body.cargo) : null,
+        departamento: body.departamento ? String(body.departamento) : null,
+        birth_date: body.birth_date || null,
+        rg_number: body.rg_number ? String(body.rg_number) : null,
+        mother_name: body.mother_name ? String(body.mother_name) : null,
+        is_active: false, // pendente ate a Mesa de Validacao aprovar
+      });
+      if (profileErr) {
+        await admin.auth.admin.deleteUser(userId);
+        return json(500, { success: false, error: 'Não foi possível registrar a admissão.' });
+      }
+
+      await audit(`Admissão ${fullName}`, 'Admissão iniciada (aguardando validação do RH).');
+
+      return json(200, { success: true, profile_id: userId });
+    }
+
+    // ============================ INVITE (organograma) ============================
     const fullName = String(body.full_name ?? '').trim();
     const email = String(body.email ?? '').trim().toLowerCase();
     const cargo = String(body.cargo ?? '').trim();
@@ -131,14 +227,7 @@ Deno.serve(async (req: Request) => {
       options: { redirectTo: ALLOWED_ORIGINS[0] },
     });
 
-    await admin.from('audit_logs').insert({
-      company_id: caller.company_id,
-      actor_id: caller.id,
-      actor_email: caller.email,
-      action_type: 'INSERT',
-      target_resource: `Colaborador ${fullName}`,
-      details: 'Colaborador convidado (conta de acesso criada) via organograma.',
-    });
+    await audit(`Colaborador ${fullName}`, 'Colaborador convidado (conta de acesso criada) via organograma.');
 
     return json(200, {
       success: true,

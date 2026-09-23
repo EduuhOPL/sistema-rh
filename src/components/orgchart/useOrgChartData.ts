@@ -107,6 +107,7 @@ export function useOrgChartData() {
     // profiles nao gera conta em auth.users e o colaborador nunca conseguiria entrar.
     const { data, error } = await supabase.functions.invoke('invite-employee', {
       body: {
+        action: 'invite',
         full_name: formData.fullName,
         email: formData.email,
         cargo: formData.cargo,
