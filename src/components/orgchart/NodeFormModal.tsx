@@ -72,14 +72,18 @@ export const NodeFormModal: React.FC<NodeFormModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">E-mail Corporativo</label>
+          <label className="block text-xs font-bold text-slate-700 mb-1">E-mail Corporativo {!editingNode && '*'}</label>
           <input
             type="email"
+            required={!editingNode}
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             placeholder="colaborador@empresa.com"
             className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 focus:outline-none focus:border-accent"
           />
+          {!editingNode && (
+            <p className="mt-1 text-[11px] text-slate-500">É para este e-mail que vai o link de acesso do colaborador.</p>
+          )}
         </div>
 
         <div>

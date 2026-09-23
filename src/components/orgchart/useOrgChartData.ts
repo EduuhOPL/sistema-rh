@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { NodePosition, OrgNodeFormData, OrgProfile } from './types';
 import { calculateAutoLayout } from './layoutEngine';
 
-type Result = { ok: boolean; message: string };
+type Result = { ok: boolean; message: string; accessLink?: string | null };
 
 export function useOrgChartData() {
   const { profile } = useAuth();
@@ -99,25 +99,34 @@ export function useOrgChartData() {
     if (!profile?.companyId) {
       return { ok: false, message: 'Não foi possível identificar sua empresa. Tente novamente.' };
     }
+    if (!formData.email.trim()) {
+      return { ok: false, message: 'Informe o e-mail — é para onde vai o link de acesso do colaborador.' };
+    }
 
-    const { data: inserted, error } = await supabase
-      .from('profiles')
-      .insert({
-        company_id: profile.companyId,
+    // Cria o login de verdade (Edge Function, service_role): so um INSERT direto em
+    // profiles nao gera conta em auth.users e o colaborador nunca conseguiria entrar.
+    const { data, error } = await supabase.functions.invoke('invite-employee', {
+      body: {
         full_name: formData.fullName,
+        email: formData.email,
         cargo: formData.cargo,
         departamento: formData.departamento,
-        email: formData.email,
         gestor_id: gestorVal,
-        is_active: true,
-      })
-      .select('id')
-      .single();
+      },
+    });
 
-    if (error || !inserted) return { ok: false, message: error?.message || 'Não foi possível criar o colaborador.' };
+    if (error || !data?.success) {
+      let message = data?.error as string | undefined;
+      if (!message) {
+        try {
+          message = (await (error as any)?.context?.json?.())?.error;
+        } catch { /* mantem a mensagem generica */ }
+      }
+      return { ok: false, message: message || error?.message || 'Não foi possível convidar o colaborador.' };
+    }
 
     const newProfile: OrgProfile = {
-      id: inserted.id,
+      id: data.profile_id,
       fullName: formData.fullName,
       cargo: formData.cargo || 'Novo Cargo',
       departamento: formData.departamento || 'Geral',
@@ -128,7 +137,11 @@ export function useOrgChartData() {
     setFlatProfiles(updatedList);
     setNodePositions(calculateAutoLayout(updatedList));
 
-    return { ok: true, message: `Novo colaborador "${formData.fullName}" inserido no organograma.` };
+    return {
+      ok: true,
+      message: `Colaborador "${formData.fullName}" convidado — envie o link de acesso a ele.`,
+      accessLink: data.access_link ?? null,
+    };
   };
 
   const deleteNode = async (node: OrgProfile): Promise<Result> => {

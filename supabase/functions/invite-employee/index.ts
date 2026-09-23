@@ -1,0 +1,152 @@
+// ==============================================================================
+// SUPABASE EDGE FUNCTION: invite-employee
+// Uso: gestor ou RH_ADMIN da própria empresa. Cria o colaborador com um login de
+// verdade (o organograma e a ficha antes só inseriam a linha em `profiles`, sem
+// conta em auth.users — ninguém conseguia entrar) e devolve um link para o
+// colaborador DEFINIR A PRÓPRIA SENHA (nenhuma senha trafega por aqui).
+// Nunca cria RH_ADMIN (isso continua exclusivo do dono da plataforma, via
+// owner-companies) — só COLABORADOR ou GESTOR.
+// ==============================================================================
+
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || 'https://sistema-rh-psi.vercel.app,http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim());
+
+function buildCors(req: Request): Record<string, string> {
+  const origin = req.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  };
+}
+
+function randomPassword(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') + 'Aa1!';
+}
+
+const ALLOWED_ROLES = ['COLABORADOR', 'GESTOR'];
+
+Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCors(req);
+  const json = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
+    if (!supabaseUrl || !serviceKey || !anonKey) return json(500, { success: false, error: 'Função mal configurada.' });
+
+    const admin = createClient(supabaseUrl, serviceKey);
+
+    // ---- identidade: gestor ou RH_ADMIN da própria empresa ----
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) return json(401, { success: false, error: 'Acesso não autenticado.' });
+
+    const { data: authData, error: authErr } = await createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+    }).auth.getUser();
+    if (authErr || !authData?.user) return json(401, { success: false, error: 'Sessão inválida ou expirada.' });
+
+    const { data: caller } = await admin
+      .from('profiles')
+      .select('id, email, company_id, role, is_platform_owner')
+      .eq('id', authData.user.id)
+      .single();
+    if (!caller?.company_id || (caller.role !== 'RH_ADMIN' && caller.role !== 'GESTOR')) {
+      return json(403, { success: false, error: 'Apenas gestores ou administradores de RH podem convidar colaboradores.' });
+    }
+    if (caller.role === 'RH_ADMIN') {
+      let aal = 'aal1';
+      try {
+        aal = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal ?? 'aal1';
+      } catch { /* aal1 */ }
+      if (aal !== 'aal2') return json(403, { success: false, error: 'Confirme o segundo fator (MFA) para continuar.' });
+    }
+
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      return json(400, { success: false, error: 'Corpo inválido.' });
+    }
+
+    const fullName = String(body.full_name ?? '').trim();
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const cargo = String(body.cargo ?? '').trim();
+    const departamento = String(body.departamento ?? '').trim();
+    const role = ALLOWED_ROLES.includes(body.role) ? body.role : 'COLABORADOR';
+    const gestorId = body.gestor_id ? String(body.gestor_id) : null;
+
+    if (!fullName) return json(400, { success: false, error: 'Informe o nome completo.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { success: false, error: 'E-mail inválido.' });
+
+    if (gestorId) {
+      const { data: gestorProfile } = await admin.from('profiles').select('company_id').eq('id', gestorId).maybeSingle();
+      if (!gestorProfile || gestorProfile.company_id !== caller.company_id) {
+        return json(400, { success: false, error: 'Gestor selecionado não pertence à sua empresa.' });
+      }
+    }
+
+    const { data: created, error: userErr } = await admin.auth.admin.createUser({
+      email,
+      password: randomPassword(), // ninguem conhece: o colaborador define a propria senha pelo link
+      email_confirm: true,
+    });
+    if (userErr || !created?.user) {
+      const exists = /already|registered|exists/i.test(userErr?.message ?? '');
+      return json(exists ? 409 : 500, {
+        success: false,
+        error: exists ? 'Já existe um usuário com este e-mail.' : 'Não foi possível criar o usuário de acesso.',
+      });
+    }
+    const userId = created.user.id;
+
+    const { error: profileErr } = await admin.from('profiles').insert({
+      id: userId,
+      company_id: caller.company_id,
+      full_name: fullName,
+      email,
+      role,
+      cargo: cargo || null,
+      departamento: departamento || null,
+      gestor_id: gestorId,
+      is_active: true,
+    });
+    if (profileErr) {
+      await admin.auth.admin.deleteUser(userId);
+      return json(500, { success: false, error: 'Não foi possível criar o perfil do colaborador.' });
+    }
+
+    const { data: link } = await admin.auth.admin.generateLink({
+      type: 'recovery',
+      email,
+      options: { redirectTo: ALLOWED_ORIGINS[0] },
+    });
+
+    await admin.from('audit_logs').insert({
+      company_id: caller.company_id,
+      actor_id: caller.id,
+      actor_email: caller.email,
+      action_type: 'INSERT',
+      target_resource: `Colaborador ${fullName}`,
+      details: 'Colaborador convidado (conta de acesso criada) via organograma.',
+    });
+
+    return json(200, {
+      success: true,
+      profile_id: userId,
+      access_link: link?.properties?.action_link ?? null,
+    });
+  } catch (err: any) {
+    console.error('[invite-employee]', err);
+    return json(500, { success: false, error: 'Erro interno.' });
+  }
+});

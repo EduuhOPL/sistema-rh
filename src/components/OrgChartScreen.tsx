@@ -10,6 +10,7 @@ import { NodeDetailModal } from './orgchart/NodeDetailModal';
 import { NodeFormModal } from './orgchart/NodeFormModal';
 import { MoveGestorModal } from './orgchart/MoveGestorModal';
 import { DeleteNodeModal } from './orgchart/DeleteNodeModal';
+import { Modal } from './ui/Modal';
 
 export const OrgChartScreen: React.FC = () => {
   const { profile } = useAuth();
@@ -36,6 +37,8 @@ export const OrgChartScreen: React.FC = () => {
 
   const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false);
   const [deletingNode, setDeletingNode] = useState<OrgProfile | null>(null);
+
+  const [linkInfo, setLinkInfo] = useState<{ name: string; email: string; link: string } | null>(null);
 
   const { flatProfiles, nodePositions, setNodePositions, isLoading, fetchError, resetLayout, moveNode, saveNode, deleteNode } =
     useOrgChartData();
@@ -110,7 +113,21 @@ export const OrgChartScreen: React.FC = () => {
     e.preventDefault();
     const result = await saveNode(formData, editingNode);
     notify(result);
-    if (result.ok) setFormModalOpen(false);
+    if (result.ok) {
+      setFormModalOpen(false);
+      if (result.accessLink) {
+        setLinkInfo({ name: formData.fullName, email: formData.email, link: result.accessLink });
+      }
+    }
+  };
+
+  const copyLink = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      addNotification({ type: 'success', message: 'Link copiado.' });
+    } catch {
+      addNotification({ type: 'error', message: 'Não foi possível copiar automaticamente — selecione e copie manualmente.' });
+    }
   };
 
   const handleOpenMoveModal = (node: OrgProfile) => {
@@ -227,6 +244,32 @@ export const OrgChartScreen: React.FC = () => {
             onConfirm={handleConfirmDelete}
           />
         )}
+
+        <Modal isOpen={!!linkInfo} onClose={() => setLinkInfo(null)} title={linkInfo ? `Colaborador "${linkInfo.name}" convidado` : ''}>
+          {linkInfo && (
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-600">
+                Envie este link para <strong>{linkInfo.email}</strong>. Ele abre a tela para o colaborador definir a própria senha
+                (nenhuma senha passa por aqui). O link expira depois de usado.
+              </p>
+              <textarea
+                readOnly
+                rows={4}
+                value={linkInfo.link}
+                className="w-full rounded-xl border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-800"
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setLinkInfo(null)} className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                  Fechar
+                </button>
+                <button onClick={() => copyLink(linkInfo.link)} className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-accent-hover">
+                  Copiar link
+                </button>
+              </div>
+            </div>
+          )}
+        </Modal>
       </div>
     </div>
   );
