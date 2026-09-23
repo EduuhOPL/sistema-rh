@@ -129,7 +129,8 @@ export const ContactForm: React.FC = () => {
           className="mt-1 h-4 w-4 rounded border-nav-line accent-blue-500"
         />
         <span>
-          Concordo em ser contatado(a) por e-mail ou telefone sobre o Grid RH. Usaremos estes dados apenas para retornar o contato.
+          Concordo em ser contatado(a) por e-mail ou telefone sobre o Grid RH. Usaremos estes dados apenas para retornar o contato,
+          conforme a <a href="/politica-de-privacidade" className="underline hover:text-white" target="_blank" rel="noreferrer">Política de Privacidade</a>.
         </span>
       </label>
       {errors.consent && <p className="text-xs text-rose-300">{errors.consent}</p>}

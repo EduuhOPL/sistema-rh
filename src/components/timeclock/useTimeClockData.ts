@@ -8,13 +8,15 @@ import { useUIStore } from '../../store/useUIStore';
 import { TimeLog, TimeLogType } from './types';
 import { LOG_TYPE_CONFIG } from './constants';
 import { useGeolocation } from './useGeolocation';
+import { useCompanyGeofence } from './useCompanyGeofence';
 import { useDeviceTrust } from './useDeviceTrust';
 import { saveOfflinePunch, getPendingOfflineCount } from '../../lib/pwa/offlineStorage';
 
 export function useTimeClockData() {
   const { profile } = useAuth();
   const isOffline = usePontoStore((s) => s.isOffline);
-  const { location, captureLocation } = useGeolocation();
+  const companyGeofence = useCompanyGeofence();
+  const { location, captureLocation } = useGeolocation(companyGeofence);
   const { deviceInfo, isDeviceTrusted, registerCurrentDeviceAsTrusted } = useDeviceTrust(profile?.id);
 
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
@@ -254,6 +256,7 @@ export function useTimeClockData() {
     isDeviceTrusted,
     lastReceipt,
     location,
+    companyGeofence,
     handlePinDigit,
     handlePinDelete,
     handlePinClear,

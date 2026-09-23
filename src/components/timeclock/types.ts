@@ -19,7 +19,17 @@ export interface GeoLocationState {
   lng: number | null;
   accuracy: number | null;
   distanceFromCompanyMeters: number | null;
-  isInsideGeofence: boolean;
+  /** null = ainda não sabemos (GPS não capturado, ou empresa sem geocerca configurada) */
+  isInsideGeofence: boolean | null;
   error: string | null;
   fetching: boolean;
+}
+
+/** Geocerca real da empresa do colaborador logado (nunca um valor fixo/inventado). */
+export interface CompanyGeofence {
+  addressLabel: string;
+  enabled: boolean;
+  lat: number | null;
+  lng: number | null;
+  radiusMeters: number;
 }

@@ -1,24 +1,31 @@
 import { useCallback, useState } from 'react';
-import { GeoLocationState } from './types';
-import { COMPANY_COORDS } from './constants';
+import { CompanyGeofence, GeoLocationState } from './types';
 import { calculateHaversineDistanceMeters } from './utils';
 
-export function useGeolocation() {
-  const [location, setLocation] = useState<GeoLocationState>({
-    lat: null,
-    lng: null,
-    accuracy: null,
-    distanceFromCompanyMeters: null,
-    isInsideGeofence: true,
-    error: null,
-    fetching: false,
-  });
+const INITIAL_STATE: GeoLocationState = {
+  lat: null,
+  lng: null,
+  accuracy: null,
+  distanceFromCompanyMeters: null,
+  isInsideGeofence: null,
+  error: null,
+  fetching: false,
+};
 
-  const captureLocation = useCallback((): Promise<{ lat: number; lng: number }> => {
+/**
+ * Captura o GPS real do navegador. Nunca inventa coordenada, distância ou validação:
+ * se o GPS falhar ou a empresa não tiver geocerca configurada, o estado fica "não sabemos"
+ * (null), não "dentro da cerca". A batida de ponto continua permitida sem GPS — quem decide
+ * bloquear ou não é a empresa (campo `enabled`), não este hook.
+ */
+export function useGeolocation(company: CompanyGeofence | null) {
+  const [location, setLocation] = useState<GeoLocationState>(INITIAL_STATE);
+
+  const captureLocation = useCallback((): Promise<{ lat: number | null; lng: number | null }> => {
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
-        setLocation((prev) => ({ ...prev, error: 'GPS não suportado', fetching: false }));
-        resolve({ lat: COMPANY_COORDS.lat, lng: COMPANY_COORDS.lng });
+        setLocation({ ...INITIAL_STATE, error: 'GPS não suportado neste dispositivo' });
+        resolve({ lat: null, lng: null });
         return;
       }
 
@@ -28,39 +35,31 @@ export function useGeolocation() {
         (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
-          const dist = calculateHaversineDistanceMeters(lat, lng, COMPANY_COORDS.lat, COMPANY_COORDS.lng);
-          const isInside = dist <= COMPANY_COORDS.geofenceRadiusMeters;
+          const hasCompanyPoint = company?.lat != null && company?.lng != null;
+          const dist = hasCompanyPoint
+            ? calculateHaversineDistanceMeters(lat, lng, company!.lat!, company!.lng!)
+            : null;
 
           setLocation({
             lat,
             lng,
             accuracy: pos.coords.accuracy,
             distanceFromCompanyMeters: dist,
-            isInsideGeofence: isInside,
+            isInsideGeofence: dist === null ? null : dist <= (company?.radiusMeters ?? 0),
             error: null,
             fetching: false,
           });
 
           resolve({ lat, lng });
         },
-        () => {
-          const fallbackLat = COMPANY_COORDS.lat;
-          const fallbackLng = COMPANY_COORDS.lng;
-          setLocation({
-            lat: fallbackLat,
-            lng: fallbackLng,
-            accuracy: 10,
-            distanceFromCompanyMeters: 35,
-            isInsideGeofence: true,
-            error: null,
-            fetching: false,
-          });
-          resolve({ lat: fallbackLat, lng: fallbackLng });
+        (err) => {
+          setLocation({ ...INITIAL_STATE, error: err.message || 'GPS negado ou indisponível' });
+          resolve({ lat: null, lng: null });
         },
         { enableHighAccuracy: true, timeout: 5000 }
       );
     });
-  }, []);
+  }, [company]);
 
   return { location, captureLocation };
 }

@@ -2,7 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, MotionConfig, useScroll, useTransform } from 'motion/react';
 import '@fontsource/playfair-display/400.css';
-import { Cube } from './Cube';
+import { Brain } from './Brain';
+import { GridRHMark } from '../brand/GridRHMark';
 import { ContactForm } from './ContactForm';
 import { ProductWindow } from './ProductWindow';
 import {
@@ -98,8 +99,8 @@ export const LandingPage: React.FC = () => {
         <header className="sticky top-0 z-40 border-b border-nav-line/60 bg-nav-bg/95 backdrop-blur-[25px]">
           <div className={`${WRAP} flex h-16 items-center justify-between`}>
             <a href="#topo" className="flex items-center gap-2 text-white">
-              <span className="font-mono text-sm tracking-tight">grid</span>
-              <span className="text-lg font-semibold tracking-tight">RH</span>
+              <GridRHMark size={28} ringColor="#F8FAFC" peopleColor="#60A5FA" />
+              <span className="text-lg font-semibold tracking-tight">Grid RH</span>
             </a>
             <nav aria-label="Principal" className="hidden items-center gap-7 text-sm text-slate-200 md:flex">
               <a className="transition-colors duration-150 hover:text-white" href="#produto">Produto</a>
@@ -173,7 +174,7 @@ export const LandingPage: React.FC = () => {
               transition={{ duration: 0.8, ease: 'easeOut', delay: 0.3 }}
             >
               <div className="scale-[0.8] sm:scale-100">
-                <Cube size={220} />
+                <Brain size={280} />
               </div>
             </motion.div>
           </section>
@@ -329,9 +330,13 @@ export const LandingPage: React.FC = () => {
         <footer className="border-t border-nav-line">
           <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-nav-text`}>
             <span>© {new Date().getFullYear()} Grid RH · {DISCLAIMER}</span>
-            <button onClick={() => navigate('/entrar')} className="transition-colors duration-150 hover:text-white">
-              Entrar no sistema
-            </button>
+            <div className="flex items-center gap-6">
+              <a href="/termos-de-uso" className="transition-colors duration-150 hover:text-white">Termos de Uso</a>
+              <a href="/politica-de-privacidade" className="transition-colors duration-150 hover:text-white">Política de Privacidade</a>
+              <button onClick={() => navigate('/entrar')} className="transition-colors duration-150 hover:text-white">
+                Entrar no sistema
+              </button>
+            </div>
           </div>
         </footer>
       </div>

@@ -6,9 +6,3 @@ export const LOG_TYPE_CONFIG: Record<TimeLogType, { label: string; badgeVariant:
   PAUSA_FIM: { label: 'Retorno Almoço / Pausa', badgeVariant: 'info' },
   SAIDA: { label: 'Saída Expediente', badgeVariant: 'danger' },
 };
-
-export const COMPANY_COORDS = {
-  lat: -23.561414,
-  lng: -46.655881,
-  geofenceRadiusMeters: 200,
-};

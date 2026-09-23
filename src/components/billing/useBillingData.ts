@@ -23,6 +23,9 @@ export interface CompanyBilling {
   graceUntil: string | null;
   employees: number;
   monthlyPriceCents: number;
+  billingEmail: string | null;
+  asaasCustomerId: string | null;
+  asaasSubscriptionId: string | null;
 }
 
 export interface InvoiceRow {
@@ -61,6 +64,9 @@ async function fetchOverview(): Promise<CompanyBilling[]> {
     graceUntil: r.grace_until,
     employees: r.employees,
     monthlyPriceCents: r.monthly_price_cents,
+    billingEmail: r.billing_email,
+    asaasCustomerId: r.asaas_customer_id,
+    asaasSubscriptionId: r.asaas_subscription_id,
   }));
 }
 
@@ -125,13 +131,25 @@ export function useBillingAdmin() {
   const updateSubscription = useMutation({
     mutationFn: async (input: {
       companyId: string;
-      patch: Partial<{ status: SubscriptionState; is_exempt: boolean; trial_ends_at: string | null; grace_until: string | null }>;
+      patch: Partial<{ status: SubscriptionState; is_exempt: boolean; trial_ends_at: string | null; grace_until: string | null; billing_email: string | null }>;
     }) => {
       const { error } = await supabase
         .from('subscriptions')
         .update({ ...input.patch, updated_at: new Date().toISOString() })
         .eq('company_id', input.companyId);
       if (error) throw error;
+    },
+    onSuccess: refresh,
+  });
+
+  const activateAsaas = useMutation({
+    mutationFn: async (input: { companyId: string; billingEmail?: string }) => {
+      const { data, error } = await supabase.functions.invoke('asaas-create-subscription', {
+        body: { company_id: input.companyId, billing_email: input.billingEmail },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'Não foi possível ativar a cobrança no Asaas.');
+      return data;
     },
     onSuccess: refresh,
   });
@@ -143,5 +161,6 @@ export function useBillingAdmin() {
     error: (settings.error ?? overview.error) ? ((settings.error ?? overview.error) as Error).message : null,
     saveSettings: saveSettings.mutateAsync,
     updateSubscription: updateSubscription.mutateAsync,
+    activateAsaas: activateAsaas.mutateAsync,
   };
 }

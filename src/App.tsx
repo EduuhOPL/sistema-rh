@@ -7,12 +7,14 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { PlatformOwnerRoute } from './components/PlatformOwnerRoute';
 import { AppLayout } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
+import { NotFoundScreen } from './components/NotFoundScreen';
 import { MfaScreen } from './components/MfaScreen';
 import { ResetPasswordScreen } from './components/ResetPasswordScreen';
 import { BillingBlockedScreen } from './components/billing/BillingBlockedScreen';
 import { TimeClockScreen } from './components/TimeClockScreen';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { useUIStore } from './store/useUIStore';
+import { TERMS_OF_USE, PRIVACY_POLICY } from './components/landing/legalContent';
 
 // Carregamento sob demanda do domAnimation para manter o bundle inicial enxuto (~4.6 kB)
 const loadFeatures = () => import('motion/react').then((res) => res.domAnimation);
@@ -46,6 +48,7 @@ const CandidatePortalScreen = lazy(() => import('./components/CandidatePortalScr
 const IntegrationsHubScreen = lazy(() => import('./components/IntegrationsHubScreen').then((m) => ({ default: m.IntegrationsHubScreen })));
 const InternalBenchmarkingScreen = lazy(() => import('./components/InternalBenchmarkingScreen').then((m) => ({ default: m.InternalBenchmarkingScreen })));
 const LandingPage = lazy(() => import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
+const LegalPage = lazy(() => import('./components/landing/LegalPage').then((m) => ({ default: m.LegalPage })));
 const ContactsAdminScreen = lazy(() => import('./components/contacts/ContactsAdminScreen').then((m) => ({ default: m.ContactsAdminScreen })));
 const CompaniesAdminScreen = lazy(() => import('./components/companies/CompaniesAdminScreen').then((m) => ({ default: m.CompaniesAdminScreen })));
 
@@ -240,7 +243,7 @@ const AppRoutes: React.FC = () => {
                 }
               />
 
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<NotFoundScreen />} />
             </Routes>
           </Suspense>
         </AppLayout>
@@ -257,6 +260,19 @@ const AuthGate: React.FC = () => {
   // Chegou pelo link de redefinicao de senha: define a nova senha antes de qualquer coisa.
   if (recoveryMode) {
     return <ResetPasswordScreen />;
+  }
+
+  // Termos e privacidade sao publicos: acessiveis logado ou nao, de qualquer lugar.
+  if (location.pathname === '/termos-de-uso' || location.pathname === '/politica-de-privacidade') {
+    const isTerms = location.pathname === '/termos-de-uso';
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-nav-bg" />}>
+        <LegalPage
+          title={isTerms ? 'Termos de Uso' : 'Política de Privacidade'}
+          sections={isTerms ? TERMS_OF_USE : PRIVACY_POLICY}
+        />
+      </Suspense>
+    );
   }
 
   // Visitante na raiz ve a landing page; o login fica em /entrar (e em qualquer outro caminho, como antes)

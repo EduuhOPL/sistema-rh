@@ -2,6 +2,7 @@ import React from 'react';
 import { m } from 'motion/react';
 import { HelpCircle } from 'lucide-react';
 import { VisibleDomain, DomainId } from './types';
+import { GridRHMark } from '../brand/GridRHMark';
 
 interface DesktopDomainRailProps {
   visibleDomains: VisibleDomain[];
@@ -16,8 +17,8 @@ export const DesktopDomainRail: React.FC<DesktopDomainRailProps> = ({ visibleDom
     className="hidden md:flex w-[104px] bg-nav-bg text-nav-text flex-col items-center py-4 flex-shrink-0 border-r border-nav-line select-none z-30"
   >
     <div className="flex flex-col items-center mb-5 px-2">
-      <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center text-white font-extrabold text-base shadow-sm tracking-tight mb-1.5">
-        GR
+      <div className="w-10 h-10 flex items-center justify-center mb-1.5">
+        <GridRHMark size={38} ringColor="#F8FAFC" peopleColor="#60A5FA" />
       </div>
       <span className="text-[11px] font-bold text-white tracking-tight leading-none">
         Grid<span className="text-accent-hover">RH</span>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth, UserRole } from '../context/AuthContext';
 import { supabase } from '../lib/supabaseClient';
 import { RateLimiter } from '../lib/security/rateLimiter';
+import { GridRHMark } from './brand/GridRHMark';
 import {
   ShieldCheck,
   FileCheck2,
@@ -100,8 +101,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         {/* 1. Header do Painel: Logo & Assinatura da Marca */}
         <div className="relative z-10 space-y-1">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-nav-active border border-nav-line flex items-center justify-center font-bold text-white text-sm tracking-wider font-mono shadow-sm">
-              GR
+            <div className="w-9 h-9 flex items-center justify-center">
+              <GridRHMark size={34} ringColor="#F8FAFC" peopleColor="#60A5FA" />
             </div>
             <div>
               <span className="text-lg font-bold text-white tracking-tight">Grid RH</span>

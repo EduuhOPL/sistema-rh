@@ -10,8 +10,8 @@
     }
   ],
   "start_url": "/",
-  "background_color": "#1E1B4B",
-  "theme_color": "#1E1B4B",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
   "display": "standalone",
   "orientation": "portrait"
 }

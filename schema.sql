@@ -2617,11 +2617,13 @@ END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
 -- Visao geral para o dono da plataforma
+-- Estendida em 20260922000001_asaas_billing_phase2.sql (billing_email/asaas_customer_id/asaas_subscription_id)
 CREATE OR REPLACE FUNCTION public.owner_billing_overview()
 RETURNS TABLE (
     company_id UUID, nome_fantasia TEXT, status TEXT, is_exempt BOOLEAN, blocked BOOLEAN,
     trial_ends_at TIMESTAMPTZ, grace_until TIMESTAMPTZ, billing_cycle TEXT, custom_price_cents INTEGER,
-    employees INTEGER, monthly_price_cents INTEGER
+    employees INTEGER, monthly_price_cents INTEGER,
+    billing_email TEXT, asaas_customer_id TEXT, asaas_subscription_id TEXT
 ) AS $$
 BEGIN
     IF NOT public.is_platform_owner_mfa() THEN
@@ -2630,7 +2632,8 @@ BEGIN
     RETURN QUERY
         SELECT c.id, c.nome_fantasia::text, sub.status, sub.is_exempt, public.company_blocked_internal(c.id),
                sub.trial_ends_at, sub.grace_until, sub.billing_cycle, sub.custom_price_cents,
-               public.active_employee_count(c.id), public.compute_monthly_price_cents(public.active_employee_count(c.id), c.id)
+               public.active_employee_count(c.id), public.compute_monthly_price_cents(public.active_employee_count(c.id), c.id),
+               sub.billing_email, sub.asaas_customer_id, sub.asaas_subscription_id
         FROM public.companies c
         LEFT JOIN public.subscriptions sub ON sub.company_id = c.id
         ORDER BY c.nome_fantasia;

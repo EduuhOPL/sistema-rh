@@ -19,7 +19,7 @@ const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR
 /** Tela do DONO da plataforma: define precos/regras e gerencia a assinatura de cada empresa cliente. */
 export const BillingAdminScreen: React.FC = () => {
   const notify = useUIStore((s) => s.addNotification);
-  const { settings, companies, loading, error, saveSettings, updateSubscription } = useBillingAdmin();
+  const { settings, companies, loading, error, saveSettings, updateSubscription, activateAsaas } = useBillingAdmin();
 
   const [minPrice, setMinPrice] = useState('');
   const [minIncluded, setMinIncluded] = useState('');
@@ -206,7 +206,7 @@ export const BillingAdminScreen: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-ink-muted">
-              <tr><th className="py-2">Empresa</th><th>Status</th><th>Colab.</th><th>Mensal</th><th>Prazo</th><th>Isenta</th><th /></tr>
+              <tr><th className="py-2">Empresa</th><th>Status</th><th>Colab.</th><th>Mensal</th><th>Prazo</th><th>Isenta</th><th>Cobrança (Asaas)</th><th /></tr>
             </thead>
             <tbody>
               {companies.map((c) => (
@@ -236,6 +236,26 @@ export const BillingAdminScreen: React.FC = () => {
                       onChange={(e) => run(() => updateSubscription({ companyId: c.companyId, patch: { is_exempt: e.target.checked } }), 'Isenção atualizada.')}
                       aria-label={`Isentar ${c.name}`}
                     />
+                  </td>
+                  <td className="pr-3">
+                    {c.asaasSubscriptionId ? (
+                      <span className="text-xs text-ok">Ativa ({c.asaasSubscriptionId})</span>
+                    ) : (
+                      <button
+                        disabled={busy}
+                        className={`${BTN} border border-line`}
+                        onClick={() => {
+                          const email = window.prompt('E-mail de cobrança (deixe em branco para usar o do RH_ADMIN):', c.billingEmail ?? '');
+                          if (email === null) return;
+                          run(
+                            () => activateAsaas({ companyId: c.companyId, billingEmail: email.trim() || undefined }),
+                            'Cobrança automática ativada no Asaas.'
+                          );
+                        }}
+                      >
+                        Ativar cobrança
+                      </button>
+                    )}
                   </td>
                   <td className="text-right">
                     {c.status === 'TRIAL' && (
