@@ -24,7 +24,9 @@ export const CompaniesAdminScreen: React.FC = () => {
   const navigate = useNavigate();
   const { switchCompany } = useAuth();
   const notify = useUIStore((s) => s.addNotification);
-  const { companies, loading, error, createCompany, updateCompany, accessLink } = useCompaniesAdmin();
+  const { companies, loading, error, createCompany, updateCompany, accessLink, eraseCompany } = useCompaniesAdmin();
+  const [erasing, setErasing] = useState<CompanyRow | null>(null);
+  const [eraseCnpj, setEraseCnpj] = useState('');
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -185,6 +187,9 @@ export const CompaniesAdminScreen: React.FC = () => {
                     <button disabled={busy} onClick={() => enter(c)} className={`${BTN} border border-line`}>Entrar</button>
                     {!c.isHome && <button disabled={busy} onClick={() => generateLink(c)} className={`${BTN} border border-line`}>Link de acesso</button>}
                     <button disabled={busy} onClick={() => navigate('/assinaturas')} className={`${BTN} border border-line`}>Assinatura</button>
+                    {!c.isHome && c.status === 'CANCELED' && (
+                      <button disabled={busy} onClick={() => { setErasing(c); setEraseCnpj(''); }} className={`${BTN} bg-crit text-white`}>Encerrar e apagar</button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -229,6 +234,33 @@ export const CompaniesAdminScreen: React.FC = () => {
       </Modal>
 
       {/* ----------------------------------------------------------- editar */}
+      <Modal isOpen={!!erasing} onClose={() => setErasing(null)} title={`Apagar ${erasing?.nomeFantasia ?? ''} definitivamente`}>
+        <div className="space-y-3 text-sm">
+          <p className="text-ink-muted">
+            Apaga <strong>todos</strong> os dados da empresa (colaboradores, ponto, folha, documentos, auditoria) e os logins dos usuários.
+            <strong> Não há volta.</strong> Antes, confirme que o cliente já exportou os dados (Privacidade → Exportar dados da empresa) e que o
+            prazo de guarda do contrato passou. Fica só uma lápide com nome, CNPJ e data.
+          </p>
+          <label className="block text-xs font-bold">Digite o CNPJ da empresa para confirmar ({erasing?.cnpj})
+            <input className={FIELD} value={eraseCnpj} onChange={(e) => setEraseCnpj(e.target.value)} />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setErasing(null)} className={`${BTN} border border-line`}>Cancelar</button>
+            <button
+              disabled={busy || eraseCnpj.replace(/\D/g, '') !== (erasing?.cnpj ?? '').replace(/\D/g, '') || !eraseCnpj}
+              className={`${BTN} bg-crit text-white`}
+              onClick={() => erasing && run(async () => {
+                const r = await eraseCompany({ id: erasing.id, confirmCnpj: eraseCnpj });
+                notify({ type: 'success', message: `Empresa apagada (${r.counts.colaboradores ?? 0} colaboradores, ${r.counts.logins ?? 0} logins, ${r.counts.arquivos ?? 0} arquivos).` });
+                setErasing(null);
+              })}
+            >
+              Apagar definitivamente
+            </button>
+          </div>
+        </div>
+      </Modal>
+
       <Modal isOpen={!!editing} onClose={() => setEditing(null)} title={`Editar ${editing?.nomeFantasia ?? ''}`}>
         <form onSubmit={submitEdit} className="space-y-3">
           <label className="block text-xs font-bold">Razão social

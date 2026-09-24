@@ -18,6 +18,7 @@ DECLARE
     b_col UUID := gen_random_uuid();  -- colaborador B
     a_gone UUID := gen_random_uuid(); -- ex-colaborador A (inativo)
     own UUID := gen_random_uuid();    -- dono da plataforma
+    coC UUID := gen_random_uuid(); c_col UUID := gen_random_uuid(); res JSONB; tk UUID;
     v_run UUID; v_adj UUID;
     n INT; total INT := 0; falhas TEXT := '';
 BEGIN
@@ -416,6 +417,91 @@ FALHOU: ex-colaborador (inativo) ainda le dados da empresa'; END IF;
     total := total + 1; SELECT count(*) INTO n FROM public.profiles WHERE id = a_gone;
     IF n <> 1 THEN falhas := falhas || E'
 FALHOU: inativo nao le o proprio perfil (a tela nao conseguiria avisar)'; END IF;
+    RESET ROLE;
+
+    -- ---------------------------------------------------------------- encerramento de empresa (erase_company_data)
+    PERFORM set_config('request.jwt.claims', '{}', true);
+    INSERT INTO public.companies (id, razao_social, nome_fantasia, cnpj) VALUES (coC, 'Teste Iso C', 'Iso C', '90.000.000/0001-03');
+    INSERT INTO public.profiles (id, company_id, full_name, email, role, cargo, departamento)
+        VALUES (c_col, coC, 'C Col', 'iso.c.col@iso.test', 'COLABORADOR', 'x', 'x');
+    INSERT INTO public.time_logs (company_id, user_id, type) VALUES (coC, c_col, 'ENTRADA');
+    total := total + 1;
+    BEGIN PERFORM public.erase_company_data(coC); falhas := falhas || E'
+FALHOU: apagou empresa sem assinatura cancelada'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN PERFORM public.erase_company_data(coA); falhas := falhas || E'
+FALHOU: apagou a empresa do dono da plataforma'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    SET LOCAL ROLE authenticated;
+    BEGIN PERFORM public.erase_company_data(coC); falhas := falhas || E'
+FALHOU: usuario comum executou erase_company_data'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+    UPDATE public.subscriptions SET status = 'CANCELED' WHERE company_id = coC;
+    res := public.erase_company_data(coC, 'iso@test');
+    total := total + 1;
+    IF EXISTS (SELECT 1 FROM public.companies WHERE id = coC) OR EXISTS (SELECT 1 FROM public.profiles WHERE company_id = coC)
+       OR EXISTS (SELECT 1 FROM public.time_logs WHERE company_id = coC) THEN falhas := falhas || E'
+FALHOU: encerrar empresa deixou dados para tras'; END IF;
+    total := total + 1;
+    IF (SELECT count(*) FROM public.company_erasures WHERE company_id = coC) <> 1 OR NOT (res -> 'user_ids') @> to_jsonb(c_col::text) THEN
+        falhas := falhas || E'
+FALHOU: lapide/lista de usuarios do encerramento incorreta';
+    END IF;
+
+    -- ---------------------------------------------------------------- suporte e avisos
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    tk := public.create_support_ticket('DUVIDA', 'Assunto de teste', 'Mensagem de teste');
+    total := total + 1;
+    BEGIN INSERT INTO public.support_tickets (company_id, category, subject, message, first_response_due_at) VALUES (coA, 'DUVIDA', 'x', 'yyy', NOW());
+          falhas := falhas || E'
+FALHOU: usuario inseriu chamado direto na tabela'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN PERFORM public.owner_respond_ticket(tk, 'eu mesmo', 'RESOLVED'); falhas := falhas || E'
+FALHOU: RH respondeu como dono da plataforma'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1; SELECT count(*) INTO n FROM public.support_tickets;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: RH nao ve o proprio chamado (' || n || ')'; END IF;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_col, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    BEGIN PERFORM public.create_support_ticket('DUVIDA', 'Colab abre', 'nao pode'); falhas := falhas || E'
+FALHOU: colaborador abriu chamado'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1; SELECT count(*) INTO n FROM public.support_tickets;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: colaborador le chamado da empresa'; END IF;
+    total := total + 1;
+    BEGIN INSERT INTO public.platform_announcements (kind, title, body) VALUES ('INFO', 'fake', 'fake'); GET DIAGNOSTICS n = ROW_COUNT;
+          IF n > 0 THEN falhas := falhas || E'
+FALHOU: colaborador criou aviso da plataforma'; END IF; EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.support_tickets;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: RH de outra empresa ve chamado de A'; END IF;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', own, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.support_tickets;
+    IF n < 1 THEN falhas := falhas || E'
+FALHOU: dono da plataforma nao ve chamados'; END IF;
+    PERFORM public.owner_respond_ticket(tk, 'Resposta de teste', 'RESOLVED');
+    total := total + 1;
+    IF NOT EXISTS (SELECT 1 FROM public.support_tickets WHERE id = tk AND status = 'RESOLVED' AND owner_response IS NOT NULL AND resolved_at IS NOT NULL) THEN
+        falhas := falhas || E'
+FALHOU: resposta do dono nao foi gravada'; END IF;
+    INSERT INTO public.platform_announcements (kind, title, body, starts_at, ends_at)
+        VALUES ('MAINTENANCE', 'Iso ativo', 'teste', NOW(), NOW() + interval '1 hour'), ('MAINTENANCE', 'Iso encerrado', 'teste', NOW() - interval '2 hours', NOW() - interval '1 hour');
+    RESET ROLE;
+    SET LOCAL ROLE anon;
+    total := total + 1; SELECT count(*) INTO n FROM public.active_announcements() WHERE title LIKE 'Iso %';
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: avisos ativos publicos incorretos (esperado 1, veio ' || n || ')'; END IF;
+    total := total + 1;
+    BEGIN PERFORM 1 FROM public.platform_announcements LIMIT 1; falhas := falhas || E'
+FALHOU: anonimo le a tabela de avisos direto'; EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
     -- aceite dos Termos e consentimentos (append-only, cada um le o proprio; RH da empresa le os da empresa)

@@ -172,6 +172,59 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // ============================ ERASE (encerrar empresa) ============================
+    // Irreversivel. Exige: assinatura CANCELED (a funcao SQL confere), CNPJ digitado igual ao da empresa,
+    // e nunca a empresa do proprio dono. Apaga o banco, os arquivos e os logins dos usuarios.
+    if (body.action === 'erase') {
+      const companyId = String(body.company_id ?? '');
+      const typed = String(body.confirm_cnpj ?? '').replace(/\D/g, '');
+      if (!companyId) return json(400, { success: false, error: 'Informe a empresa.' });
+
+      const { data: company } = await admin.from('companies').select('id, nome_fantasia, cnpj').eq('id', companyId).maybeSingle();
+      if (!company) return json(404, { success: false, error: 'Empresa não encontrada.' });
+      if (!typed || typed !== String(company.cnpj).replace(/\D/g, '')) {
+        return json(400, { success: false, error: 'O CNPJ digitado não confere com o da empresa.' });
+      }
+
+      // Pre-condicoes conferidas ANTES de apagar qualquer coisa (a funcao SQL repete a checagem como 2a trava).
+      const { data: subRow } = await admin.from('subscriptions').select('status').eq('company_id', companyId).maybeSingle();
+      if (subRow?.status !== 'CANCELED') {
+        return json(400, { success: false, error: 'Cancele a assinatura da empresa antes de encerrá-la (status precisa ser "Cancelada").' });
+      }
+      const { data: ownerProfile } = await admin.from('profiles').select('id').eq('company_id', companyId).eq('is_platform_owner', true).limit(1);
+      if (ownerProfile && ownerProfile.length > 0) {
+        return json(400, { success: false, error: 'Esta é a empresa do dono da plataforma: não pode ser apagada.' });
+      }
+
+      // arquivos do bucket (caminho: <empresa>/<usuario>/<arquivo>) — antes do banco, para nao perder a referencia
+      let removedFiles = 0;
+      const bucket = admin.storage.from('hr-documents');
+      const { data: folders } = await bucket.list(companyId, { limit: 1000 });
+      for (const folder of folders ?? []) {
+        const { data: files } = await bucket.list(`${companyId}/${folder.name}`, { limit: 1000 });
+        const paths = (files ?? []).map((f) => `${companyId}/${folder.name}/${f.name}`);
+        if (paths.length) {
+          const { error: rmErr } = await bucket.remove(paths);
+          if (!rmErr) removedFiles += paths.length;
+        }
+      }
+
+      const { data: result, error: eraseErr } = await admin.rpc('erase_company_data', {
+        p_company_id: companyId,
+        p_actor_email: owner.email,
+      });
+      if (eraseErr) return json(400, { success: false, error: eraseErr.message });
+
+      // logins (auth.users) dos usuarios da empresa
+      let removedUsers = 0;
+      for (const uid of (result?.user_ids ?? []) as string[]) {
+        const { error: delErr } = await admin.auth.admin.deleteUser(uid);
+        if (!delErr) removedUsers += 1;
+      }
+
+      return json(200, { success: true, counts: { ...(result?.counts ?? {}), arquivos: removedFiles, logins: removedUsers } });
+    }
+
     // ============================ ACCESS-LINK ============================
     if (body.action === 'access-link') {
       const companyId = String(body.company_id ?? '');

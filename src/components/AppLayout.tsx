@@ -14,6 +14,7 @@ import { DesktopDomainRail } from './applayout/DesktopDomainRail';
 import { DesktopSubmenu } from './applayout/DesktopSubmenu';
 import { TopBar } from './applayout/TopBar';
 import { BillingBanner } from './billing/BillingBanner';
+import { AnnouncementBanner } from './support/AnnouncementBanner';
 import { MobileBottomNav } from './applayout/MobileBottomNav';
 import { MobileDrawer } from './applayout/MobileDrawer';
 
@@ -65,6 +66,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           onSignOut={() => signOut()}
         />
 
+        <AnnouncementBanner />
         <BillingBanner />
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-app-bg">

@@ -51,6 +51,9 @@ const InternalBenchmarkingScreen = lazy(() => import('./components/InternalBench
 const LandingPage = lazy(() => import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
 const LegalPage = lazy(() => import('./components/landing/LegalPage').then((m) => ({ default: m.LegalPage })));
 const ContactsAdminScreen = lazy(() => import('./components/contacts/ContactsAdminScreen').then((m) => ({ default: m.ContactsAdminScreen })));
+const SupportScreen = lazy(() => import('./components/support/SupportScreen').then((m) => ({ default: m.SupportScreen })));
+const SupportAdminScreen = lazy(() => import('./components/support/SupportAdminScreen').then((m) => ({ default: m.SupportAdminScreen })));
+const StatusPage = lazy(() => import('./components/support/StatusPage').then((m) => ({ default: m.StatusPage })));
 const CompaniesAdminScreen = lazy(() => import('./components/companies/CompaniesAdminScreen').then((m) => ({ default: m.CompaniesAdminScreen })));
 
 const PageLoader: React.FC = () => (
@@ -227,6 +230,24 @@ const AppRoutes: React.FC = () => {
               <Route path="acessibilidade" element={<CompanySettingsScreen initialTab="ACESSIBILIDADE" />} />
 
               <Route
+                path="suporte"
+                element={
+                  <ProtectedRoute allowedRoles={['GESTOR', 'RH_ADMIN']}>
+                    <SupportScreen />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="chamados"
+                element={
+                  <PlatformOwnerRoute>
+                    <SupportAdminScreen />
+                  </PlatformOwnerRoute>
+                }
+              />
+
+              <Route
                 path="contatos"
                 element={
                   <PlatformOwnerRoute>
@@ -261,6 +282,15 @@ const AuthGate: React.FC = () => {
   // Chegou pelo link de redefinicao de senha: define a nova senha antes de qualquer coisa.
   if (recoveryMode) {
     return <ResetPasswordScreen />;
+  }
+
+  // Pagina publica de status (tambem acessivel logado ou nao)
+  if (location.pathname === '/status') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-nav-bg" />}>
+        <StatusPage />
+      </Suspense>
+    );
   }
 
   // Termos e privacidade sao publicos: acessiveis logado ou nao, de qualquer lugar.

@@ -2,6 +2,9 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { annualPriceCents, computeMonthlyPriceCents, formatBRL } from '../../lib/billing/pricing';
 import { daysUntil } from '../../lib/billing/subscriptionState';
+import { useState } from 'react';
+import { useCreateTicket } from '../support/useSupport';
+import { useUIStore } from '../../store/useUIStore';
 import { STATUS_LABEL, SubscriptionState, useBillingInvoices, useBillingSettings } from './useBillingData';
 
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
@@ -9,6 +12,9 @@ const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR
 /** "Minha assinatura": estado, uso e faturas da propria empresa (RH_ADMIN). */
 export const SubscriptionScreen: React.FC = () => {
   const { subscription } = useAuth();
+  const notify = useUIStore((st) => st.addNotification);
+  const createTicket = useCreateTicket();
+  const [cancelSent, setCancelSent] = useState(false);
   const { data: settings } = useBillingSettings();
   const { data: invoices = [], error: invoicesError } = useBillingInvoices();
 
@@ -101,6 +107,30 @@ export const SubscriptionScreen: React.FC = () => {
             </tbody>
           </table>
         )}
+      </section>
+
+      <section className="space-y-2 rounded-xl border border-line bg-app-surface p-5">
+        <h2 className="text-sm font-bold">Cancelamento</h2>
+        <p className="text-sm text-ink-muted">
+          Para cancelar, envie o pedido abaixo: ele abre um chamado no suporte, com aviso prévio conforme o contrato. Antes de encerrar,
+          exporte seus dados em Governança → Privacidade → <strong>Exportar dados da empresa</strong>.
+        </p>
+        <button
+          disabled={cancelSent || createTicket.isPending}
+          className="rounded-lg border border-line px-3 py-2 text-xs font-bold disabled:opacity-50"
+          onClick={async () => {
+            if (!window.confirm('Enviar o pedido de cancelamento da assinatura?')) return;
+            try {
+              await createTicket.mutateAsync({ category: 'CANCELAMENTO', subject: 'Pedido de cancelamento da assinatura', message: 'Solicito o cancelamento da assinatura. Já exportei (ou vou exportar) os dados da empresa.' });
+              setCancelSent(true);
+              notify({ type: 'success', message: 'Pedido de cancelamento enviado. Acompanhe em Suporte.' });
+            } catch (err: any) {
+              notify({ type: 'error', message: err?.message || 'Não foi possível enviar o pedido.' });
+            }
+          }}
+        >
+          {cancelSent ? 'Pedido enviado' : 'Solicitar cancelamento'}
+        </button>
       </section>
     </div>
   );

@@ -102,6 +102,12 @@ export function useCompaniesAdmin() {
   const accessLink = (companyId: string) =>
     invokeOwnerFunction<{ email: string; access_link: string }>({ action: 'access-link', company_id: companyId });
 
+  const eraseCompany = useMutation({
+    mutationFn: (input: { id: string; confirmCnpj: string }) =>
+      invokeOwnerFunction<{ counts: Record<string, number> }>({ action: 'erase', company_id: input.id, confirm_cnpj: input.confirmCnpj }),
+    onSuccess: refresh,
+  });
+
   return {
     companies: query.data ?? [],
     loading: query.isLoading,
@@ -109,5 +115,6 @@ export function useCompaniesAdmin() {
     createCompany: createCompany.mutateAsync,
     updateCompany: updateCompany.mutateAsync,
     accessLink,
+    eraseCompany: eraseCompany.mutateAsync,
   };
 }
