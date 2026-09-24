@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useUIStore } from '../../store/useUIStore';
 import { annualPriceCents, BillingSettings, computeMonthlyPriceCents, formatBRL, validateSettings } from '../../lib/billing/pricing';
-import { STATUS_LABEL, SubscriptionState, useBillingAdmin } from './useBillingData';
+import { STATUS_LABEL, SubscriptionState, SyncRow, useBillingAdmin } from './useBillingData';
 
 const FIELD = 'w-full rounded-lg border border-line bg-app-surface px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent';
 const BTN = 'rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
@@ -19,7 +19,8 @@ const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR
 /** Tela do DONO da plataforma: define precos/regras e gerencia a assinatura de cada empresa cliente. */
 export const BillingAdminScreen: React.FC = () => {
   const notify = useUIStore((s) => s.addNotification);
-  const { settings, companies, loading, error, saveSettings, updateSubscription, activateAsaas } = useBillingAdmin();
+  const { settings, companies, loading, error, saveSettings, updateSubscription, activateAsaas, syncAsaas } = useBillingAdmin();
+  const [syncRows, setSyncRows] = useState<SyncRow[] | null>(null);
 
   const [minPrice, setMinPrice] = useState('');
   const [minIncluded, setMinIncluded] = useState('');
@@ -280,6 +281,61 @@ export const BillingAdminScreen: React.FC = () => {
         <p className="text-xs text-ink-muted">
           Empresa <strong>isenta</strong> nunca é bloqueada (use para a sua própria empresa e cortesias). Todas as alterações ficam na auditoria.
         </p>
+      </section>
+
+      {/* ------------------------------------------------ SINCRONIZAR VALORES */}
+      <section className="space-y-3 rounded-xl border border-line bg-app-surface p-5">
+        <h2 className="text-sm font-bold">Sincronizar valores com o Asaas</h2>
+        <p className="text-xs text-ink-muted">
+          O valor da assinatura no Asaas é fixado na ativação e não acompanha contratações e desligamentos. Aqui você compara com o número
+          atual de colaboradores ativos e, se concordar, atualiza. Só afeta as <strong>próximas</strong> cobranças (a já emitida não muda).
+          Comece sempre pela prévia: ela não altera nada.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={busy} className={`${BTN} border border-line`} onClick={() => run(async () => setSyncRows(await syncAsaas(false)), 'Prévia gerada. Nada foi alterado.')}>
+            Ver o que mudaria (prévia)
+          </button>
+          {syncRows?.some((r) => r.action === 'UPDATE') && (
+            <button
+              disabled={busy}
+              className={`${BTN} bg-accent text-white`}
+              onClick={() => window.confirm('Atualizar no Asaas os valores marcados como "Atualizar"? Isso muda as próximas cobranças dos clientes.') &&
+                run(async () => setSyncRows(await syncAsaas(true)), 'Valores atualizados no Asaas.')}
+            >
+              Aplicar mudanças
+            </button>
+          )}
+        </div>
+        {syncRows && (
+          syncRows.length === 0 ? (
+            <p className="text-xs text-ink-muted">Nenhuma empresa com cobrança ativada no Asaas.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs uppercase text-ink-muted">
+                  <tr><th className="py-1">Empresa</th><th>Colab.</th><th>No Asaas</th><th>Calculado</th><th>Situação</th></tr>
+                </thead>
+                <tbody>
+                  {syncRows.map((r) => (
+                    <tr key={r.companyId} className="border-t border-line">
+                      <td className="py-1">{r.companyName}</td>
+                      <td>{r.employees}</td>
+                      <td>{r.currentCents === null ? '—' : formatBRL(r.currentCents)}</td>
+                      <td>{formatBRL(r.expectedCents)}</td>
+                      <td className="text-xs">
+                        {r.error ? <span className="text-crit">Erro: {r.error}</span>
+                          : r.applied ? <span className="text-ok">Atualizado</span>
+                          : r.action === 'UPDATE' ? <strong>Atualizar</strong>
+                          : r.action === 'OK' ? 'Já está certo'
+                          : <span className="text-ink-muted">Ignorada: {r.reason}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
       </section>
     </div>
   );

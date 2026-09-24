@@ -28,6 +28,18 @@ export interface CompanyBilling {
   asaasSubscriptionId: string | null;
 }
 
+export interface SyncRow {
+  companyId: string;
+  companyName: string;
+  employees: number;
+  expectedCents: number;
+  currentCents: number | null;
+  action: 'UPDATE' | 'OK' | 'SKIP';
+  reason: string | null;
+  applied: boolean;
+  error: string | null;
+}
+
 export interface InvoiceRow {
   id: string;
   amountCents: number;
@@ -154,6 +166,24 @@ export function useBillingAdmin() {
     onSuccess: refresh,
   });
 
+  const syncAsaas = useMutation({
+    mutationFn: async (apply: boolean): Promise<SyncRow[]> => {
+      const { data, error } = await supabase.functions.invoke('asaas-sync-values', { body: { apply } });
+      if (error) {
+        let message = error.message;
+        try {
+          message = (await (error as any).context?.json?.())?.error || message;
+        } catch { /* mantem a mensagem do SDK */ }
+        throw new Error(message);
+      }
+      if (!data?.success) throw new Error(data?.error || 'Não foi possível sincronizar com o Asaas.');
+      return data.items as SyncRow[];
+    },
+    onSuccess: (_rows, apply) => {
+      if (apply) refresh();
+    },
+  });
+
   return {
     settings: settings.data,
     companies: overview.data ?? [],
@@ -162,5 +192,6 @@ export function useBillingAdmin() {
     saveSettings: saveSettings.mutateAsync,
     updateSubscription: updateSubscription.mutateAsync,
     activateAsaas: activateAsaas.mutateAsync,
+    syncAsaas: syncAsaas.mutateAsync,
   };
 }

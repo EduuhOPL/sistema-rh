@@ -63,9 +63,17 @@ Deno.serve(async (req: Request) => {
       return new Response('ok (assinatura não encontrada)', { status: 200 });
     }
 
+    // Quantos colaboradores ativos estavam sendo cobrados: registrado quando a cobranca nasce (nao muda depois).
+    let employeesBilled: number | undefined;
+    if (eventName === 'PAYMENT_CREATED') {
+      const { data: n } = await admin.rpc('active_employee_count', { p_company_id: sub.company_id });
+      employeesBilled = typeof n === 'number' ? n : undefined;
+    }
+
     await admin.from('billing_invoices').upsert(
       {
         company_id: sub.company_id,
+        ...(employeesBilled !== undefined ? { employees_billed: employeesBilled } : {}),
         gateway_payment_id: payment.id,
         amount_cents: Math.round(Number(payment.value ?? 0) * 100),
         status: mapping.invoiceStatus,
