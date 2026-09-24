@@ -23,6 +23,7 @@ export const TimeClockScreen: React.FC = () => {
     lastReceipt,
     location,
     companyGeofence,
+    geoConsent,
     handlePinDigit,
     handlePinDelete,
     handlePinClear,
@@ -53,7 +54,7 @@ export const TimeClockScreen: React.FC = () => {
 
         <div className="space-y-6">
           <DeviceTrustCard deviceInfo={deviceInfo} isDeviceTrusted={isDeviceTrusted} />
-          <GeofenceCard location={location} company={companyGeofence} />
+          <GeofenceCard location={location} company={companyGeofence} consent={geoConsent} />
           <TodayLogsCard logs={todayLogs} />
         </div>
       </div>

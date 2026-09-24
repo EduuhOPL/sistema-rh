@@ -11,6 +11,9 @@ export interface LegalSection {
 
 const UPDATED_AT = 'setembro de 2026';
 
+/** Versao dos Termos + Politica. Mude ao alterar os textos: todos os usuarios precisam aceitar de novo. */
+export const LEGAL_VERSION = '2026-09-24';
+
 export const TERMS_OF_USE: LegalSection[] = [
   {
     title: '1. O que é o Grid RH',

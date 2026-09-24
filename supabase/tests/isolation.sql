@@ -418,6 +418,60 @@ FALHOU: ex-colaborador (inativo) ainda le dados da empresa'; END IF;
 FALHOU: inativo nao le o proprio perfil (a tela nao conseguiria avisar)'; END IF;
     RESET ROLE;
 
+    -- aceite dos Termos e consentimentos (append-only, cada um le o proprio; RH da empresa le os da empresa)
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_col, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.accept_terms('iso-v1');
+    PERFORM public.accept_terms('iso-v1'); -- idempotente
+    total := total + 1;
+    IF NOT public.my_terms_accepted('iso-v1') OR public.my_terms_accepted('iso-v2') THEN falhas := falhas || E'
+FALHOU: aceite de termos nao registrou/verificou a versao'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.terms_acceptances;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: aceite duplicado ou invisivel ao proprio usuario (' || n || ')'; END IF;
+    total := total + 1;
+    BEGIN INSERT INTO public.terms_acceptances (user_id, company_id, version) VALUES (a_col, coA, 'forjado');
+          falhas := falhas || E'
+FALHOU: usuario inseriu aceite direto na tabela'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    total := total + 1;
+    BEGIN DELETE FROM public.terms_acceptances; GET DIAGNOSTICS n = ROW_COUNT;
+          IF n > 0 THEN falhas := falhas || E'
+FALHOU: usuario apagou aceite de termos'; END IF; EXCEPTION WHEN OTHERS THEN NULL; END;
+    PERFORM public.record_consent('GEOLOCATION', TRUE, 'iso-v1');
+    PERFORM public.record_consent('GEOLOCATION', FALSE, 'iso-v1');
+    total := total + 1;
+    IF (SELECT granted FROM public.my_consents() WHERE purpose = 'GEOLOCATION') IS DISTINCT FROM FALSE THEN falhas := falhas || E'
+FALHOU: consentimento nao vale o ultimo registro'; END IF;
+    total := total + 1;
+    BEGIN PERFORM public.record_consent('OUTRA', TRUE, 'x'); falhas := falhas || E'
+FALHOU: finalidade de consentimento invalida aceita'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    RESET ROLE;
+
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_col2, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.terms_acceptances;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: colaborador le o aceite de outro colaborador'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.user_consents;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: colaborador le o consentimento de outro colaborador'; END IF;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.terms_acceptances;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: RH nao ve o aceite dos termos da propria empresa (' || n || ')'; END IF;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.terms_acceptances;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: RH de outra empresa ve aceite de termos de A'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.user_consents;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: RH de outra empresa ve consentimentos de A'; END IF;
+    RESET ROLE;
+
     -- fila de desligados: RH le quem foi desligado (deactivated_at), outra empresa nao
     UPDATE public.profiles SET deactivated_at = NOW(), deactivated_by = a_rh WHERE id = a_gone;
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);

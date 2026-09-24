@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { useConsent } from '../../lib/consent/consent';
 
 export interface FacialRecognitionModalProps {
   isOpen: boolean;
@@ -13,9 +14,9 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
   onClose,
   onConfirmPhoto,
 }) => {
-  const [hasLgpdConsent, setHasLgpdConsent] = useState<boolean>(() => {
-    return localStorage.getItem('rh_lgpd_facial_consent') === 'true';
-  });
+  // Consentimento gravado no servidor (com versao e data), nao no navegador.
+  const facialConsent = useConsent('FACIAL', isOpen);
+  const hasLgpdConsent = facialConsent.status === 'granted';
 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
@@ -117,10 +118,12 @@ export const FacialRecognitionModal: React.FC<FacialRecognitionModalProps> = ({
     setIsCameraActive(false);
   };
 
-  const handleGiveLgpdConsent = () => {
-    localStorage.setItem('rh_lgpd_facial_consent', 'true');
-    setHasLgpdConsent(true);
-    startCamera();
+  const handleGiveLgpdConsent = async () => {
+    try {
+      await facialConsent.grant();
+    } catch {
+      setCameraError('Não foi possível registrar o consentimento agora. Tente novamente.');
+    }
   };
 
   const takeSnapshot = () => {

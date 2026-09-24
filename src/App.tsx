@@ -8,6 +8,7 @@ import { PlatformOwnerRoute } from './components/PlatformOwnerRoute';
 import { AppLayout } from './components/AppLayout';
 import { LoginScreen } from './components/LoginScreen';
 import { NotFoundScreen } from './components/NotFoundScreen';
+import { TermsGate } from './components/legal/TermsGate';
 import { MfaScreen } from './components/MfaScreen';
 import { ResetPasswordScreen } from './components/ResetPasswordScreen';
 import { BillingBlockedScreen } from './components/billing/BillingBlockedScreen';
@@ -300,7 +301,11 @@ const AuthGate: React.FC = () => {
     return <BillingBlockedScreen />;
   }
 
-  return <AppRoutes />;
+  return (
+    <TermsGate>
+      <AppRoutes />
+    </TermsGate>
+  );
 };
 
 export const App: React.FC = () => {

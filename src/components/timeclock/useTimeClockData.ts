@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { signTimePunch, SignedTimeLog } from '../../lib/crypto/pontoSignatureService';
 import { RateLimiter } from '../../lib/security/rateLimiter';
@@ -9,6 +9,7 @@ import { TimeLog, TimeLogType } from './types';
 import { LOG_TYPE_CONFIG } from './constants';
 import { useGeolocation } from './useGeolocation';
 import { useCompanyGeofence } from './useCompanyGeofence';
+import { useConsent } from '../../lib/consent/consent';
 import { useDeviceTrust } from './useDeviceTrust';
 import { saveOfflinePunch, getPendingOfflineCount } from '../../lib/pwa/offlineStorage';
 
@@ -16,7 +17,14 @@ export function useTimeClockData() {
   const { profile } = useAuth();
   const isOffline = usePontoStore((s) => s.isOffline);
   const companyGeofence = useCompanyGeofence();
-  const { location, captureLocation } = useGeolocation(companyGeofence);
+  const { location, captureLocation: captureGps } = useGeolocation(companyGeofence);
+  const geoConsent = useConsent('GEOLOCATION', Boolean(profile?.id));
+  // Sem consentimento (ou recusado) a localizacao nao e nem pedida ao navegador: a batida sai sem local.
+  const captureLocation = useCallback(
+    async (): Promise<{ lat: number | null; lng: number | null }> =>
+      geoConsent.status === 'granted' ? captureGps() : { lat: null, lng: null },
+    [geoConsent.status, captureGps],
+  );
   const { deviceInfo, isDeviceTrusted, registerCurrentDeviceAsTrusted } = useDeviceTrust(profile?.id);
 
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
@@ -257,6 +265,7 @@ export function useTimeClockData() {
     lastReceipt,
     location,
     companyGeofence,
+    geoConsent,
     handlePinDigit,
     handlePinDelete,
     handlePinClear,
