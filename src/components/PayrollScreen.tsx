@@ -40,8 +40,9 @@ export const PayrollScreen: React.FC = () => {
     void logSensitiveAccess('Folha de pagamento', 'Abertura da tela de folha (salarios, holerites e CPF).');
   }, []);
 
-  const [selectedMonth, setSelectedMonth] = useState<number>(8);
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
+  // Competencia padrao = mes/ano correntes (antes ficava fixa em 08/2026).
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [activeTab, setActiveTab] = useState<'CALCULO' | 'HOLERITES' | 'ESOCIAL'>('CALCULO');
   const [selectedPayslip, setSelectedPayslip] = useState<Payslip | null>(null);
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -149,7 +150,17 @@ export const PayrollScreen: React.FC = () => {
                 <option key={m} value={idx + 1}>{m}</option>
               ))}
             </select>
-            <span className="font-bold text-xs text-ink-muted font-mono">/{selectedYear}</span>
+            <select
+              value={selectedYear}
+              onChange={(e) => { setSelectedYear(Number(e.target.value)); setSelectedPayslip(null); setActionMessage(null); }}
+              className="bg-app-raised border border-line rounded px-3 py-2 text-xs font-semibold text-ink font-mono"
+              aria-label="Selecionar Ano"
+            >
+              {[0, 1, 2, 3].map((back) => {
+                const y = new Date().getFullYear() - back;
+                return <option key={y} value={y}>{y}</option>;
+              })}
+            </select>
 
             {isRH && (
               <HoldToConfirm

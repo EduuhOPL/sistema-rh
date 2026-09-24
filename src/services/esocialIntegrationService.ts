@@ -47,6 +47,12 @@ export interface ESocialEventRecord {
   transmittedAt?: string;
 }
 
+/** Empregador real (vem do cadastro da empresa); nunca um valor padrão inventado. */
+export interface EmployerIdentity {
+  cnpj: string;
+  endereco?: { logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string };
+}
+
 export interface AdmissionEventInput {
   employeeId: string;
   employeeName: string;
@@ -162,7 +168,18 @@ export class ESocialIntegrationService {
   /**
    * Gera XML estruturado para o Evento S-2200 (Cadastramento Inicial / Admissão)
    */
-  public static generateAdmissionXML(input: AdmissionEventInput, companyCnpj: string = '12.345.678/0001-90'): string {
+  public static generateAdmissionXML(input: AdmissionEventInput, company: EmployerIdentity): string {
+    const missing: string[] = [];
+    if (!company.cnpj) missing.push('CNPJ da empresa');
+    if (!company.endereco?.logradouro) missing.push('logradouro da empresa');
+    if (!company.endereco?.cep) missing.push('CEP da empresa');
+    if (!company.endereco?.cidade) missing.push('cidade da empresa');
+    if (!company.endereco?.uf) missing.push('UF da empresa');
+    if (missing.length > 0) {
+      throw new Error(`Dados obrigatórios ausentes para gerar o evento S-2200: ${missing.join(', ')}.`);
+    }
+    const companyCnpj = company.cnpj;
+    const addr = company.endereco!;
     const cleanCpf = input.cpf.replace(/\D/g, '').padStart(11, '0');
     const cleanCnpj = companyCnpj.replace(/\D/g, '').padStart(14, '0');
     const now = new Date();
@@ -195,12 +212,12 @@ export class ESocialIntegrationService {
       <endereco>
         <brasil>
           <tpLogdr>R</tpLogdr>
-          <dscLograd>Avenida Paulista</dscLograd>
-          <nrLograd>1000</nrLograd>
-          <bairro>Bela Vista</bairro>
-          <cep>01310100</cep>
-          <cidade>Sao Paulo</cidade>
-          <uf>SP</uf>
+          <dscLograd>${addr.logradouro}</dscLograd>
+          <nrLograd>${addr.numero || 'S/N'}</nrLograd>
+          <bairro>${addr.bairro || ''}</bairro>
+          <cep>${addr.cep!.replace(/\D/g, '')}</cep>
+          <cidade>${addr.cidade}</cidade>
+          <uf>${addr.uf}</uf>
         </brasil>
       </endereco>
     </trabalhador>
@@ -245,7 +262,7 @@ export class ESocialIntegrationService {
   /**
    * Gera XML estruturado para o Evento S-2230 (Afastamento Temporário / Férias / Atestados)
    */
-  public static generateLeaveXML(input: LeaveEventInput, companyCnpj: string = '12.345.678/0001-90'): string {
+  public static generateLeaveXML(input: LeaveEventInput, companyCnpj: string): string {
     const cleanCpf = input.cpf.replace(/\D/g, '').padStart(11, '0');
     const cleanCnpj = companyCnpj.replace(/\D/g, '').padStart(14, '0');
     const now = new Date();

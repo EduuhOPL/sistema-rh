@@ -27,7 +27,10 @@ describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)',
       workScheduleHoursPerWeek: 40,
     };
 
-    const xml = ESocialIntegrationService.generateAdmissionXML(input, '12.345.678/0001-90');
+    const xml = ESocialIntegrationService.generateAdmissionXML(input, {
+      cnpj: '12.345.678/0001-90',
+      endereco: { logradouro: 'Rua das Flores', numero: '250', bairro: 'Centro', cep: '30130-000', cidade: 'Belo Horizonte', uf: 'MG' },
+    });
 
     expect(xml).toContain('evtAdmissao');
     expect(xml).toContain('http://www.esocial.gov.br/schema/evt/evtAdmissao/v_S_01_02_00');
@@ -35,6 +38,18 @@ describe('Conector Governamental eSocial (ESocialIntegrationService & Gateway)',
     expect(xml).toContain('<nmTrab>CARLOS SILVA</nmTrab>');
     expect(xml).toContain('<vrSalFx>6500.00</vrSalFx>');
     expect(xml).toContain('<matricula>EMP-099</matricula>');
+    expect(xml).toContain('<dscLograd>Rua das Flores</dscLograd>');
+    expect(xml).toContain('<cep>30130000</cep>');
+    expect(xml).not.toContain('Paulista');
+  });
+
+  it('S-2200 recusa gerar sem endereço da empresa, em vez de inventar um', () => {
+    const input = {
+      employeeId: 'E1', employeeName: 'Ana', cpf: '123.456.789-00', nis: '1', birthDate: '1990-01-01',
+      admissionDate: '2026-08-01', cargo: 'X', cbo: '2124-05', baseSalary: 1000,
+      contractType: 'CLT_INDETERMINADO', workScheduleHoursPerWeek: 40,
+    } as AdmissionEventInput;
+    expect(() => ESocialIntegrationService.generateAdmissionXML(input, { cnpj: '12.345.678/0001-90' })).toThrow(/logradouro/);
   });
 
   it('deve gerar XML válido para o evento S-2230 (Afastamento / Férias)', () => {
