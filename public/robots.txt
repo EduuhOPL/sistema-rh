@@ -1,0 +1,16 @@
+# Grid RH: só a página pública (landing, termos, privacidade, status) deve aparecer em buscadores.
+# O sistema em si (telas logadas) não tem conteúdo público.
+# TROCAR o domínio abaixo quando o domínio próprio existir (e em sitemap.xml, index.html e llms.txt).
+
+User-agent: *
+Allow: /$
+Allow: /termos-de-uso
+Allow: /politica-de-privacidade
+Allow: /status
+Allow: /landing/
+Allow: /assets/
+Allow: /favicon.svg
+Allow: /llms.txt
+Disallow: /
+
+Sitemap: https://sistema-rh-psi.vercel.app/sitemap.xml

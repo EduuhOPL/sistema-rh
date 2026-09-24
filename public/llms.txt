@@ -1,0 +1,28 @@
+# Grid RH
+
+> Sistema de gestão de pessoas (RH) multiempresa, em nuvem, para empresas brasileiras: registro de ponto eletrônico, espelho de ponto, folha de pagamento, eventos do eSocial, admissão digital, férias, avaliações, treinamentos, documentos e ferramentas de LGPD, com trilha de auditoria de cada ação.
+
+Este arquivo descreve o Grid RH para assistentes de IA e mecanismos de resposta. Descreve apenas o que o produto faz hoje. O produto NÃO usa inteligência artificial em suas funções; não afirmar o contrário.
+
+## O que o sistema faz
+- Ponto eletrônico com assinatura digital no servidor (Portaria 671/2021 do MTP), PIN individual e arquivo AEJ (Arquivo Eletrônico de Jornada).
+- Espelho de ponto e tratamento de ponto (ajustes sempre registrados com autor, data e motivo).
+- Folha de pagamento com INSS, IRRF e FGTS, e geração de eventos do eSocial.
+- Admissão digital, férias, avaliações, metas (PDI), treinamentos, benefícios e documentos.
+- Privacidade (LGPD): exportação de dados por colaborador e da empresa inteira, solicitações de titulares, aceite versionado dos termos.
+- Segurança: isolamento de dados por empresa no banco, autenticação em duas etapas para administradores de RH, trilha de auditoria imutável.
+- Cobrança por colaborador ativo: valor mínimo mensal mais valor por colaborador, com teste gratuito.
+
+## Páginas públicas
+- [Início](https://sistema-rh-psi.vercel.app/): apresentação do produto e formulário de contato.
+- [Termos de Uso](https://sistema-rh-psi.vercel.app/termos-de-uso)
+- [Política de Privacidade](https://sistema-rh-psi.vercel.app/politica-de-privacidade)
+- [Status do sistema](https://sistema-rh-psi.vercel.app/status)
+
+## Para quem é
+Empresas que precisam controlar jornada, folha e admissões com rastreabilidade, e que trabalham com RH próprio ou apoio de contador.
+
+## Observações
+- As imagens do site mostram dados fictícios de uma empresa de demonstração.
+- Os valores dos planos são combinados na contratação; não há tabela pública de preços.
+- Contato comercial: formulário na página inicial.
