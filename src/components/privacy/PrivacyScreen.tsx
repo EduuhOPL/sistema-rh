@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useUIStore } from '../../store/useUIStore';
 import { Modal } from '../ui/Modal';
 import { downloadJson } from '../../lib/downloadJson';
+import { buildCompanyExport } from '../../lib/export/companyExport';
+import { logAuditEvent } from '../../lib/audit/logAuditEvent';
 import {
   REQUEST_TYPE_LABEL,
   RequestStatus,
@@ -42,6 +44,35 @@ export const PrivacyScreen: React.FC = () => {
   const [resolution, setResolution] = useState('');
   const [eraseOpen, setEraseOpen] = useState(false);
   const [eraseConfirm, setEraseConfirm] = useState('');
+  const [exportProgress, setExportProgress] = useState<string | null>(null);
+
+  const exportCompany = async () => {
+    if (!profile) return;
+    setBusy(true);
+    setExportProgress('Iniciando…');
+    try {
+      const file = await buildCompanyExport(profile.email, (done, total, current) =>
+        setExportProgress(current ? `Lendo ${current} (${done + 1}/${total})…` : 'Montando o arquivo…'),
+      );
+      downloadJson(`gridrh-dados-da-empresa-${new Date().toISOString().slice(0, 10)}.json`, file);
+      const rows = Object.values(file.totais).reduce((a, c) => a + c, 0);
+      await logAuditEvent({
+        actorId: profile.id,
+        actorEmail: profile.email,
+        actionType: 'EXPORT',
+        targetResource: 'Dados da empresa (exportação completa)',
+        details: `${rows} registros em ${Object.keys(file.totais).length} grupos; ${file.falhas.length} falha(s).`,
+      });
+      notify(file.falhas.length
+        ? { type: 'warning', message: `Exportação concluída com ${file.falhas.length} grupo(s) com erro — veja "falhas" no arquivo.` }
+        : { type: 'success', message: 'Exportação concluída.' });
+    } catch (err: any) {
+      notify({ type: 'error', message: err?.message || 'Não foi possível exportar os dados.' });
+    } finally {
+      setExportProgress(null);
+      setBusy(false);
+    }
+  };
 
   const target = employees.find((e) => e.id === targetId);
 
@@ -216,6 +247,18 @@ export const PrivacyScreen: React.FC = () => {
               feedbacks, dispositivos e PIN. Cadastro básico, ponto, folha e férias permanecem por obrigação legal; confirme os
               prazos de guarda com o seu jurídico. A operação é irreversível e fica registrada na auditoria.
             </p>
+          </section>
+
+          <section className="space-y-3 rounded-xl border border-line bg-app-surface p-5">
+            <h2 className="text-sm font-bold">Exportar todos os dados da empresa</h2>
+            <p className="text-xs text-ink-muted">
+              Gera um único arquivo JSON com colaboradores, ponto, folha, férias, avaliações, benefícios, treinamentos, vagas, documentos
+              (com links de download válidos por 7 dias), trilha de auditoria e demais registros da empresa. O arquivo contém dados
+              pessoais e sensíveis: guarde em local seguro. A exportação fica registrada na auditoria.
+            </p>
+            <button disabled={busy} onClick={exportCompany} className={`${BTN} bg-accent text-white`}>
+              {exportProgress ?? 'Exportar dados da empresa'}
+            </button>
           </section>
         </>
       )}
