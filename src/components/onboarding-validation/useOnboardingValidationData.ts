@@ -16,6 +16,44 @@ export interface PendingCandidate {
   documentPath: string | null;
 }
 
+export interface DismissedPerson {
+  id: string;
+  fullName: string;
+  email: string;
+  cargo: string;
+  departamento: string;
+  deactivatedAt: string;
+  deactivatedByName: string | null;
+}
+
+async function fetchDismissed(): Promise<DismissedPerson[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const { data, error } = await supabase
+    .from('profiles_detail')
+    .select('id, full_name, email, cargo, departamento, deactivated_at, deactivated_by')
+    .eq('is_active', false)
+    .not('deactivated_at', 'is', null)
+    .order('deactivated_at', { ascending: false });
+  if (error) throw error;
+
+  const authorIds = [...new Set((data ?? []).map((p: any) => p.deactivated_by).filter(Boolean))] as string[];
+  const { data: authors } = authorIds.length
+    ? await supabase.from('profiles').select('id, full_name').in('id', authorIds)
+    : { data: [] };
+  const nameById = new Map((authors ?? []).map((a: any) => [a.id, a.full_name]));
+
+  return (data ?? []).map((p: any) => ({
+    id: p.id,
+    fullName: p.full_name,
+    email: p.email || '',
+    cargo: p.cargo || '',
+    departamento: p.departamento || '',
+    deactivatedAt: p.deactivated_at,
+    deactivatedByName: (p.deactivated_by && nameById.get(p.deactivated_by)) || null,
+  }));
+}
+
 async function fetchPendingCandidates(): Promise<PendingCandidate[]> {
   if (!isSupabaseConfigured) return [];
 
@@ -23,6 +61,7 @@ async function fetchPendingCandidates(): Promise<PendingCandidate[]> {
     .from('profiles_detail')
     .select('id, full_name, email, cpf, birth_date, rg_number, mother_name, cargo, departamento, created_at')
     .eq('is_active', false)
+    .is('deactivated_at', null) // ex-colaboradores desligados ficam na fila de desligados, nao aqui
     .order('created_at', { ascending: false });
   if (error) throw error;
 
@@ -82,6 +121,32 @@ export function useOnboardingValidationData() {
     },
   });
 
+  const dismissedQuery = useQuery<DismissedPerson[]>({
+    queryKey: ['dismissed-people'],
+    queryFn: fetchDismissed,
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: async (personId: string): Promise<{ accessLink: string | null; email: string }> => {
+      const { data, error } = await supabase.functions.invoke('invite-employee', {
+        body: { action: 'reactivate', profile_id: personId },
+      });
+      if (error || !data?.success) {
+        let message = data?.error as string | undefined;
+        if (!message) {
+          try {
+            message = (await (error as any)?.context?.json?.())?.error;
+          } catch { /* mantem a mensagem generica */ }
+        }
+        throw new Error(message || error?.message || 'Não foi possível reativar o colaborador.');
+      }
+      return { accessLink: data.access_link ?? null, email: data.email };
+    },
+    onSuccess: (_d, personId) => {
+      queryClient.setQueryData<DismissedPerson[]>(['dismissed-people'], (old) => (old ?? []).filter((x) => x.id !== personId));
+    },
+  });
+
   const viewCandidateDocument = async (documentPath: string): Promise<string> => {
     return getHrDocumentSignedUrl(documentPath);
   };
@@ -90,6 +155,8 @@ export function useOnboardingValidationData() {
     candidates: data ?? [],
     loading: isLoading,
     approveCandidate: approveMutation.mutateAsync,
+    dismissed: dismissedQuery.data ?? [],
+    reactivatePerson: reactivateMutation.mutateAsync,
     viewCandidateDocument,
   };
 }

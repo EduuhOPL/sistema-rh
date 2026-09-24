@@ -139,12 +139,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Busca perfil na tabela 'public.profiles' do Supabase. Se o perfil não
   // existir, o acesso é bloqueado — nunca inferimos papel/dados por fallback.
-  const fetchProfile = async (userId: string, _email?: string) => {
+  const fetchProfile = async (userId: string, _email?: string): Promise<'OK' | 'INACTIVE'> => {
     try {
       const { data, error } = await supabase
         .from('profiles')
         // Colunas explicitas: CPF/salario nao sao legiveis na tabela base (ver migracao 20260919000002).
-        .select('id, email, full_name, role, cargo, departamento, gestor_id, is_platform_owner, company_id')
+        .select('id, email, full_name, role, cargo, departamento, gestor_id, is_platform_owner, company_id, is_active')
         .eq('id', userId)
         .single();
 
@@ -152,7 +152,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.error('Perfil de usuário não encontrado no Supabase:', error);
         setProfile(null);
         setUser(null);
-        return;
+        return 'OK';
+      }
+
+      // Ex-colaborador (ou admissao ainda pendente): o banco ja nega todos os dados; aqui encerramos a sessao.
+      if (data.is_active === false && !data.is_platform_owner) {
+        await supabase.auth.signOut();
+        setProfile(null);
+        setUser(null);
+        return 'INACTIVE';
       }
 
       let activeCompanyId: string = data.company_id;
@@ -187,10 +195,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         homeCompanyId: data.company_id,
       });
       logger.setContext(activeCompanyId, data.id);
+      return 'OK';
     } catch (err) {
       console.error('Erro ao buscar profile no banco:', err);
       setProfile(null);
       setUser(null);
+      return 'OK';
     }
   };
 
@@ -216,8 +226,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setUser(data.user);
-      await fetchProfile(data.user.id, data.user.email);
+      const profileState = await fetchProfile(data.user.id, data.user.email);
       setLoading(false);
+      if (profileState === 'INACTIVE') {
+        return { error: 'Seu acesso a este sistema foi encerrado. Fale com o RH da sua empresa.' };
+      }
       logAuditEvent({
         actorId: data.user.id,
         actorEmail: data.user.email || email,

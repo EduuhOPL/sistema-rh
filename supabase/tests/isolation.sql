@@ -395,6 +395,61 @@ FALHOU: funcoes do dono da plataforma abertas sem MFA';
     EXCEPTION WHEN OTHERS THEN NULL; END;
     RESET ROLE;
 
+    -- ---------------------------------------------------------------- perfil INATIVO nao acessa nada
+    -- (empresa isenta so para o bloqueio por assinatura nao mascarar este teste)
+    UPDATE public.subscriptions SET is_exempt = TRUE WHERE company_id = coA;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_col2, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    IF public.current_user_company_id() IS DISTINCT FROM coA THEN falhas := falhas || E'
+FALHOU: colaborador ativo perdeu o acesso (correcao bloqueou demais)'; END IF;
+    RESET ROLE;
+
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_gone, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    IF public.current_user_company_id() IS NOT NULL THEN falhas := falhas || E'
+FALHOU: ex-colaborador (inativo) ainda tem empresa'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.time_logs;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: ex-colaborador (inativo) ainda le dados da empresa'; END IF;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles WHERE id = a_gone;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: inativo nao le o proprio perfil (a tela nao conseguiria avisar)'; END IF;
+    RESET ROLE;
+
+    -- fila de desligados: RH le quem foi desligado (deactivated_at), outra empresa nao
+    UPDATE public.profiles SET deactivated_at = NOW(), deactivated_by = a_rh WHERE id = a_gone;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE is_active = FALSE AND deactivated_at IS NOT NULL;
+    IF n <> 1 THEN falhas := falhas || E'
+FALHOU: RH nao ve o desligado na fila de desligados (viu ' || n || ')'; END IF;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1; SELECT count(*) INTO n FROM public.profiles_detail WHERE deactivated_at IS NOT NULL;
+    IF n <> 0 THEN falhas := falhas || E'
+FALHOU: RH de outra empresa ve desligados de A'; END IF;
+    RESET ROLE;
+    UPDATE public.profiles SET deactivated_at = NULL, deactivated_by = NULL WHERE id = a_gone;
+
+    UPDATE public.profiles SET is_active = FALSE WHERE id IN (a_ges, a_rh);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_ges, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    IF public.is_manager_or_admin() THEN falhas := falhas || E'
+FALHOU: gestor inativo ainda e gestor'; END IF;
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a_rh, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    SET LOCAL ROLE authenticated;
+    total := total + 1;
+    IF public.is_admin_rh() OR public.is_manager_or_admin() THEN falhas := falhas || E'
+FALHOU: RH inativo ainda e RH'; END IF;
+    RESET ROLE;
+    UPDATE public.profiles SET is_active = TRUE WHERE id IN (a_ges, a_rh);
+    UPDATE public.subscriptions SET is_exempt = FALSE WHERE company_id = coA;
+
     -- ---------------------------------------------------------------- dono da plataforma: aba Empresas
     total := total + 1;
     IF NOT public.is_valid_cnpj('11.222.333/0001-81') THEN falhas := falhas || E'\nFALHOU: CNPJ valido recusado'; END IF;

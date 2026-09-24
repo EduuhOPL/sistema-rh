@@ -153,8 +153,19 @@ export function useOrgChartData() {
     const { error: reparentError } = await supabase.from('profiles').update({ gestor_id: parentGestorId }).eq('gestor_id', node.id);
     if (reparentError) return { ok: false, message: reparentError.message };
 
-    const { error: deactivateError } = await supabase.from('profiles').update({ is_active: false }).eq('id', node.id);
-    if (deactivateError) return { ok: false, message: deactivateError.message };
+    // Desligar de verdade: perfil inativo (o banco nega o acesso) + login bloqueado (Edge Function).
+    const { data: offData, error: deactivateError } = await supabase.functions.invoke('invite-employee', {
+      body: { action: 'deactivate', profile_id: node.id },
+    });
+    if (deactivateError || !offData?.success) {
+      let message = offData?.error as string | undefined;
+      if (!message) {
+        try {
+          message = (await (deactivateError as any)?.context?.json?.())?.error;
+        } catch { /* mantem a mensagem generica */ }
+      }
+      return { ok: false, message: message || deactivateError?.message || 'Não foi possível desligar o colaborador.' };
+    }
 
     const updatedList = flatProfiles
       .filter((p) => p.id !== node.id)
@@ -163,7 +174,7 @@ export function useOrgChartData() {
     setFlatProfiles(updatedList);
     setNodePositions(calculateAutoLayout(updatedList));
 
-    return { ok: true, message: `Nó "${node.fullName}" removido do organograma.` };
+    return { ok: true, message: `Nó "${node.fullName}" desligado: o acesso ao sistema foi encerrado.` };
   };
 
   return {

@@ -11,6 +11,10 @@
 // action "admit":   Admissão Digital (passo 1). Cria o login já com o ID final,
 //                   mas PENDENTE (is_active=false) — evita reconciliar IDs depois:
 //                   os documentos anexados no mesmo passo já apontam pro ID certo.
+// action "deactivate": desligamento. Marca o perfil inativo (o banco passa a negar todo acesso) e
+//                   bloqueia o login para que a sessão não possa ser renovada.
+// action "reactivate": Fila de desligados. Reativa um ex-colaborador (limpa o desligamento,
+//                   desbloqueia o login e gera novo link de acesso).
 // action "approve": Mesa de Validação (aprovação). Ativa o cadastro pendente e só
 //                   ENTÃO gera o link de acesso — antes da aprovação ele não existe.
 // ==============================================================================
@@ -95,6 +99,69 @@ Deno.serve(async (req: Request) => {
         details,
       });
 
+    // ============================ DEACTIVATE (desligamento) ============================
+    if (body.action === 'deactivate') {
+      const profileId = String(body.profile_id ?? '');
+      if (!profileId) return json(400, { success: false, error: 'Informe o colaborador.' });
+      if (profileId === caller.id) return json(400, { success: false, error: 'Você não pode desligar o próprio acesso.' });
+
+      const { data: target } = await admin
+        .from('profiles')
+        .select('id, full_name, company_id, is_active, is_platform_owner, role')
+        .eq('id', profileId)
+        .single();
+      if (!target || target.company_id !== caller.company_id || target.is_platform_owner) {
+        return json(404, { success: false, error: 'Colaborador não encontrado nesta empresa.' });
+      }
+      if (target.role === 'RH_ADMIN' && caller.role !== 'RH_ADMIN') {
+        return json(403, { success: false, error: 'Só o RH pode desligar outro administrador de RH.' });
+      }
+
+      const { error: offErr } = await admin.from('profiles')
+        .update({ is_active: false, deactivated_at: new Date().toISOString(), deactivated_by: caller.id })
+        .eq('id', profileId);
+      if (offErr) return json(500, { success: false, error: 'Não foi possível desligar o colaborador.' });
+
+      // Perfis antigos criados sem login não têm usuário no Auth: o erro aqui é esperado e não bloqueia o desligamento.
+      const { error: banErr } = await admin.auth.admin.updateUserById(profileId, { ban_duration: '876000h' });
+      if (banErr) console.warn('[invite-employee] sem usuario de login para bloquear', profileId);
+
+      await audit(`Colaborador ${target.full_name}`, 'Acesso desligado (perfil inativo e login bloqueado).');
+      return json(200, { success: true });
+    }
+
+    // ============================ REACTIVATE (fila de desligados) ============================
+    if (body.action === 'reactivate') {
+      const profileId = String(body.profile_id ?? '');
+      if (!profileId) return json(400, { success: false, error: 'Informe o colaborador.' });
+
+      const { data: gone } = await admin
+        .from('profiles')
+        .select('id, full_name, email, is_active, company_id, deactivated_at')
+        .eq('id', profileId)
+        .single();
+      if (!gone || gone.company_id !== caller.company_id || !gone.deactivated_at) {
+        return json(404, { success: false, error: 'Colaborador desligado não encontrado nesta empresa.' });
+      }
+      if (!gone.email) return json(400, { success: false, error: 'Sem e-mail cadastrado — não é possível gerar o acesso.' });
+
+      const { error: onErr } = await admin
+        .from('profiles')
+        .update({ is_active: true, deactivated_at: null, deactivated_by: null })
+        .eq('id', profileId);
+      if (onErr) return json(500, { success: false, error: 'Não foi possível reativar o colaborador.' });
+      await admin.auth.admin.updateUserById(profileId, { ban_duration: 'none' });
+
+      const { data: link } = await admin.auth.admin.generateLink({
+        type: 'recovery',
+        email: gone.email,
+        options: { redirectTo: ALLOWED_ORIGINS[0] },
+      });
+
+      await audit(`Colaborador ${gone.full_name}`, 'Acesso reativado a partir da fila de desligados.');
+      return json(200, { success: true, email: gone.email, access_link: link?.properties?.action_link ?? null });
+    }
+
     // ============================ APPROVE (Mesa de Validação) ============================
     if (body.action === 'approve') {
       const profileId = String(body.profile_id ?? '');
@@ -102,17 +169,21 @@ Deno.serve(async (req: Request) => {
 
       const { data: pending } = await admin
         .from('profiles')
-        .select('id, full_name, email, is_active, company_id')
+        .select('id, full_name, email, is_active, company_id, deactivated_at')
         .eq('id', profileId)
         .single();
       if (!pending || pending.company_id !== caller.company_id) {
         return json(404, { success: false, error: 'Candidato não encontrado nesta empresa.' });
+      }
+      if (pending.deactivated_at) {
+        return json(409, { success: false, error: 'Esta pessoa foi desligada. Use "Reativar" na fila de desligados.' });
       }
       if (pending.is_active) return json(409, { success: false, error: 'Este cadastro já foi aprovado.' });
       if (!pending.email) return json(400, { success: false, error: 'Candidato sem e-mail cadastrado — não é possível gerar o acesso.' });
 
       const { error: activateErr } = await admin.from('profiles').update({ is_active: true }).eq('id', profileId);
       if (activateErr) return json(500, { success: false, error: 'Não foi possível ativar o cadastro.' });
+      await admin.auth.admin.updateUserById(profileId, { ban_duration: 'none' }); // reativação após desligamento
 
       const { data: link } = await admin.auth.admin.generateLink({
         type: 'recovery',

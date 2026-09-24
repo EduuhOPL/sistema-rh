@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { FileImage } from 'lucide-react';
 import { PageHeader, Card, Badge, HoldToConfirm, Modal } from './ui';
-import { useOnboardingValidationData, PendingCandidate } from './onboarding-validation/useOnboardingValidationData';
+import { useOnboardingValidationData, PendingCandidate, DismissedPerson } from './onboarding-validation/useOnboardingValidationData';
 
 export const OnboardingValidationScreen: React.FC = () => {
-  const { candidates, loading, approveCandidate, viewCandidateDocument } = useOnboardingValidationData();
+  const { candidates, loading, approveCandidate, dismissed, reactivatePerson, viewCandidateDocument } = useOnboardingValidationData();
+  const [tab, setTab] = useState<'PENDING' | 'DISMISSED'>('PENDING');
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [linkInfo, setLinkInfo] = useState<{ name: string; email: string; link: string } | null>(null);
+  const [linkInfo, setLinkInfo] = useState<{ title: string; email: string; link: string } | null>(null);
 
   const copyLink = async (text: string) => {
     try {
@@ -38,13 +39,25 @@ export const OnboardingValidationScreen: React.FC = () => {
     }
   };
 
+  const handleReactivate = async (person: DismissedPerson) => {
+    try {
+      const { accessLink, email } = await reactivatePerson(person.id);
+      setToast(`Acesso de ${person.fullName} reativado.`);
+      setTimeout(() => setToast(null), 4000);
+      if (accessLink) setLinkInfo({ title: `Acesso de "${person.fullName}" reativado`, email, link: accessLink });
+    } catch (err: any) {
+      setToast(err?.message || 'Não foi possível reativar o colaborador.');
+      setTimeout(() => setToast(null), 4000);
+    }
+  };
+
   const handleApproveCandidate = async (candidate: PendingCandidate) => {
     try {
       const { accessLink, email } = await approveCandidate(candidate.id);
       setToast(`Admissão de ${candidate.fullName} aprovada e login liberado!`);
       setTimeout(() => setToast(null), 4000);
       setSelectedCandidateId(null);
-      if (accessLink) setLinkInfo({ name: candidate.fullName, email, link: accessLink });
+      if (accessLink) setLinkInfo({ title: `Admissão de "${candidate.fullName}" aprovada`, email, link: accessLink });
     } catch (err: any) {
       setToast(err?.message || 'Não foi possível aprovar a admissão.');
       setTimeout(() => setToast(null), 4000);
@@ -66,7 +79,49 @@ export const OnboardingValidationScreen: React.FC = () => {
         </div>
       )}
 
-      {loading ? (
+      <div className="flex gap-2 border-b border-line">
+        {([['PENDING', `Fila de admissões (${candidates.length})`], ['DISMISSED', `Desligados (${dismissed.length})`]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            aria-current={tab === id ? 'true' : undefined}
+            className={`px-4 py-2 text-xs font-bold -mb-px border-b-2 ${tab === id ? 'border-accent text-accent' : 'border-transparent text-ink-muted hover:text-ink'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'DISMISSED' ? (
+        dismissed.length === 0 ? (
+          <div className="p-8 bg-app-surface border border-dashed border-line rounded-xl text-center">
+            <p className="text-sm font-bold text-ink">Nenhum colaborador desligado.</p>
+            <p className="text-xs text-ink-muted mt-1">Quem for removido do organograma perde o acesso e aparece aqui.</p>
+          </div>
+        ) : (
+          <Card className="p-4 space-y-2">
+            {dismissed.map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-line bg-app-surface">
+                <div>
+                  <h3 className="font-bold text-ink text-xs">{d.fullName}</h3>
+                  <p className="text-[11px] text-ink-muted">
+                    {d.cargo}{d.departamento ? ` • ${d.departamento}` : ''} • desligado em {new Date(d.deactivatedAt).toLocaleDateString('pt-BR')}
+                    {d.deactivatedByName ? ` por ${d.deactivatedByName}` : ''}
+                  </p>
+                </div>
+                <HoldToConfirm
+                  variant="success"
+                  size="sm"
+                  label="Reativar acesso"
+                  confirmingLabel="Reativando..."
+                  doneLabel="Reativado!"
+                  onConfirm={() => handleReactivate(d)}
+                />
+              </div>
+            ))}
+          </Card>
+        )
+      ) : loading ? (
         <p className="text-xs text-ink-muted text-center py-12">Carregando...</p>
       ) : candidates.length === 0 ? (
         <div className="p-8 bg-app-surface border border-dashed border-line rounded-xl text-center">
@@ -174,7 +229,7 @@ export const OnboardingValidationScreen: React.FC = () => {
         </div>
       )}
 
-      <Modal isOpen={!!linkInfo} onClose={() => setLinkInfo(null)} title={linkInfo ? `Admissão de "${linkInfo.name}" aprovada` : ''}>
+      <Modal isOpen={!!linkInfo} onClose={() => setLinkInfo(null)} title={linkInfo?.title ?? ''}>
         {linkInfo && (
           <div className="space-y-3 text-xs">
             <p className="text-ink-muted">
