@@ -1,0 +1,81 @@
+GRID RH - LINKS IMPORTANTES (25/09/2026)
+Sem senhas, chaves ou tokens: esses ficam no seu cofre de senhas.
+
+== SISTEMA (PRODUCAO) ==
+Sistema / landing ........ https://sistema-rh-psi.vercel.app
+Termos de Uso ............ https://sistema-rh-psi.vercel.app/termos-de-uso
+Politica de Privacidade .. https://sistema-rh-psi.vercel.app/politica-de-privacidade
+Pagina de status ......... https://sistema-rh-psi.vercel.app/status
+Saude do sistema (API) ... https://bhssktyrytxuwycwdjdp.supabase.co/functions/v1/health
+robots.txt ............... https://sistema-rh-psi.vercel.app/robots.txt
+sitemap.xml .............. https://sistema-rh-psi.vercel.app/sitemap.xml
+llms.txt ................. https://sistema-rh-psi.vercel.app/llms.txt
+security.txt ............. https://sistema-rh-psi.vercel.app/.well-known/security.txt
+Imagem de compartilhamento https://sistema-rh-psi.vercel.app/og-image.png
+
+== CODIGO E CI ==
+Repositorio (GitHub) ..... https://github.com/EduuhOPL/sistema-rh
+Actions (CI/CD) .......... https://github.com/EduuhOPL/sistema-rh/actions
+Commits .................. https://github.com/EduuhOPL/sistema-rh/commits/main
+Configuracoes (secrets) .. https://github.com/EduuhOPL/sistema-rh/settings/secrets/actions
+Clonar ................... https://github.com/EduuhOPL/sistema-rh.git
+
+== SUPABASE (projeto bhssktyrytxuwycwdjdp) ==
+Painel do projeto ........ https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp
+Edge Functions ........... https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/functions
+Secrets das funcoes ...... https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/functions/secrets
+Editor SQL ............... https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/sql/new
+Usuarios (Auth) .......... https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/auth/users
+Auth - URLs de redirecao . https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/auth/url-configuration
+Storage (arquivos) ....... https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/storage/buckets
+Backups .................. https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/database/backups/scheduled
+Chaves de API ............ https://supabase.com/dashboard/project/bhssktyrytxuwycwdjdp/settings/api
+URL da API ............... https://bhssktyrytxuwycwdjdp.supabase.co
+
+== VERCEL (projeto sistema-rh) ==
+Painel (todos os projetos) https://vercel.com/dashboard
+Projeto sistema-rh ....... https://vercel.com/dashboard  (procure "sistema-rh")
+IDs (uso interno/CLI) .... projeto prj_BAwPePZrkHPVzKXdFahJTUJaEIYb  |  time team_vajqGWRVEqRd2fbKjWLeoqsB
+Dominios ................. no projeto: Settings -> Domains (para ligar o dominio proprio)
+
+== COBRANCA (ASAAS - PRODUCAO) ==
+Painel ................... https://www.asaas.com
+Integracoes (chave/webhook) https://www.asaas.com  (menu Integracoes)
+Webhook cadastrado ....... https://bhssktyrytxuwycwdjdp.supabase.co/functions/v1/asaas-webhook
+Documentacao da API ...... https://docs.asaas.com
+Sandbox (testes) ......... https://sandbox.asaas.com
+
+== E-MAIL (RESEND) ==
+Painel ................... https://resend.com/overview
+Dominios (verificar) ..... https://resend.com/domains
+Chaves de API ............ https://resend.com/api-keys
+Envios/logs .............. https://resend.com/emails
+
+== MONITORAMENTO ==
+Sentry ................... https://sentry.io  (organizacao/projeto do Grid RH)
+UptimeRobot (a criar) .... https://uptimerobot.com  -> monitorar o link de "Saude do sistema" acima
+Google Search Console .... https://search.google.com/search-console  (cadastrar o dominio e enviar o sitemap)
+Post Inspector (LinkedIn)  https://www.linkedin.com/post-inspector/  (atualizar cartao de compartilhamento)
+
+== LEGISLACAO E REFERENCIAS ==
+LGPD (Lei 13.709/2018) ... https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
+Portaria MTP 671/2021 .... https://www.gov.br/trabalho-e-emprego/pt-br  (buscar "Portaria 671")
+eSocial .................. https://www.gov.br/esocial
+ANPD ..................... https://www.gov.br/anpd
+
+== ARQUIVOS DO PROJETO (dentro do repositorio) ==
+Relatorio geral .......... docs/entrega/Relatorio-Geral-GridRH-2026-09-25.docx
+Minuta do contrato v4 .... docs/entrega/Minuta-Contrato-SaaS-GridRH-v4.docx
+Plano de prontidao ....... PLANO_CORRECAO_PRONTIDAO_SAAS.md
+Backup / recuperacao ..... DISASTER_RECOVERY_E_BACKUP.md
+Estrutura do sistema ..... ESTRUTURA_E_FUNCIONALIDADES_SISTEMA.md
+Textos legais (codigo) ... src/components/landing/legalContent.ts  (campos [PREENCHER], LEGAL_VERSION)
+Workflow do CI ........... .github/workflows/ci-cd.yml
+
+== COMANDOS UTEIS NA MAQUINA NOVA ==
+git clone https://github.com/EduuhOPL/sistema-rh.git
+npm install
+npx supabase login
+npx supabase link --project-ref bhssktyrytxuwycwdjdp
+npx supabase functions deploy <nome>      (public-contact, asaas-webhook e health com --no-verify-jwt)
+npm run dev        (localhost:3000)   |   npm test   |   npm run build
