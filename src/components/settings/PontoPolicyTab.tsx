@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
-import { Camera, Clock, MapPin, WifiOff } from 'lucide-react';
+import { Clock, MapPin, WifiOff } from 'lucide-react';
 import { PontoPolicyFormData } from './types';
 
 interface PontoPolicyTabProps {
@@ -47,29 +47,6 @@ export const PontoPolicyTab: React.FC<PontoPolicyTabProps> = ({ pontoForm, onCha
             </div>
           </div>
           <ToggleSwitch checked={pontoForm.requireGps} onToggle={() => onChange({ ...pontoForm, requireGps: !pontoForm.requireGps })} />
-        </div>
-
-        <div className="p-4 bg-app-raised border border-line rounded-xl flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-accent-soft text-accent rounded-xl border border-accent/20">
-              <Camera className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-ink text-xs block">Ativar Biometria Facial com Validação de Vivacidade</span>
-                <Badge variant="neutral" size="sm" className="text-[9px]">
-                  Opção Corporativa
-                </Badge>
-              </div>
-              <p className="text-[11px] text-ink-muted font-normal">
-                Reconhecimento facial via câmera com detecção contra fotos estáticas.
-              </p>
-            </div>
-          </div>
-          <ToggleSwitch
-            checked={pontoForm.requireFacialRecognition}
-            onToggle={() => onChange({ ...pontoForm, requireFacialRecognition: !pontoForm.requireFacialRecognition })}
-          />
         </div>
 
         <div className="p-4 bg-app-raised border border-line rounded-xl flex items-center justify-between gap-4">

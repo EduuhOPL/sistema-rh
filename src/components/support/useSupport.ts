@@ -60,12 +60,14 @@ export function useCreateTicket() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { category: TicketCategory; subject: string; message: string }) => {
-      const { error } = await supabase.rpc('create_support_ticket', {
+      const { data: id, error } = await supabase.rpc('create_support_ticket', {
         p_category: input.category,
         p_subject: input.subject,
         p_message: input.message,
       });
       if (error) throw error;
+      // aviso por e-mail ao dono; se falhar, o chamado ja esta gravado
+      void supabase.functions.invoke('notify-support-ticket', { body: { ticket_id: id } }).catch(() => {});
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['support-tickets'] }),
   });

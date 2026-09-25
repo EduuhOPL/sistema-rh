@@ -19,7 +19,6 @@ const EMPTY_COMPANY_FORM: CompanyFormData = {
 
 const DEFAULT_PONTO_FORM: PontoPolicyFormData = {
   requireGps: true,
-  requireFacialRecognition: false,
   allowOfflineClockIn: true,
   toleranceMinutes: 10,
   bancoHorasRule: 'MENSAL',
@@ -83,7 +82,6 @@ export function useCompanySettings() {
       ...prev,
       toleranceMinutes: company.tolerance_minutes ?? prev.toleranceMinutes,
       requireGps: company.geofence_enabled ?? prev.requireGps,
-      requireFacialRecognition: company.require_facial_recognition ?? prev.requireFacialRecognition,
       allowOfflineClockIn: company.allow_offline_clockin ?? prev.allowOfflineClockIn,
       bancoHorasRule: company.banco_horas_rule ?? prev.bancoHorasRule,
     }));
@@ -120,7 +118,6 @@ export function useCompanySettings() {
         },
         tolerance_minutes: pontoForm.toleranceMinutes,
         geofence_enabled: pontoForm.requireGps,
-        require_facial_recognition: pontoForm.requireFacialRecognition,
         allow_offline_clockin: pontoForm.allowOfflineClockIn,
         banco_horas_rule: pontoForm.bancoHorasRule,
         alert_manager_overtime: automationsForm.alertManagerOvertime,

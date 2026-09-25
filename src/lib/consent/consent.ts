@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabaseClient';
 import { LEGAL_VERSION } from '../../components/landing/legalContent';
 
-export type ConsentPurpose = 'FACIAL' | 'GEOLOCATION';
+export type ConsentPurpose = 'GEOLOCATION';
 export type ConsentStatus = 'loading' | 'granted' | 'denied' | 'unset' | 'error';
 
 interface ConsentRow { purpose: ConsentPurpose; granted: boolean; version: string }

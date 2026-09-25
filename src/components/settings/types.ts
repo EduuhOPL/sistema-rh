@@ -23,7 +23,6 @@ export interface CompanyFormData {
 
 export interface PontoPolicyFormData {
   requireGps: boolean;
-  requireFacialRecognition: boolean;
   allowOfflineClockIn: boolean;
   toleranceMinutes: number;
   bancoHorasRule: string;

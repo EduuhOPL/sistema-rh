@@ -147,7 +147,6 @@ CREATE TABLE IF NOT EXISTS public.companies (
     geofence_radius_meters INTEGER NOT NULL DEFAULT 300,
     geofence_lat NUMERIC(10, 8) DEFAULT -23.550520,
     geofence_lng NUMERIC(11, 8) DEFAULT -46.633308,
-    require_facial_recognition BOOLEAN NOT NULL DEFAULT FALSE,
     allow_offline_clockin BOOLEAN NOT NULL DEFAULT TRUE,
     banco_horas_rule VARCHAR(20) NOT NULL DEFAULT 'MENSAL',
     alert_manager_overtime BOOLEAN NOT NULL DEFAULT TRUE,
@@ -2958,7 +2957,7 @@ RETURNS VOID AS $$
 DECLARE v_company UUID;
 BEGIN
     IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Acesso nao autenticado.' USING ERRCODE = '42501'; END IF;
-    IF p_purpose NOT IN ('FACIAL', 'GEOLOCATION') THEN RAISE EXCEPTION 'Finalidade invalida.' USING ERRCODE = '22023'; END IF;
+    IF p_purpose <> 'GEOLOCATION' THEN RAISE EXCEPTION 'Finalidade invalida.' USING ERRCODE = '22023'; END IF;
     SELECT company_id INTO v_company FROM public.profiles WHERE id = auth.uid();
     IF v_company IS NULL THEN RAISE EXCEPTION 'Perfil nao encontrado.' USING ERRCODE = 'P0002'; END IF;
     INSERT INTO public.user_consents (user_id, company_id, purpose, granted, version, ip_hash)
@@ -3149,3 +3148,8 @@ REVOKE ALL ON FUNCTION public.create_support_ticket(TEXT, TEXT, TEXT), public.ow
 GRANT EXECUTE ON FUNCTION public.create_support_ticket(TEXT, TEXT, TEXT), public.owner_respond_ticket(UUID, TEXT, TEXT) TO authenticated;
 REVOKE ALL ON FUNCTION public.active_announcements() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.active_announcements() TO anon, authenticated;
+
+-- ------------------------------------------------------------------------------
+-- MIGRATION: 20260925000001_remove_facial_recognition.sql
+-- (coluna companies.require_facial_recognition removida acima; record_consent so aceita GEOLOCATION)
+-- ------------------------------------------------------------------------------
