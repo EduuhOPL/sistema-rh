@@ -17,7 +17,7 @@ const landingStaticHtml = () => ({
       '<h2>Recursos</h2><ul>' + m.FEATURES.map((f: any) => `<li>${esc(f.title)}: ${esc(f.text)}</li>`).join('') + '</ul>',
       '<h2>Perguntas frequentes</h2>' + m.FAQS.map((f: any) => `<h3>${esc(f.question)}</h3><p>${esc(f.answer)}</p>`).join(''),
     ].join('');
-    return html.replace('<div id="root"></div>', `<div id="root"><main>${body}</main></div>`);
+    return html.replace('<div id="root"></div>', `<div id="root"><main style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">${body}</main></div>`);
   },
 });
 
