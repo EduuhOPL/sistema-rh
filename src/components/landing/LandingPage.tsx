@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, MotionConfig, useScroll, useTransform } from 'motion/react';
 import '@fontsource/playfair-display/400.css';
-import { Brain } from './Brain';
+import { Globe } from './Globe';
 import { GridRHMark } from '../brand/GridRHMark';
 import { ContactForm } from './ContactForm';
 import { ProductWindow } from './ProductWindow';
@@ -174,7 +174,7 @@ export const LandingPage: React.FC = () => {
               transition={{ duration: 0.8, ease: 'easeOut', delay: 0.3 }}
             >
               <div className="scale-[0.8] sm:scale-100">
-                <Brain size={280} />
+                <Globe size={300} />
               </div>
             </motion.div>
           </section>
