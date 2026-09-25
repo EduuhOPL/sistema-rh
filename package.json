@@ -45,6 +45,7 @@
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.19",
+    "esbuild": "^0.28.2",
     "jsdom": "^29.1.1",
     "pg": "^8.23.0",
     "postcss": "^8.4.39",
