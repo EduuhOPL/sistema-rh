@@ -32,6 +32,9 @@ jobs:
         run: npx tsc --noEmit
       - name: Testes (Vitest)
         run: npm test
+        env:
+          VITE_SUPABASE_URL: https://test.supabase.co
+          VITE_SUPABASE_ANON_KEY: test-anon-key
       - name: schema.sql espelha as migracoes
         run: node scripts/check-schema-mirror.mjs
       - name: Build de producao
