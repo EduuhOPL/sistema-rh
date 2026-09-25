@@ -5,6 +5,7 @@ import '@fontsource/playfair-display/400.css';
 import { Globe } from './Globe';
 import { GridRHMark } from '../brand/GridRHMark';
 import { ContactForm } from './ContactForm';
+import { Faq } from './Faq';
 import { ProductWindow } from './ProductWindow';
 import {
   ACTIVE_HEADLINE, BADGES, DISCLAIMER, DOMAINS, FEATURES, HEADLINE_OPTIONS, HERO, RECORD_SAMPLE, SECURITY, SHOWCASES, STEPS,
@@ -324,6 +325,9 @@ export const LandingPage: React.FC = () => {
               </Reveal>
             </div>
           </section>
+
+          {/* ------------------------------------------------ PERGUNTAS FREQUENTES (depois do contato) */}
+          <Faq />
         </main>
 
         {/* ------------------------------------------------ RODAPE */}

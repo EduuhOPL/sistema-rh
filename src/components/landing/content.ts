@@ -202,3 +202,65 @@ export const RECORD_SAMPLE: ReadonlyArray<readonly [string, string]> = [
   ['previous_hash', '<signature_hash do registro anterior>'],
   ['signature_hash', 'SHA-256 de todos os campos acima'],
 ];
+
+/**
+ * Perguntas frequentes da landing. Cada resposta descreve so o que o sistema faz hoje (sem promessa de
+ * certificacao, sem numero de prazo ou preco que muda por configuracao). Se uma funcao mudar, revise aqui.
+ */
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export const FAQS: FaqItem[] = [
+  {
+    question: 'O Grid RH usa inteligência artificial?',
+    answer:
+      'Não. Os cálculos de folha, ponto e alertas seguem regras fixas e conferíveis. Nenhuma decisão sobre pessoas é tomada por IA, e nenhum dado do seu RH é usado para treinar modelos.',
+  },
+  {
+    question: 'Como funciona o ponto eletrônico?',
+    answer:
+      'Cada batida é assinada digitalmente no servidor, encadeada à anterior e protegida por um PIN individual. Ajustes de gestão ou RH ficam registrados com autor, data e motivo, e o sistema gera o AEJ (Arquivo Eletrônico de Jornada) para a fiscalização.',
+  },
+  {
+    question: 'Os dados da minha empresa ficam separados dos das outras?',
+    answer:
+      'Sim. O isolamento é feito no próprio banco de dados, não só na tela: uma consulta de um usuário só enxerga a empresa dele. Esse isolamento é verificado por testes automatizados a cada mudança de segurança.',
+  },
+  {
+    question: 'Quem pode ver salários e documentos dos colaboradores?',
+    answer:
+      'Salários e documentos ficam restritos ao RH. Administradores de RH entram com verificação em duas etapas. Colaboradores e gestores veem apenas o que o papel deles permite.',
+  },
+  {
+    question: 'Como é cobrado?',
+    answer:
+      'Um valor mínimo mensal mais um valor por colaborador ativo, com faixas de desconto por volume. Há período de teste gratuito, e os valores são combinados na contratação. Ao desligar um colaborador, ele deixa de contar como ativo.',
+  },
+  {
+    question: 'O que acontece se um pagamento atrasar?',
+    answer:
+      'Há um prazo de carência em que o acesso continua normal. Depois dele, o acesso é bloqueado até a regularização. Os dados não são apagados por causa do atraso.',
+  },
+  {
+    question: 'Posso levar meus dados embora?',
+    answer:
+      'Sim. O RH exporta todos os dados da empresa em um arquivo estruturado (JSON), com links de download dos documentos, e também os dados de cada colaborador individualmente. Cada exportação fica registrada na auditoria.',
+  },
+  {
+    question: 'A localização (GPS) é obrigatória no ponto?',
+    answer:
+      'Não. O colaborador autoriza, ou não, o uso da localização, e a escolha fica registrada. Sem autorização, a batida é registrada normalmente, sem local. O sistema nunca inventa uma localização.',
+  },
+  {
+    question: 'O sistema gera os eventos do eSocial?',
+    answer:
+      'Ele monta e valida eventos como a admissão (S-2200) e o afastamento (S-2230). A assinatura digital depende do certificado digital da sua empresa. A conferência final continua sendo do seu RH e do seu contador.',
+  },
+  {
+    question: 'Como falo com o suporte?',
+    answer:
+      'Antes de contratar, pelo formulário desta página. Depois, por chamados dentro do próprio sistema, com prazo de primeira resposta visível, e há uma página pública de status com avisos de manutenção.',
+  },
+];
