@@ -5,6 +5,7 @@ import { useUIStore } from '../store/useUIStore';
 import { useApprovals } from '../hooks/useApprovals';
 import { useDashboardData } from './dashboard/useDashboardData';
 import { ADJUSTMENT_TYPE_LABELS } from './approvals/constants';
+import { GettingStartedCard } from './dashboard/GettingStartedCard';
 import { AIPredictiveInsightsCard } from './analytics/AIPredictiveInsightsCard';
 import { Card, Button, Badge, PageHeader, StatTile, SkeletonStatTile, MotionContainer, MotionItem, MotionCard } from './ui';
 import { AnimatePresence, m } from 'motion/react';
@@ -159,6 +160,13 @@ export const ExecutiveHomeDashboard: React.FC = () => {
             }
           />
         </MotionItem>
+
+        {/* 1b. PRIMEIROS PASSOS: so para o RH e so enquanto a empresa nao tem equipe */}
+        {profile?.role === 'RH_ADMIN' && !statsLoading && stats.headcountActive === 0 && (
+          <MotionItem>
+            <GettingStartedCard />
+          </MotionItem>
+        )}
 
         {/* 2. GRID DE KPIS EXECUTIVOS COM StatTile E SKELETON */}
         {isWidgetEnabled('kpi_metrics') && (

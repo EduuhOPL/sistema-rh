@@ -11,17 +11,24 @@ export const HEADLINE_OPTIONS = [
   { lead: 'Ponto, folha e pessoas.', accent: 'Um só sistema.' },
   { lead: 'Gestão de pessoas', accent: 'que você consegue auditar.' },
   { lead: 'Do ponto ao holerite,', accent: 'tudo com rastro.' },
+  { lead: 'Ponto, férias e folha', accent: 'sem passivo escondido.' },
 ] as const;
 
-export const ACTIVE_HEADLINE = 1;
+export const ACTIVE_HEADLINE = 3;
 
 export const HERO = {
   pill: 'Ponto eletrônico · Folha · eSocial · LGPD',
   subtitle:
-    'O Grid RH reúne registro de ponto, espelho, folha, eSocial, admissão, desenvolvimento e privacidade em uma única plataforma multiempresa, com cada ação registrada.',
+    'Para empresas de 20 a 300 colaboradores: alertas antes de o prazo estourar e registros que você entrega à fiscalização em minutos. Ponto, folha, eSocial e LGPD em uma só plataforma, com cada ação registrada.',
 };
 
-export const BADGES = ['Portaria 671 / MTP', 'AEJ', 'eSocial', 'LGPD', 'Verificação em duas etapas', 'Multiempresa'];
+/**
+ * Contato direto. Preencha para exibir o botao de WhatsApp na landing (so digitos com DDI, ex.: '5511999999999').
+ * Deixe vazio para ocultar.
+ */
+export const WHATSAPP_NUMBER = '';
+
+export const BADGES = ['Desenhado para a Portaria 671', 'AEJ', 'eSocial', 'LGPD', 'Verificação em duas etapas', 'Multiempresa'];
 
 export const DISCLAIMER = 'Imagens do sistema com dados fictícios de uma empresa de demonstração.';
 
@@ -109,7 +116,7 @@ export const SHOWCASES: Showcase[] = [
     id: 'auditoria',
     eyebrow: 'auditoria e LGPD',
     title: 'Quem fez o quê, e quando.',
-    text: 'Alterações em dados de pessoas, folha, ponto e configurações ficam registradas com o autor, o recurso e o detalhe. O registro não pode ser editado nem apagado.',
+    text: 'Alterações em dados de pessoas, folha, ponto e configurações ficam registradas com o autor, o recurso e o detalhe. Os usuários da sua empresa não conseguem editar nem apagar esse registro.',
     bullets: [
       'Filtro por tipo de ação e busca por e-mail, recurso ou detalhe',
       'Consulta a fichas e documentos também é registrada',
@@ -154,7 +161,7 @@ export const FEATURES: Feature[] = [
   { tag: 'folha', title: 'Folha e eSocial', span: 5, text: 'Cálculo da folha, holerites e eventos do eSocial. Se faltar um dado obrigatório, o sistema avisa em vez de inventar.' },
   { tag: 'admissão', title: 'Admissão e recrutamento', span: 7, text: 'Admissão digital com leitura de documentos, mesa de validação do RH, vagas, candidatos e portal do candidato.' },
   { tag: 'férias', title: 'Férias e benefícios', span: 8, text: 'Solicitação e aprovação de férias e gestão dos benefícios oferecidos aos colaboradores.' },
-  { tag: 'analytics', title: 'People Analytics', span: 4, text: 'Headcount, presença, admissões e alertas preventivos baseados na CLT.' },
+  { tag: 'alertas', title: 'Alertas antes do prazo', span: 4, text: 'Férias perto de virar pagamento em dobro (Art. 137 da CLT) e horas extras acumuladas, com o motivo de cada alerta.' },
 ];
 
 export interface Domain {
@@ -174,7 +181,7 @@ export const DOMAINS: Domain[] = [
 export const SECURITY: Feature[] = [
   { tag: 'isolamento', title: 'Cada empresa vê só o que é seu', span: 5, text: 'O isolamento entre empresas é aplicado no banco de dados, não apenas na tela.' },
   { tag: 'mfa', title: 'Verificação em duas etapas', span: 4, text: 'Obrigatória para administradores de RH. Sem o segundo fator, os privilégios não valem nem por acesso direto à API.' },
-  { tag: 'auditoria', title: 'Auditoria imutável', span: 3, text: 'O registro de alterações não pode ser editado nem apagado.' },
+  { tag: 'auditoria', title: 'Auditoria imutável', span: 3, text: 'Os usuários da sua empresa não conseguem editar nem apagar o registro de alterações.' },
   { tag: 'lgpd', title: 'Direitos do titular', span: 7, text: 'Cada pessoa baixa os próprios dados e abre solicitações com prazo. O RH exporta e elimina dados de ex-colaboradores.' },
   { tag: 'sensível', title: 'Dados sensíveis por papel', span: 5, text: 'Salário só para o RH; CPF e dados cadastrais só para a gestão e o titular. Documentos em armazenamento privado, com link temporário.' },
 ];

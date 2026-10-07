@@ -49,6 +49,7 @@ const CandidatePortalScreen = lazy(() => import('./components/CandidatePortalScr
 const IntegrationsHubScreen = lazy(() => import('./components/IntegrationsHubScreen').then((m) => ({ default: m.IntegrationsHubScreen })));
 const InternalBenchmarkingScreen = lazy(() => import('./components/InternalBenchmarkingScreen').then((m) => ({ default: m.InternalBenchmarkingScreen })));
 const LandingPage = lazy(() => import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })));
+const FeriasDobroPage = lazy(() => import('./components/landing/FeriasDobroPage').then((m) => ({ default: m.FeriasDobroPage })));
 const LegalPage = lazy(() => import('./components/landing/LegalPage').then((m) => ({ default: m.LegalPage })));
 const ContactsAdminScreen = lazy(() => import('./components/contacts/ContactsAdminScreen').then((m) => ({ default: m.ContactsAdminScreen })));
 const SupportScreen = lazy(() => import('./components/support/SupportScreen').then((m) => ({ default: m.SupportScreen })));
@@ -289,6 +290,15 @@ const AuthGate: React.FC = () => {
     return (
       <Suspense fallback={<div className="min-h-screen bg-nav-bg" />}>
         <StatusPage />
+      </Suspense>
+    );
+  }
+
+  // Calculadora publica de ferias em dobro (SEO / captacao)
+  if (location.pathname === '/calculadora-ferias-em-dobro') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-nav-bg" />}>
+        <FeriasDobroPage />
       </Suspense>
     );
   }

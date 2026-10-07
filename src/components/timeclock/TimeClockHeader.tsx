@@ -9,8 +9,8 @@ interface TimeClockHeaderProps {
 export const TimeClockHeader: React.FC<TimeClockHeaderProps> = ({ isOffline }) => (
   <PageHeader
     title="Controle de Ponto Eletrônico REP-P"
-    subtitle="Autenticação por posse do dispositivo + PIN de segurança + Geofencing em tempo real (Portaria 671 MTP)"
-    badge={<Badge variant="info" size="sm">REP-P Oficial</Badge>}
+    subtitle="Autenticação por posse do dispositivo + PIN de segurança + localização opcional com consentimento (Portaria 671 MTP)"
+    badge={<Badge variant="info" size="sm">Portaria 671</Badge>}
     actions={
       isOffline ? (
         <Badge variant="warning" size="sm" icon={<WifiOff className="w-3.5 h-3.5 mr-1" />}>

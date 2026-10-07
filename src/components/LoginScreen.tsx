@@ -82,7 +82,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       {/* ========================================================================= */}
       {/* PAINEL ESQUERDO: BRANDING, HEADLINE & DESTAQUES DE SEGURANÇA */}
       {/* ========================================================================= */}
-      <div className="lg:w-[48%] xl:w-[46%] bg-nav-bg text-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden shrink-0 border-b lg:border-b-0 lg:border-r border-nav-line">
+      <div className="order-2 lg:order-1 lg:w-[48%] xl:w-[46%] bg-nav-bg text-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden shrink-0 border-b lg:border-b-0 lg:border-r border-nav-line">
         
         {/* Linhas geométricas sutis de fundo */}
         <svg
@@ -127,9 +127,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <ShieldCheck className="w-5 h-5 text-nav-text" />
               </div>
               <div className="space-y-0.5">
-                <h2 className="text-sm font-bold text-white">REP-P homologado</h2>
+                <h2 className="text-sm font-bold text-white">Desenhado para a Portaria 671</h2>
                 <p className="text-xs text-nav-text leading-relaxed">
-                  Portaria MTP 671/2021, com PIN individual, dispositivo confiável e cerca geográfica.
+                  PIN individual, comprovante assinado e encadeado, e localização opcional com consentimento.
                 </p>
               </div>
             </div>
@@ -173,7 +173,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       {/* ========================================================================= */}
       {/* PAINEL DIREITO: FORMULÁRIO DE LOGIN LIMPO & CORPORATIVO */}
       {/* ========================================================================= */}
-      <div className="flex-1 bg-app-surface flex items-center justify-center p-6 sm:p-12 lg:p-16">
+      <div className="order-1 lg:order-2 flex-1 bg-app-surface flex items-center justify-center p-6 sm:p-12 lg:p-16">
         
         <div className="w-full max-w-md space-y-7">
           

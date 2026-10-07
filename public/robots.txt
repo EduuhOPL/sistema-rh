@@ -7,6 +7,7 @@ Allow: /$
 Allow: /termos-de-uso
 Allow: /politica-de-privacidade
 Allow: /status
+Allow: /calculadora-ferias-em-dobro
 Allow: /landing/
 Allow: /assets/
 Allow: /favicon.svg

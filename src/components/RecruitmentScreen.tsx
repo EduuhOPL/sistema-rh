@@ -148,6 +148,7 @@ export const RecruitmentScreen: React.FC = () => {
             candidates.length === 0 ? (
               <div className="p-8 bg-app-surface border border-dashed border-line rounded-xl text-center">
                 <p className="text-sm font-bold text-ink">Nenhum candidato cadastrado ainda.</p>
+                <p className="text-xs text-ink-muted mt-1">Crie uma vaga com o botão "Criar Nova Vaga" e divulgue o link do portal do candidato.</p>
               </div>
             ) : (
               <div className="w-full overflow-x-auto pb-6">

@@ -241,11 +241,11 @@ export const OnboardingScreen: React.FC = () => {
       {/* HEADER */}
       <PageHeader
         title="Admissão Digital & Leitor PDF417 (CNH)"
-        subtitle="Leitura matemática 100% local do código de barras 2D da CNH, formulário ágil com auto-tabulação e validação instantânea de CPF"
+        subtitle="Leitura local, no próprio aparelho, do código de barras 2D da CNH, formulário ágil com auto-tabulação e validação instantânea de CPF"
         badge={
           <Badge variant="success" size="sm" className="gap-1.5 py-1">
             <ShieldCheck className="w-4 h-4" />
-            100% Matemático (Sem IA Externa / Zero Custo)
+            Leitura feita no próprio aparelho
           </Badge>
         }
       />

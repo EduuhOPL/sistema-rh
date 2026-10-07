@@ -143,7 +143,7 @@ export const AEJReportView: React.FC = () => {
       <MotionItem>
         <PageHeader
           title="Emissão do AEJ (Arquivo Eletrônico de Jornada)"
-          subtitle="Geração de relatório em conformidade com a Portaria 671/MTE (REP-P) contendo logs imutáveis e hash SHA-256"
+          subtitle="Arquivo do período gerado a partir das marcações assinadas (SHA-256) e encadeadas"
           badge={<Badge variant="info" size="sm">Portaria 671 / MTP</Badge>}
         />
       </MotionItem>

@@ -12,7 +12,7 @@ export default {
         warn:    { DEFAULT: '#D97706', soft: '#FFFBEB', text: '#92400E' },
         crit:    { DEFAULT: '#E11D48', soft: '#FFF1F2', text: '#9F1239' },
         nav:     { bg: '#0B0F17', text: '#94A3B8', active: '#161F2E',
-                   'active-text': '#FFFFFF', line: '#1E293B', group: '#64748B' },
+                   'active-text': '#FFFFFF', line: '#1E293B', group: '#7C8BA1' },
       },
       fontFamily: {
         sans: ['Archivo', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],

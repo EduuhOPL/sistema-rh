@@ -8,7 +8,7 @@ import { ContactForm } from './ContactForm';
 import { Faq } from './Faq';
 import { ProductWindow } from './ProductWindow';
 import {
-  ACTIVE_HEADLINE, BADGES, DISCLAIMER, DOMAINS, FEATURES, HEADLINE_OPTIONS, HERO, RECORD_SAMPLE, SECURITY, SHOWCASES, STEPS,
+  ACTIVE_HEADLINE, BADGES, DISCLAIMER, DOMAINS, FEATURES, HEADLINE_OPTIONS, HERO, RECORD_SAMPLE, SECURITY, SHOWCASES, STEPS, WHATSAPP_NUMBER,
   Feature,
 } from './content';
 
@@ -17,6 +17,12 @@ const SERIF = { fontFamily: '"Playfair Display", Georgia, serif', letterSpacing:
 const WRAP = 'mx-auto w-full max-w-[1200px] px-6';
 const GHOST =
   'inline-flex items-center rounded-[6px] border border-nav-line px-4 py-2.5 text-sm text-white transition-colors duration-150 hover:border-white';
+
+const PRIMARY =
+  'inline-flex items-center rounded-[6px] bg-accent px-5 py-3 text-sm font-medium text-white transition-opacity duration-150 hover:opacity-90';
+const WHATSAPP_URL = WHATSAPP_NUMBER
+  ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Olá! Quero conhecer o Grid RH.')}`
+  : '';
 
 // Classes estaticas (o Tailwind precisa enxergar o texto completo): larguras assimetricas na horizontal.
 const SPAN: Record<number, string> = {
@@ -80,7 +86,7 @@ export const LandingPage: React.FC = () => {
     const previousTitle = document.title;
     const meta = document.querySelector('meta[name="description"]') ?? Object.assign(document.createElement('meta'), { name: 'description' });
     const previousDescription = meta.getAttribute('content');
-    document.title = 'Grid RH — Gestão de pessoas que você consegue auditar';
+    document.title = 'Grid RH — Ponto, férias e folha sem passivo escondido';
     meta.setAttribute('content', HERO.subtitle);
     if (!meta.parentElement) document.head.appendChild(meta);
     document.documentElement.style.scrollBehavior = 'smooth';
@@ -111,7 +117,7 @@ export const LandingPage: React.FC = () => {
             </nav>
             <div className="flex items-center gap-2">
               <button className={GHOST} onClick={() => navigate('/entrar')}>Entrar</button>
-              <a className={`${GHOST} hidden sm:inline-flex`} href="#contato">Falar com a gente</a>
+              <a className={`${PRIMARY} !px-4 !py-2.5`} href="#contato"><span className="sm:hidden">Demo</span><span className="hidden sm:inline">Agendar demo</span></a>
             </div>
           </div>
         </header>
@@ -163,7 +169,8 @@ export const LandingPage: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, ease: 'easeOut', delay: 0.55 }}
               >
-                <a className={GHOST} href="#contato">Falar com a gente</a>
+                <a className={PRIMARY} href="#contato">Agendar demo de 20 min</a>
+                {WHATSAPP_URL && <a className={GHOST} href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a>}
                 <a className={`${GHOST} text-nav-text`} href="#produto">Ver o sistema ›</a>
               </motion.div>
             </div>
@@ -268,8 +275,8 @@ export const LandingPage: React.FC = () => {
             <div className="grid items-center gap-12 lg:grid-cols-2">
               <SectionTitle
                 eyebrow="rastreável"
-                title="Cada batida é um bloco encadeado."
-                text="O comprovante é assinado no servidor e carrega o hash do registro anterior. Se alguém tentar alterar o passado, a cadeia acusa. Abaixo, a estrutura real de um registro."
+                title="Se a fiscalização pedir o ponto de 2 anos atrás, você entrega."
+                text="Cada batida é ligada à anterior e assinada no servidor: se alguém tentar alterar o passado, a cadeia acusa. Para a TI, abaixo está a estrutura real de um registro."
               />
               <Reveal delay={0.1}>
                 <div className="overflow-hidden rounded-2xl border border-nav-line">
@@ -317,8 +324,8 @@ export const LandingPage: React.FC = () => {
             <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr]">
               <SectionTitle
                 eyebrow="contato"
-                title="Vamos conversar."
-                text="Conte um pouco sobre a sua empresa. Respondemos pelo e-mail ou telefone que você informar."
+                title="Agende uma demo de 20 minutos."
+                text="Conte um pouco sobre a sua empresa. Mostramos só o que resolve os problemas do seu RH e respondemos pelo e-mail ou telefone que você informar."
               />
               <Reveal delay={0.1}>
                 <ContactForm />
@@ -335,6 +342,7 @@ export const LandingPage: React.FC = () => {
           <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-nav-text`}>
             <span>© {new Date().getFullYear()} Grid RH · {DISCLAIMER}</span>
             <div className="flex items-center gap-6">
+              <a href="/calculadora-ferias-em-dobro" className="transition-colors duration-150 hover:text-white">Calculadora de férias em dobro</a>
               <a href="/termos-de-uso" className="transition-colors duration-150 hover:text-white">Termos de Uso</a>
               <a href="/politica-de-privacidade" className="transition-colors duration-150 hover:text-white">Política de Privacidade</a>
               <button onClick={() => navigate('/entrar')} className="transition-colors duration-150 hover:text-white">

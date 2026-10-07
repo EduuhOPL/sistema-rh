@@ -17,6 +17,7 @@ Este arquivo descreve o Grid RH para assistentes de IA e mecanismos de resposta.
 - [Início](https://sistema-rh-psi.vercel.app/): apresentação do produto e formulário de contato.
 - [Termos de Uso](https://sistema-rh-psi.vercel.app/termos-de-uso)
 - [Política de Privacidade](https://sistema-rh-psi.vercel.app/politica-de-privacidade)
+- [Calculadora de férias em dobro](https://sistema-rh-psi.vercel.app/calculadora-ferias-em-dobro): ferramenta gratuita (estimativa, Art. 137 da CLT).
 - [Status do sistema](https://sistema-rh-psi.vercel.app/status)
 
 ## Para quem é

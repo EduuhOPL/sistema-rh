@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { logSensitiveAccess } from '../lib/audit/logSensitiveAccess';
 import { m } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -32,6 +33,7 @@ function downloadTextFile(content: string, filename: string) {
 }
 
 export const PayrollScreen: React.FC = () => {
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const isRH = profile?.role === 'RH_ADMIN';
 
@@ -325,13 +327,18 @@ export const PayrollScreen: React.FC = () => {
           description={
             isCurrentPeriodClosed
               ? 'Esta competência foi fechada sem colaboradores ativos no momento do fechamento.'
-              : 'Não há colaboradores ativos cadastrados no Supabase para cálculo da folha na competência selecionada.'
+              : 'Cadastre a equipe para calcular a folha desta competência.'
           }
           action={
-            <Button size="sm" variant="outline" onClick={() => refetch()} className="mt-2">
-              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-              Recarregar dados
-            </Button>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {!isCurrentPeriodClosed && (
+                <Button size="sm" onClick={() => navigate('/colaboradores')}>Cadastrar colaboradores</Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => refetch()}>
+                <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                Recarregar dados
+              </Button>
+            </div>
           }
         />
       ) : (
