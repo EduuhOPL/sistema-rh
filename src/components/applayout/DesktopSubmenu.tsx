@@ -19,11 +19,14 @@ export const DesktopSubmenu: React.FC<DesktopSubmenuProps> = ({ currentDomain, a
     </div>
 
     <nav aria-label={`Seções de ${currentDomain.title}`} className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-      {currentDomain.allowedItems.map((item) => {
+      {currentDomain.allowedItems.map((item, idx, arr) => {
         const isItemActive = activeTab === item.id;
         return (
+          <React.Fragment key={item.id}>
+            {item.group && item.group !== arr[idx - 1]?.group && (
+              <p className="px-2.5 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-ink-faint first:pt-1">{item.group}</p>
+            )}
           <button
-            key={item.id}
             onClick={() => onSubItemClick(item.id)}
             aria-current={isItemActive ? 'page' : undefined}
             className={`relative w-full min-h-[38px] px-2.5 py-1.5 rounded-sm flex items-center justify-between gap-1.5 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -44,12 +47,13 @@ export const DesktopSubmenu: React.FC<DesktopSubmenuProps> = ({ currentDomain, a
               </span>
             )}
           </button>
+          </React.Fragment>
         );
       })}
     </nav>
 
     <div className="p-2.5 border-t border-line bg-app-raised text-[10px] text-ink-faint text-center font-sans flex-shrink-0">
-      Grid RH &bull; Sinal
+      Grid RH
     </div>
   </aside>
 );

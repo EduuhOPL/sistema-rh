@@ -44,6 +44,8 @@ export interface NavSubItem {
   /** Visivel apenas ao dono da plataforma. */
   platformOwnerOnly?: boolean;
   badge?: number;
+  /** Titulo do grupo no submenu; aparece quando muda em relacao ao item anterior. */
+  group?: string;
 }
 
 export interface DomainConfig {

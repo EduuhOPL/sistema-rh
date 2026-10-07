@@ -28,13 +28,13 @@ export const CompanySwitcher: React.FC = () => {
       title={inClient ? 'Você está atuando dentro de uma empresa cliente (ações ficam registradas na auditoria dela)' : 'Empresa ativa'}
     >
       <Building className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">{inClient ? 'Atuando em:' : 'Empresa:'}</span>
+      <span className="hidden lg:inline">{inClient ? 'Atuando em:' : 'Empresa:'}</span>
       <select
         aria-label="Empresa ativa"
         disabled={switching}
         value={profile.companyId}
         onChange={(e) => change(e.target.value)}
-        className="max-w-[160px] bg-transparent text-xs font-semibold focus:outline-none"
+        className="max-w-[110px] lg:max-w-[160px] bg-transparent text-xs font-semibold focus:outline-none"
       >
         {ownerCompanies.map((c) => (
           <option key={c.id} value={c.id}>

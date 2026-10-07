@@ -18,7 +18,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line ${className}`}>
+    <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-line ${className}`}>
       <div>
         {breadcrumb && (
           <span className="text-[11px] font-medium text-ink-faint block mb-1">

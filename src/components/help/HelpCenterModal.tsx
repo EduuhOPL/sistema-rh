@@ -3,12 +3,10 @@ import {
   HelpCircle,
   X,
   Search,
-  Video,
   BookOpen,
   MessageSquare,
   ChevronDown,
   ChevronUp,
-  Play,
   CheckCircle2,
   Send,
   Sparkles,
@@ -22,13 +20,11 @@ interface HelpCenterModalProps {
   onClose: () => void;
 }
 
-interface TutorialVideo {
+interface QuickGuide {
   id: string;
   title: string;
   category: string;
-  duration: string;
-  description: string;
-  thumbnailUrl: string;
+  steps: string[];
 }
 
 interface FAQItem {
@@ -44,40 +40,51 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({ isOpen, onClos
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedFaqId, setExpandedFaqId] = useState<string | null>('faq-1');
   const [ticketSubmitted, setTicketSubmitted] = useState<boolean>(false);
-  const [activeVideoModal, setActiveVideoModal] = useState<TutorialVideo | null>(null);
 
-  const TUTORIAL_VIDEOS: TutorialVideo[] = [
+  const QUICK_GUIDES: QuickGuide[] = [
     {
-      id: 'vid-1',
-      title: 'Como Bater Ponto com Geolocalização e PIN',
-      category: 'Ponto Eletrônico REP-P',
-      duration: '2:15 min',
-      description: 'Aprenda a efetuar o registro de ponto, permitir o GPS e registrar marcações mesmo em modo offline.',
-      thumbnailUrl: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&q=80&w=400',
+      id: 'guia-ponto',
+      title: 'Como bater o ponto',
+      category: 'Ponto eletrônico',
+      steps: [
+        'Abra Ponto e escolha Registrar Ponto.',
+        'Toque no tipo de marcação (entrada, saída para almoço, retorno ou saída).',
+        'Digite o seu PIN de 4 dígitos e confirme.',
+        'Se o aparelho estiver sem internet, a batida fica na fila e é enviada quando a conexão voltar.',
+        'A localização é opcional: você escolhe permitir ou não.',
+      ],
     },
     {
-      id: 'vid-2',
-      title: 'Solicitação de Férias e Abono Pecuniário',
-      category: 'Gestão de Férias',
-      duration: '3:00 min',
-      description: 'Como solicitar períodos de férias, simular abono de 10 dias e acompanhar a aprovação da liderança.',
-      thumbnailUrl: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&q=80&w=400',
+      id: 'guia-ferias',
+      title: 'Como solicitar férias',
+      category: 'Férias',
+      steps: [
+        'Abra DP e escolha Férias & Ausências.',
+        'Toque em Solicitar Férias e informe o período desejado.',
+        'Envie o pedido: ele segue para a aprovação da sua gestão.',
+        'Acompanhe o status na mesma tela.',
+      ],
     },
     {
-      id: 'vid-3',
-      title: 'Tratamento de Ponto e Envio de Atestado Médico',
-      category: 'Controle de Jornada',
-      duration: '2:40 min',
-      description: 'Passo a passo para enviar atestados médicos com anexo ou solicitar correção de esquecimento de marcação.',
-      thumbnailUrl: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&q=80&w=400',
+      id: 'guia-ajuste',
+      title: 'Como corrigir uma marcação do ponto',
+      category: 'Espelho de ponto',
+      steps: [
+        'Abra Ponto e escolha Espelho de Ponto.',
+        'Localize o dia com divergência.',
+        'Toque em Solicitar Ajuste e explique o motivo.',
+        'A batida original não é alterada: o ajuste fica como registro à parte, com autor e data.',
+      ],
     },
     {
-      id: 'vid-4',
-      title: 'Aprovação de Solicitações para Gestores de Equipe',
-      category: 'Gestão de Equipe',
-      duration: '3:30 min',
-      description: 'Como gestores revisam e aprovam ajustes de ponto, férias e atestados com 1 clique.',
-      thumbnailUrl: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&q=80&w=400',
+      id: 'guia-gestor',
+      title: 'Como aprovar solicitações da equipe',
+      category: 'Para gestores',
+      steps: [
+        'Abra Ponto e escolha Central de Aprovações.',
+        'Veja os pedidos de ajuste, atestados e férias pendentes.',
+        'Use Detalhes para conferir e Aprovar para concluir.',
+      ],
     },
   ];
 
@@ -149,7 +156,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({ isOpen, onClos
                 Central de Ajuda & Guia
               </h2>
               <p className="text-xs text-ink-muted">
-                Tutoriais em vídeo, FAQ interativo e suporte ao colaborador.
+                Guias rápidos, perguntas frequentes e suporte ao colaborador.
               </p>
             </div>
           </div>
@@ -183,8 +190,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({ isOpen, onClos
                 : 'border-transparent text-ink-muted hover:text-ink'
             }`}
           >
-            <Video className="w-4 h-4" />
-            <span>Vídeos Tutoriais</span>
+            <BookOpen className="w-4 h-4" />
+            <span>Guias Rápidos</span>
           </button>
 
           <button
@@ -215,52 +222,20 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({ isOpen, onClos
         {/* CONTEÚDO PRINCIPAL */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
 
-          {/* ABA 1: VÍDEOS TUTORIAIS */}
+          {/* ABA 1: GUIAS RAPIDOS (passo a passo em texto) */}
           {activeTab === 'tutoriais' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {TUTORIAL_VIDEOS.map((vid) => (
-                  <div
-                    key={vid.id}
-                    className="border border-line rounded-xl overflow-hidden bg-app-surface shadow-sm hover:border-line-strong transition-all flex flex-col justify-between"
-                  >
-                    <div className="relative group cursor-pointer" onClick={() => setActiveVideoModal(vid)}>
-                      <img src={vid.thumbnailUrl} alt={vid.title} className="w-full h-32 object-cover" />
-                      <div className="absolute inset-0 bg-ink/40 flex items-center justify-center group-hover:bg-ink/50 transition-colors">
-                        <div className="p-3 bg-app-surface rounded-full shadow text-accent group-hover:scale-110 transition-transform">
-                          <Play className="w-5 h-5 fill-current" />
-                        </div>
-                      </div>
-                      <span className="absolute bottom-2 right-2 px-2 py-0.5 bg-ink/70 text-white rounded text-[10px] font-mono tabular-nums">
-                        {vid.duration}
-                      </span>
-                    </div>
-
-                    <div className="p-4 space-y-1.5 flex-1 flex flex-col justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold text-accent uppercase tracking-wider block">
-                          {vid.category}
-                        </span>
-                        <h3 className="font-bold text-xs text-ink line-clamp-2">
-                          {vid.title}
-                        </h3>
-                        <p className="text-[11px] text-ink-muted mt-1 line-clamp-2">
-                          {vid.description}
-                        </p>
-                      </div>
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setActiveVideoModal(vid)}
-                        className="w-full mt-3 text-xs"
-                      >
-                        Assistir Demonstração
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {QUICK_GUIDES.map((g) => (
+                <div key={g.id} className="border border-line rounded-xl bg-app-surface p-4 shadow-sm">
+                  <span className="text-[10px] font-bold text-accent uppercase tracking-wider block">{g.category}</span>
+                  <h3 className="mt-1 font-bold text-sm text-ink">{g.title}</h3>
+                  <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-xs text-ink-muted">
+                    {g.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
             </div>
           )}
 
@@ -370,22 +345,6 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({ isOpen, onClos
           )}
 
         </div>
-
-        {/* MODAL DE PLAYER DE VÍDEO TUTORIAL */}
-        {activeVideoModal && (
-          <div className="p-4 bg-nav-bg text-nav-text border-t border-nav-line flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Play className="w-4 h-4 text-accent" />
-              <div>
-                <span className="text-xs font-bold text-white block">{activeVideoModal.title}</span>
-                <span className="text-[10px] text-nav-group font-mono">Duração: {activeVideoModal.duration}</span>
-              </div>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => setActiveVideoModal(null)}>
-              Fechar Vídeo
-            </Button>
-          </div>
-        )}
 
       </div>
     </div>

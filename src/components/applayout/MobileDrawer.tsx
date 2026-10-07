@@ -26,11 +26,14 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ currentDomain, activ
       </div>
 
       <nav aria-label={`Seções de ${currentDomain.title}`} className="p-3 space-y-1 overflow-y-auto">
-        {currentDomain.allowedItems.map((item) => {
+        {currentDomain.allowedItems.map((item, idx, arr) => {
           const isItemActive = activeTab === item.id;
           return (
+            <React.Fragment key={item.id}>
+              {item.group && item.group !== arr[idx - 1]?.group && (
+                <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-ink-faint">{item.group}</p>
+              )}
             <button
-              key={item.id}
               onClick={() => onSubItemClick(item.id)}
               aria-current={isItemActive ? 'page' : undefined}
               className={`w-full min-h-[44px] px-3 py-2 rounded-sm flex items-center justify-between text-left text-sm transition-colors ${
@@ -42,6 +45,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ currentDomain, activ
                 <span className="bg-warn-soft text-warn rounded-full px-2 py-0.5 text-xs font-bold tabular-nums">{item.badge}</span>
               )}
             </button>
+            </React.Fragment>
           );
         })}
       </nav>

@@ -34,9 +34,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         <Menu className="w-5 h-5" />
       </button>
 
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted font-sans">
-        <span className="hidden sm:inline font-medium text-ink-faint">{domainTitle}</span>
-        <ChevronRight className="hidden sm:inline w-3 h-3 text-ink-faint flex-shrink-0" />
+      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted font-sans">
+        <span className="hidden lg:inline whitespace-nowrap font-medium text-ink-faint">{domainTitle}</span>
+        <ChevronRight className="hidden lg:inline w-3 h-3 text-ink-faint flex-shrink-0" />
         <span className="font-bold text-ink truncate max-w-[200px] sm:max-w-none">{tabLabel}</span>
       </nav>
     </div>
@@ -49,8 +49,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         title="Buscar no sistema (⌘K)"
       >
         <Search className="w-3.5 h-3.5 text-ink-faint" />
-        <span className="hidden sm:inline font-sans">Buscar…</span>
-        <kbd className="hidden sm:inline font-mono text-[10px] bg-app-surface px-1 py-0.5 rounded border border-line text-ink-faint">⌘K</kbd>
+        <span className="hidden lg:inline font-sans">Buscar…</span>
+        <kbd className="hidden lg:inline font-mono text-[10px] bg-app-surface px-1 py-0.5 rounded border border-line text-ink-faint">⌘K</kbd>
       </button>
 
       <CompanySwitcher />

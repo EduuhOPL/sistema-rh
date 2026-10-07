@@ -23,7 +23,6 @@ export const DesktopDomainRail: React.FC<DesktopDomainRailProps> = ({ visibleDom
       <span className="text-[11px] font-bold text-white tracking-tight leading-none">
         Grid<span className="text-accent-hover">RH</span>
       </span>
-      <span className="text-[8px] text-nav-group tracking-wider font-semibold uppercase mt-0.5">Sinal</span>
     </div>
 
     <nav aria-label="Domínios" className="flex-1 w-full flex flex-col items-center gap-1 px-1.5">
