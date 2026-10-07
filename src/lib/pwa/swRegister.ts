@@ -1,4 +1,5 @@
-import { getPendingOfflinePunches, removeOfflinePunch, getPendingOfflineCount } from './offlineStorage';
+import { getPendingOfflinePunches, removeOfflinePunch, getPendingOfflineCount, readOfflinePin } from './offlineStorage';
+import { callPunchRpc } from '../ponto/punchRpc';
 import { usePontoStore } from '../../store/usePontoStore';
 import { useUIStore } from '../../store/useUIStore';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
@@ -59,12 +60,24 @@ export async function syncOfflineQueue(): Promise<number> {
       // gera o timestamp do servidor, encadeia o hash a partir do último
       // registro real em time_logs e assina com pgcrypto. Só é removido da
       // fila e considerado oficializado se a chamada realmente suceder.
-      const { data, error } = await supabase.rpc('register_and_sign_time_punch', {
-        p_type: item.punchData.type,
-        p_pin: item.pin,
-        p_latitude: item.punchData.latitude,
-        p_longitude: item.punchData.longitude,
-        p_device_info: item.punchData.device_info,
+      // O horario oficial e o do servidor no envio; o horario que o aparelho registrou
+      // (punchData.timestamp) viaja junto, so como informacao declarada (client_timestamp).
+      let pin: string;
+      try {
+        pin = await readOfflinePin(item);
+      } catch (e) {
+        console.error(`Não foi possível ler o PIN da marcação offline ${item.id}:`, e);
+        failedCount++;
+        continue;
+      }
+      const { data, error } = await callPunchRpc({
+        type: item.punchData.type,
+        pin,
+        latitude: item.punchData.latitude ?? null,
+        longitude: item.punchData.longitude ?? null,
+        deviceInfo: item.punchData.device_info ?? 'WEB_BROWSER',
+        clientTimestamp: item.punchData.timestamp,
+        offline: true,
       });
 
       if (error) {

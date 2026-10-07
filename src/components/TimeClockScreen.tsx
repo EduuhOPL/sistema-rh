@@ -12,6 +12,7 @@ export const TimeClockScreen: React.FC = () => {
     profile,
     isOffline,
     currentTime,
+    clockSynced,
     selectedType,
     setSelectedType,
     todayLogs,
@@ -38,6 +39,8 @@ export const TimeClockScreen: React.FC = () => {
         <div className="lg:col-span-2 space-y-6">
           <ClockPunchCard
             currentTime={currentTime}
+            clockSynced={clockSynced}
+            isOffline={isOffline}
             selectedType={selectedType}
             onSelectType={setSelectedType}
             pinCode={pinCode}

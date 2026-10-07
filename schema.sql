@@ -3153,3 +3153,15 @@ GRANT EXECUTE ON FUNCTION public.active_announcements() TO anon, authenticated;
 -- MIGRATION: 20260925000001_remove_facial_recognition.sql
 -- (coluna companies.require_facial_recognition removida acima; record_consent so aceita GEOLOCATION)
 -- ------------------------------------------------------------------------------
+
+-- ------------------------------------------------------------------------------
+-- MIGRATION: 20261007000001_time_punch_offline_and_server_time.sql
+-- (time_logs.client_timestamp e submitted_offline; funcao server_time(); register_and_sign_time_punch
+--  ganha p_client_timestamp e p_offline. Horario oficial continua sendo o do servidor. Definicao completa
+--  da funcao no arquivo da migracao.)
+-- ------------------------------------------------------------------------------
+ALTER TABLE public.time_logs ADD COLUMN IF NOT EXISTS client_timestamp TIMESTAMPTZ;
+ALTER TABLE public.time_logs ADD COLUMN IF NOT EXISTS submitted_offline BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE OR REPLACE FUNCTION public.server_time() RETURNS TIMESTAMPTZ AS $$ SELECT clock_timestamp(); $$ LANGUAGE sql STABLE;
+REVOKE ALL ON FUNCTION public.server_time() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.server_time() TO authenticated;

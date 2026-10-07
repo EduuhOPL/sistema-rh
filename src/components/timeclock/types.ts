@@ -11,6 +11,9 @@ export interface TimeLog {
   device_info?: string | null;
   previous_hash?: string | null;
   signature_hash?: string | null;
+  /** Horário declarado pelo aparelho em batida feita offline (fora da assinatura). */
+  client_timestamp?: string | null;
+  submitted_offline?: boolean;
   created_at: string;
 }
 

@@ -7,6 +7,9 @@ import { LOG_TYPE_CONFIG } from './constants';
 
 interface ClockPunchCardProps {
   currentTime: Date;
+  /** true quando o relógio foi alinhado ao horário do servidor. */
+  clockSynced: boolean;
+  isOffline: boolean;
   selectedType: TimeLogType;
   onSelectType: (type: TimeLogType) => void;
   pinCode: string;
@@ -20,8 +23,18 @@ interface ClockPunchCardProps {
 
 const PIN_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
 
+const CLOCK_TZ = 'America/Sao_Paulo';
+
+/** Diz a verdade sobre a origem do horário mostrado. */
+export const clockLabel = (synced: boolean, offline: boolean): string => {
+  if (!synced) return 'Relógio do aparelho • o horário do registro é o do servidor';
+  return offline ? 'Horário de Brasília • estimado, sem conexão' : 'Horário de Brasília • sincronizado com o servidor';
+};
+
 export const ClockPunchCard: React.FC<ClockPunchCardProps> = ({
   currentTime,
+  clockSynced,
+  isOffline,
   selectedType,
   onSelectType,
   pinCode,
@@ -42,14 +55,14 @@ export const ClockPunchCard: React.FC<ClockPunchCardProps> = ({
       <div className="flex items-center justify-center gap-2">
         <span className="w-2 h-2 rounded-full bg-ok animate-pulse" />
         <span className="text-[11px] font-mono uppercase tracking-widest text-nav-group">
-          Relógio do aparelho &bull; o horário do registro é o do servidor
+          {clockLabel(clockSynced, isOffline)}
         </span>
       </div>
       <div className="text-5xl sm:text-7xl font-bold font-mono tracking-tight text-white tabular-nums py-1 select-none">
-        {currentTime.toLocaleTimeString('pt-BR')}
+        {currentTime.toLocaleTimeString('pt-BR', clockSynced ? { timeZone: CLOCK_TZ } : undefined)}
       </div>
       <span className="text-xs text-nav-text font-medium font-sans">
-        {currentTime.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+        {currentTime.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', ...(clockSynced ? { timeZone: CLOCK_TZ } : {}) })}
       </span>
     </div>
 

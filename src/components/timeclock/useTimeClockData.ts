@@ -12,6 +12,8 @@ import { useCompanyGeofence } from './useCompanyGeofence';
 import { useConsent } from '../../lib/consent/consent';
 import { useDeviceTrust } from './useDeviceTrust';
 import { saveOfflinePunch, getPendingOfflineCount } from '../../lib/pwa/offlineStorage';
+import { callPunchRpc } from '../../lib/ponto/punchRpc';
+import { useServerClock } from './useServerClock';
 
 export function useTimeClockData() {
   const { profile } = useAuth();
@@ -27,18 +29,13 @@ export function useTimeClockData() {
   );
   const { deviceInfo, isDeviceTrusted, registerCurrentDeviceAsTrusted } = useDeviceTrust(profile?.id);
 
-  const [currentTime, setCurrentTime] = useState<Date>(new Date());
+  const { now: currentTime, serverNow, synced: clockSynced } = useServerClock(isOffline);
   const [selectedType, setSelectedType] = useState<TimeLogType>('ENTRADA');
   const [todayLogs, setTodayLogs] = useState<SignedTimeLog[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [pinCode, setPinCode] = useState<string>('');
   const [pinError, setPinError] = useState<boolean>(false);
   const [lastReceipt, setLastReceipt] = useState<SignedTimeLog | null>(null);
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     captureLocation();
@@ -151,12 +148,12 @@ export function useTimeClockData() {
       // por isso não há fallback silencioso para a assinatura local aqui: se a
       // chamada falhar, o usuário precisa saber que a batida NÃO foi oficializada.
       if (isSupabaseConfigured && !isOffline) {
-        const { data, error } = await supabase.rpc('register_and_sign_time_punch', {
-          p_type: selectedType,
-          p_pin: pinCode,
-          p_latitude: coords.lat,
-          p_longitude: coords.lng,
-          p_device_info: deviceInfo.fingerprintHash,
+        const { data, error } = await callPunchRpc({
+          type: selectedType,
+          pin: pinCode,
+          latitude: coords.lat,
+          longitude: coords.lng,
+          deviceInfo: deviceInfo.fingerprintHash,
         });
 
         if (error) {
@@ -202,7 +199,9 @@ export function useTimeClockData() {
       // Offline: sem rede não há como chamar a RPC segura. Mantemos o registro
       // local (assinatura SHA-256 sem segredo) apenas como comprovante provisório
       // — ele fica marcado como pendente de sincronização, não como oficial.
-      const nowISO = new Date().toISOString();
+      // Horario do aparelho corrigido pelo desvio em relacao ao servidor (ultima sincronizacao). E o horario
+      // que o aparelho declara; o horario oficial sera o do servidor quando a batida for enviada.
+      const nowISO = serverNow().toISOString();
       const previousHash = todayLogs.length > 0 ? todayLogs[todayLogs.length - 1].hashSignature : 'GENESIS_BLOCK_2026';
 
       const rawPunchItem: TimeLog = {
@@ -236,7 +235,7 @@ export function useTimeClockData() {
       useUIStore.getState().addNotification({
         type: 'warning',
         title: 'Ponto Registrado Localmente (Offline)',
-        message: `${LOG_TYPE_CONFIG[selectedType].label} salvo neste dispositivo e pendente de sincronização — só é oficializado quando a conexão voltar.`,
+        message: `${LOG_TYPE_CONFIG[selectedType].label} salvo neste dispositivo e pendente de sincronização. Só é oficializado quando a conexão voltar, e o horário oficial será o do envio; o horário desta batida fica guardado junto.`,
       });
     } catch (err) {
       console.error(err);
@@ -254,6 +253,7 @@ export function useTimeClockData() {
     profile,
     isOffline,
     currentTime,
+    clockSynced,
     selectedType,
     setSelectedType,
     todayLogs,
