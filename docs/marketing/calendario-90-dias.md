@@ -74,7 +74,7 @@ Datas a evitar para anúncio forte: 12/10 (feriado), 02/11 (feriado), 20/11 (fer
 > Para quem cuida de RH ou DP: qual dessas três hoje depende só de planilha na sua empresa?
 
 **Instagram quarta (14/10), story:** enquete "Seu controle de férias hoje é: planilha / sistema / papel / não tem".
-**Instagram sexta (16/10) · arte 02-ponto-sem-selfie:** legenda da v2 (PIN pessoal, hora oficial de Brasília, cada batida encadeada à anterior; "Desenhado para atender à Portaria 671"; pergunta "Como vocês controlam o ponto hoje?").
+**Instagram sexta (16/10) · arte 02-ponto-sem-selfie:** legenda da v2 (PIN pessoal, horário gravado pelo servidor, cada batida encadeada à anterior; "Desenhado para atender à Portaria 671"; pergunta "Como vocês controlam o ponto hoje?"). **Atenção:** a arte 02-ponto-sem-selfie traz "Hora oficial NTP.br" e "Dentro da cerca GPS"; refazer a arte antes de publicar (sugestão: "Horário gravado no servidor" e "Localização opcional").
 **LinkedIn quinta (15/10), conversa:** "Pergunta honesta para quem trabalha com RH: o que mais consome seu fim de mês, fechar ponto, conferir folha ou correr atrás de documentos?"
 
 ### Semana 2: Férias em dobro + calculadora

@@ -50,11 +50,11 @@ export const SHOWCASES: Showcase[] = [
   {
     id: 'ponto',
     eyebrow: 'ponto eletrônico',
-    title: 'Registro de ponto com PIN e hora oficial.',
+    title: 'Registro de ponto com PIN pessoal.',
     text: 'O colaborador registra a jornada com o PIN pessoal. O comprovante é assinado no servidor e encadeado ao registro anterior.',
     bullets: [
       'PIN individual de 4 dígitos por colaborador',
-      'Hora oficial de Brasília (NTP.br) no relógio',
+      'Horário do registro gravado pelo servidor',
       'Fila de envio quando o aparelho está sem internet',
       'Comprovante assinado (SHA-256) e encadeado',
     ],

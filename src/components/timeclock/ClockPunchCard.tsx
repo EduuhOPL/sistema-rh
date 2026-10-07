@@ -42,7 +42,7 @@ export const ClockPunchCard: React.FC<ClockPunchCardProps> = ({
       <div className="flex items-center justify-center gap-2">
         <span className="w-2 h-2 rounded-full bg-ok animate-pulse" />
         <span className="text-[11px] font-mono uppercase tracking-widest text-nav-group">
-          Hora Oficial de Brasília &bull; NTP.br (Portaria 671/MTE)
+          Relógio do aparelho &bull; o horário do registro é o do servidor
         </span>
       </div>
       <div className="text-5xl sm:text-7xl font-bold font-mono tracking-tight text-white tabular-nums py-1 select-none">
