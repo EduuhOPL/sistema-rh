@@ -12,7 +12,7 @@ const landingStaticHtml = () => ({
     const out = await build({ entryPoints: ['src/components/landing/content.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
     const m = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
     const body = [
-      '<h1>Grid RH — gestão de pessoas que você consegue auditar</h1>',
+      `<h1>Grid RH — ${esc(m.HEADLINE_OPTIONS[m.ACTIVE_HEADLINE].lead)} ${esc(m.HEADLINE_OPTIONS[m.ACTIVE_HEADLINE].accent)}</h1>`,
       `<p>${esc(m.HERO.subtitle)}</p>`,
       '<h2>Recursos</h2><ul>' + m.FEATURES.map((f: any) => `<li>${esc(f.title)}: ${esc(f.text)}</li>`).join('') + '</ul>',
       '<h2>Perguntas frequentes</h2>' + m.FAQS.map((f: any) => `<h3>${esc(f.question)}</h3><p>${esc(f.answer)}</p>`).join(''),

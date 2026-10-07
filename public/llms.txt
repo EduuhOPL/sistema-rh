@@ -5,7 +5,7 @@
 Este arquivo descreve o Grid RH para assistentes de IA e mecanismos de resposta. Descreve apenas o que o produto faz hoje. O produto NÃO usa inteligência artificial em suas funções; não afirmar o contrário.
 
 ## O que o sistema faz
-- Ponto eletrônico com assinatura digital no servidor (Portaria 671/2021 do MTP), PIN individual e arquivo AEJ (Arquivo Eletrônico de Jornada).
+- Ponto eletrônico com assinatura digital no servidor (desenhado para atender à Portaria 671/2021 do MTP), PIN individual e arquivo AEJ (Arquivo Eletrônico de Jornada).
 - Espelho de ponto e tratamento de ponto (ajustes sempre registrados com autor, data e motivo).
 - Folha de pagamento com INSS, IRRF e FGTS, e geração de eventos do eSocial.
 - Admissão digital, férias, avaliações, metas (PDI), treinamentos, benefícios e documentos.
